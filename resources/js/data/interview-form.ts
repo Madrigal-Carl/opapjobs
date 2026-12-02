@@ -13,7 +13,10 @@ const PHONE_PATTERN = /^\+?[0-9\s().-]{7,32}$/;
 const optionalText = (label: string, max = 255) =>
     z
         .string()
-        .max(max, `Keep the ${label} to ${max.toLocaleString()} characters or fewer.`);
+        .max(
+            max,
+            `Keep the ${label} to ${max.toLocaleString()} characters or fewer.`,
+        );
 
 /**
  * Client-side rules for the interview dialog. Messages match
@@ -21,8 +24,12 @@ const optionalText = (label: string, max = 255) =>
  */
 export const interviewFormSchema = z
     .object({
-        scheduled_date: z.string().min(1, 'Choose the interview date and time.'),
-        scheduled_time: z.string().min(1, 'Choose the interview date and time.'),
+        scheduled_date: z
+            .string()
+            .min(1, 'Choose the interview date and time.'),
+        scheduled_time: z
+            .string()
+            .min(1, 'Choose the interview date and time.'),
         duration_minutes: z.string().refine((value) => {
             if (value.trim() === '') {
                 return true;
@@ -71,7 +78,8 @@ export const interviewFormSchema = z
                 context.addIssue({
                     code: 'custom',
                     path: ['meeting_link'],
-                    message: 'Enter a valid meeting link, starting with https://.',
+                    message:
+                        'Enter a valid meeting link, starting with https://.',
                 });
             }
         }
@@ -93,7 +101,10 @@ export const INTERVIEW_FORM_FIELDS: (keyof InterviewForm)[] = [
 ];
 
 /** Server field names that land on a different form field. */
-export const INTERVIEW_SERVER_FIELD_ALIASES: Record<string, keyof InterviewForm> = {
+export const INTERVIEW_SERVER_FIELD_ALIASES: Record<
+    string,
+    keyof InterviewForm
+> = {
     scheduled_at: 'scheduled_date',
     timezone: 'scheduled_date',
 };

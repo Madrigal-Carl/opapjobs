@@ -138,6 +138,7 @@ await test('application table uses server rows, pagination, stage labels and def
         applicant_name: 'Maria Santos',
         job_title: 'Welder',
         employer_name: null,
+        job_order_number: 'JO-2026-0001',
         stage: 'reviewed',
         submitted_at: new Date(2026, 9, 1, 12).toISOString(),
         available_transitions: ['proceed', 'reject'],
@@ -168,6 +169,12 @@ await test('application table uses server rows, pagination, stage labels and def
     assert.equal(table.getRowId(row), '42');
     assert.equal(table.columns[0].cell(row).props.children, 'Maria Santos');
     assert.equal(table.columns[1].cell(row).props.children, 'Welder');
+    assert.equal(table.columns[2].cell(row).props.children, 'JO-2026-0001');
+    assert.equal(
+        table.columns[2].cell({ ...row, job_order_number: null }).props
+            .children,
+        '—',
+    );
     for (const [stage, label] of Object.entries({
         pending: 'Pending',
         reviewed: 'Reviewed',
@@ -177,11 +184,11 @@ await test('application table uses server rows, pagination, stage labels and def
         not_selected: 'Not Selected',
     })) {
         assert.equal(
-            table.columns[2].cell({ ...row, stage }).props.stage,
+            table.columns[3].cell({ ...row, stage }).props.stage,
             label,
         );
     }
-    assert.equal(table.columns[3].cell(row), 'Oct 1, 2026');
+    assert.equal(table.columns[4].cell(row), 'Oct 1, 2026');
     const fields = table.toolbar.props.children;
     fields[0].props.children.props.onChange('Maria');
     fields[1].props.children.props.onValueChange('oldest');
@@ -365,6 +372,7 @@ await test('application detail uses the server application prop and keeps hooks 
         documents: [],
         resume_document_id: null,
         history: [],
+        interviews: [],
         available_transitions: ['proceed', 'reject'],
         can_proceed: true,
         next_stage: 'for_interview',
@@ -380,7 +388,7 @@ await test('application detail uses the server application prop and keeps hooks 
     ShowApplication({ application });
     assert.deepEqual(transitionCalls[1], [['application'], 7]);
     assert.deepEqual(autoReviewCalls[1], [7, false]);
-    assert.equal(selectedState, 2);
+    assert.equal(selectedState, 4);
     assert.deepEqual(layoutProps.breadcrumbs, [
         { title: 'Applications', href: { url: '/dashboard/applications' } },
         { title: 'Maria Santos', href: '#' },

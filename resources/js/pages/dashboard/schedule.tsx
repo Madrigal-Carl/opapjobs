@@ -231,7 +231,10 @@ function InterviewRowMenu({ row }: { row: DashboardInterviewRow }) {
                                 onSelect={() => setConfirm('cancelled')}
                                 data-testid={`button-interview-cancel-${row.id}`}
                             >
-                                <CircleX className="size-4" aria-hidden="true" />
+                                <CircleX
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
                                 Cancel interview
                             </DropdownMenuItem>
                         </>
@@ -247,8 +250,7 @@ function InterviewRowMenu({ row }: { row: DashboardInterviewRow }) {
                     onOpenChange={(open) => !open && setConfirm(null)}
                     reasonError={reasonError}
                     onConfirm={(reason) =>
-                        confirm &&
-                        mark(confirm, () => setConfirm(null), reason)
+                        confirm && mark(confirm, () => setConfirm(null), reason)
                     }
                 />
             )}

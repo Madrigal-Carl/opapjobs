@@ -517,9 +517,7 @@ function InterviewCard({
             {interview.cancellation_reason && (
                 <div className="flex flex-col gap-0.5">
                     <p className={mutedText}>Cancellation reason</p>
-                    <p className={bodyText}>
-                        {interview.cancellation_reason}
-                    </p>
+                    <p className={bodyText}>{interview.cancellation_reason}</p>
                 </div>
             )}
             {interview.can_update && (

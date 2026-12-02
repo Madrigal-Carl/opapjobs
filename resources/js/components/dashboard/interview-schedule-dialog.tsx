@@ -1,16 +1,16 @@
-import { router } from "@inertiajs/react";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { router } from '@inertiajs/react';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
     CalendarClock,
     MapPin,
     StickyNote,
     UserRound,
     type LucideIcon,
-} from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { useForm } from "react-hook-form";
-import InputError from "@/components/input-error";
-import { Button } from "@/components/ui/button";
+} from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useForm } from 'react-hook-form';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -18,12 +18,12 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { PhoneField } from "@/components/ui/phone-field";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Textarea } from "@/components/ui/textarea";
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PhoneField } from '@/components/ui/phone-field';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Textarea } from '@/components/ui/textarea';
 import {
     INTERVIEW_FORM_FIELDS,
     INTERVIEW_NOTES_MAX,
@@ -33,19 +33,19 @@ import {
     todayInputValue,
     toInterviewPayload,
     type InterviewForm,
-} from "@/data/interview-form";
-import { cn } from "@/lib/utils";
-import { store as storeInterview } from "@/routes/dashboard/applications/interviews";
+} from '@/data/interview-form';
+import { cn } from '@/lib/utils';
+import { store as storeInterview } from '@/routes/dashboard/applications/interviews';
 import {
     INTERVIEW_MODE_LABELS,
     type DashboardInterview,
     type InterviewModeValue,
-} from "@/types/dashboard-interview";
+} from '@/types/dashboard-interview';
 
 const inputClass =
-    "h-10 min-w-0 px-3 py-0 text-sm text-[var(--navy)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 aria-invalid:border-destructive aria-invalid:focus:border-destructive aria-invalid:focus-visible:ring-destructive/20";
-const labelClass = "text-xs font-semibold text-[var(--navy)]";
-const hintClass = "text-[11px] leading-relaxed text-[var(--slate)]";
+    'h-10 min-w-0 px-3 py-0 text-sm text-[var(--navy)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 aria-invalid:border-destructive aria-invalid:focus:border-destructive aria-invalid:focus-visible:ring-destructive/20';
+const labelClass = 'text-xs font-semibold text-[var(--navy)]';
+const hintClass = 'text-[11px] leading-relaxed text-[var(--slate)]';
 
 const MODE_OPTIONS = (
     Object.keys(INTERVIEW_MODE_LABELS) as InterviewModeValue[]
@@ -71,13 +71,13 @@ function InterviewField({
     children: ReactNode;
 }) {
     return (
-        <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+        <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
             <Label htmlFor={id} className={labelClass}>
                 {label}
                 {required && <span className="text-destructive"> *</span>}
                 {optional && (
                     <span className="font-normal text-[var(--slate)]">
-                        {" "}
+                        {' '}
                         (optional)
                     </span>
                 )}
@@ -107,7 +107,7 @@ function FormGroup({
     title: string;
     children: ReactNode;
 }) {
-    const headingId = `interview-group-${title.toLowerCase().replaceAll(" ", "-")}`;
+    const headingId = `interview-group-${title.toLowerCase().replaceAll(' ', '-')}`;
 
     return (
         <section
@@ -148,7 +148,7 @@ export function InterviewScheduleDialog({
     only: string[];
 }) {
     // A cancelled or past slot only pre-fills the form; only a live one is being rescheduled.
-    const rescheduling = previous?.status === "scheduled";
+    const rescheduling = previous?.status === 'scheduled';
     const [processing, setProcessing] = useState(false);
     const {
         register,
@@ -169,14 +169,14 @@ export function InterviewScheduleDialog({
         }
     }, [open, previous, reset]);
 
-    const mode = watch("mode");
-    const phone = watch("contact_phone");
-    const notesLength = watch("notes").length;
+    const mode = watch('mode');
+    const phone = watch('contact_phone');
+    const notesLength = watch('notes').length;
     const idPrefix = `interview-${applicationId}`;
 
     const invalid = (field: keyof InterviewForm, id: string) => ({
-        "aria-invalid": Boolean(errors[field]),
-        "aria-describedby": errors[field] ? `${id}-error` : undefined,
+        'aria-invalid': Boolean(errors[field]),
+        'aria-describedby': errors[field] ? `${id}-error` : undefined,
     });
 
     const submit = handleSubmit((values) => {
@@ -197,7 +197,7 @@ export function InterviewScheduleDialog({
                         if (INTERVIEW_FORM_FIELDS.includes(field)) {
                             setError(
                                 field,
-                                { type: "server", message },
+                                { type: 'server', message },
                                 { shouldFocus: true },
                             );
                         }
@@ -230,13 +230,13 @@ export function InterviewScheduleDialog({
                     <div className="flex min-w-0 flex-col gap-1">
                         <DialogTitle className="font-serif text-lg leading-tight font-bold text-[var(--navy-deep)]">
                             {rescheduling
-                                ? "Reschedule interview"
-                                : "Schedule an interview"}
+                                ? 'Reschedule interview'
+                                : 'Schedule an interview'}
                         </DialogTitle>
                         <DialogDescription className="text-xs leading-relaxed text-[var(--slate)]">
                             {rescheduling ? (
                                 <>
-                                    Pick a new slot for{" "}
+                                    Pick a new slot for{' '}
                                     <span className="font-medium wrap-anywhere text-[var(--navy)]">
                                         {applicantName}
                                     </span>
@@ -247,7 +247,7 @@ export function InterviewScheduleDialog({
                                 <>
                                     <span className="font-medium wrap-anywhere text-[var(--navy)]">
                                         {applicantName}
-                                    </span>{" "}
+                                    </span>{' '}
                                     moves to For Interview and is emailed these
                                     details.
                                 </>
@@ -280,9 +280,9 @@ export function InterviewScheduleDialog({
                                             id={`${idPrefix}-date`}
                                             type="date"
                                             min={todayInputValue()}
-                                            {...register("scheduled_date")}
+                                            {...register('scheduled_date')}
                                             {...invalid(
-                                                "scheduled_date",
+                                                'scheduled_date',
                                                 `${idPrefix}-date`,
                                             )}
                                             className={inputClass}
@@ -298,9 +298,9 @@ export function InterviewScheduleDialog({
                                         <Input
                                             id={`${idPrefix}-time`}
                                             type="time"
-                                            {...register("scheduled_time")}
+                                            {...register('scheduled_time')}
                                             {...invalid(
-                                                "scheduled_time",
+                                                'scheduled_time',
                                                 `${idPrefix}-time`,
                                             )}
                                             className={inputClass}
@@ -320,9 +320,9 @@ export function InterviewScheduleDialog({
                                             min={15}
                                             max={480}
                                             step={15}
-                                            {...register("duration_minutes")}
+                                            {...register('duration_minutes')}
                                             {...invalid(
-                                                "duration_minutes",
+                                                'duration_minutes',
                                                 `${idPrefix}-duration`,
                                             )}
                                             className={inputClass}
@@ -350,14 +350,14 @@ export function InterviewScheduleDialog({
                                         >
                                             Interview type
                                             <span className="text-destructive">
-                                                {" "}
+                                                {' '}
                                                 *
                                             </span>
                                         </span>
                                         <SegmentedControl<InterviewModeValue>
                                             value={mode}
                                             onValueChange={(value) =>
-                                                setValue("mode", value, {
+                                                setValue('mode', value, {
                                                     shouldDirty: true,
                                                     shouldValidate: isSubmitted,
                                                 })
@@ -367,7 +367,7 @@ export function InterviewScheduleDialog({
                                             data-testid="segmented-interview-mode"
                                         />
                                     </div>
-                                    {mode === "in_person" && (
+                                    {mode === 'in_person' && (
                                         <InterviewField
                                             id={`${idPrefix}-location`}
                                             label="Location"
@@ -377,9 +377,9 @@ export function InterviewScheduleDialog({
                                             <Input
                                                 id={`${idPrefix}-location`}
                                                 placeholder="e.g. 5F Agency Office, Ayala Ave, Makati"
-                                                {...register("location")}
+                                                {...register('location')}
                                                 {...invalid(
-                                                    "location",
+                                                    'location',
                                                     `${idPrefix}-location`,
                                                 )}
                                                 className={inputClass}
@@ -387,7 +387,7 @@ export function InterviewScheduleDialog({
                                             />
                                         </InterviewField>
                                     )}
-                                    {mode === "online" && (
+                                    {mode === 'online' && (
                                         <InterviewField
                                             id={`${idPrefix}-link`}
                                             label="Meeting link"
@@ -398,9 +398,9 @@ export function InterviewScheduleDialog({
                                                 id={`${idPrefix}-link`}
                                                 type="url"
                                                 placeholder="https://meet.google.com/…"
-                                                {...register("meeting_link")}
+                                                {...register('meeting_link')}
                                                 {...invalid(
-                                                    "meeting_link",
+                                                    'meeting_link',
                                                     `${idPrefix}-link`,
                                                 )}
                                                 className={inputClass}
@@ -422,9 +422,9 @@ export function InterviewScheduleDialog({
                                         <Input
                                             id={`${idPrefix}-interviewer`}
                                             placeholder="Who will run the interview"
-                                            {...register("interviewer_name")}
+                                            {...register('interviewer_name')}
                                             {...invalid(
-                                                "interviewer_name",
+                                                'interviewer_name',
                                                 `${idPrefix}-interviewer`,
                                             )}
                                             className={inputClass}
@@ -442,9 +442,9 @@ export function InterviewScheduleDialog({
                                         <Input
                                             id={`${idPrefix}-contact`}
                                             placeholder="Who the applicant can reach"
-                                            {...register("contact_person_name")}
+                                            {...register('contact_person_name')}
                                             {...invalid(
-                                                "contact_person_name",
+                                                'contact_person_name',
                                                 `${idPrefix}-contact`,
                                             )}
                                             className={inputClass}
@@ -462,7 +462,7 @@ export function InterviewScheduleDialog({
                                             value={phone}
                                             onChange={(value) =>
                                                 setValue(
-                                                    "contact_phone",
+                                                    'contact_phone',
                                                     value,
                                                     {
                                                         shouldDirty: true,
@@ -472,7 +472,7 @@ export function InterviewScheduleDialog({
                                                 )
                                             }
                                             {...invalid(
-                                                "contact_phone",
+                                                'contact_phone',
                                                 `${idPrefix}-phone`,
                                             )}
                                         />
@@ -491,9 +491,9 @@ export function InterviewScheduleDialog({
                                     <Textarea
                                         id={`${idPrefix}-notes`}
                                         rows={2}
-                                        {...register("notes")}
+                                        {...register('notes')}
                                         {...invalid(
-                                            "notes",
+                                            'notes',
                                             `${idPrefix}-notes`,
                                         )}
                                         className="min-h-16 resize-y text-sm text-[var(--navy)] aria-invalid:border-destructive"
@@ -501,16 +501,16 @@ export function InterviewScheduleDialog({
                                     />
                                     <p
                                         className={cn(
-                                            "self-end text-[11px] tabular-nums",
+                                            'self-end text-[11px] tabular-nums',
                                             notesLength > INTERVIEW_NOTES_MAX
-                                                ? "font-medium text-destructive"
-                                                : "text-[var(--slate)]",
+                                                ? 'font-medium text-destructive'
+                                                : 'text-[var(--slate)]',
                                         )}
                                         aria-live="polite"
                                     >
-                                        {notesLength.toLocaleString("en-US")} /{" "}
+                                        {notesLength.toLocaleString('en-US')} /{' '}
                                         {INTERVIEW_NOTES_MAX.toLocaleString(
-                                            "en-US",
+                                            'en-US',
                                         )}
                                     </p>
                                 </InterviewField>
@@ -520,7 +520,7 @@ export function InterviewScheduleDialog({
 
                     <DialogFooter className="shrink-0 flex-col-reverse items-stretch gap-3 border-t border-[var(--line)] bg-[var(--surface-soft)]/50 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-[11px] text-[var(--slate)]">
-                            Fields marked{" "}
+                            Fields marked{' '}
                             <span className="text-destructive">*</span> are
                             required.
                         </p>
@@ -539,8 +539,8 @@ export function InterviewScheduleDialog({
                                 data-testid="button-save-interview"
                             >
                                 {rescheduling
-                                    ? "Reschedule interview"
-                                    : "Schedule interview"}
+                                    ? 'Reschedule interview'
+                                    : 'Schedule interview'}
                             </Button>
                         </div>
                     </DialogFooter>

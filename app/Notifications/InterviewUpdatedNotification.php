@@ -91,6 +91,10 @@ class InterviewUpdatedNotification extends Notification
     {
         $contact = trim(implode(' · ', array_filter([$this->interview->contact_person_name, $this->interview->contact_phone])));
 
-        return $contact === '' ? null : __('Contact: :contact', ['contact' => $contact]);
+        if ($contact === '') {
+            return null;
+        }
+
+        return __('Contact: :contact', ['contact' => $contact]);
     }
 }

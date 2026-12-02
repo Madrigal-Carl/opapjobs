@@ -14,15 +14,27 @@ class InterviewDetails
         $start = $interview->localStart();
         $contact = trim(implode(' · ', array_filter([$interview->contact_person_name, $interview->contact_phone])));
 
-        return array_values(array_filter([
-            __('Date and time: :when (:zone)', ['when' => $start->format('l, F j, Y \a\t g:i A'), 'zone' => $interview->timezone]),
-            $interview->duration_minutes !== null ? __('Duration: :minutes minutes', ['minutes' => $interview->duration_minutes]) : null,
-            __('Interview type: :mode', ['mode' => $interview->mode->label()]),
-            $interview->mode === InterviewMode::InPerson && $interview->location ? __('Location: :location', ['location' => $interview->location]) : null,
-            $interview->mode === InterviewMode::Online && $interview->meeting_link ? __('Meeting link: :link', ['link' => $interview->meeting_link]) : null,
-            $interview->interviewer_name ? __('Interviewer: :name', ['name' => $interview->interviewer_name]) : null,
-            $contact !== '' ? __('Contact: :contact', ['contact' => $contact]) : null,
-            $interview->notes ? __('Notes from the agency: :notes', ['notes' => $interview->notes]) : null,
-        ]));
+        $lines = [__('Date and time: :when (:zone)', ['when' => $start->format('l, F j, Y \a\t g:i A'), 'zone' => $interview->timezone])];
+        if ($interview->duration_minutes !== null) {
+            $lines[] = __('Duration: :minutes minutes', ['minutes' => $interview->duration_minutes]);
+        }
+        $lines[] = __('Interview type: :mode', ['mode' => $interview->mode->label()]);
+        if ($interview->mode === InterviewMode::InPerson && $interview->location) {
+            $lines[] = __('Location: :location', ['location' => $interview->location]);
+        }
+        if ($interview->mode === InterviewMode::Online && $interview->meeting_link) {
+            $lines[] = __('Meeting link: :link', ['link' => $interview->meeting_link]);
+        }
+        if ($interview->interviewer_name) {
+            $lines[] = __('Interviewer: :name', ['name' => $interview->interviewer_name]);
+        }
+        if ($contact !== '') {
+            $lines[] = __('Contact: :contact', ['contact' => $contact]);
+        }
+        if ($interview->notes) {
+            $lines[] = __('Notes from the agency: :notes', ['notes' => $interview->notes]);
+        }
+
+        return $lines;
     }
 }
