@@ -4,6 +4,7 @@ import {
     ArrowRight,
     Banknote,
     Building2,
+    CalendarClock,
     CalendarDays,
     Check,
     ChevronDown,
@@ -24,7 +25,16 @@ import {
     useApplicationStageTransition,
     useAutoReviewOnOpen,
 } from '@/components/dashboard/application-actions';
-import { PathwayBadge, StageBadge } from '@/components/dashboard/badges';
+import {
+    InterviewStatusBadge,
+    PathwayBadge,
+    StageBadge,
+} from '@/components/dashboard/badges';
+import {
+    InterviewOutcomeDialog,
+    useInterviewStatusUpdate,
+} from '@/components/dashboard/interview-actions';
+import { InterviewScheduleDialog } from '@/components/dashboard/interview-schedule-dialog';
 import { ListingTag } from '@/components/dashboard/listing-tag';
 import { DashboardPage } from '@/components/dashboard/page';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -44,6 +54,11 @@ import {
     type ApplicationStageValue,
     type DashboardApplicationDetail,
 } from '@/types/dashboard-application';
+import {
+    INTERVIEW_MODE_LABELS,
+    formatInterviewTime,
+    type DashboardInterview,
+} from '@/types/dashboard-interview';
 
 const AVAILABILITY_LABELS: Record<
     NonNullable<DashboardApplicationDetail['availability']>,
@@ -410,6 +425,150 @@ function ApplicationDocument({
     );
 }
 
+function InterviewFact({
+    label,
+    children,
+}: {
+    label: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className="flex min-w-0 flex-col gap-0.5">
+            <dt className={mutedText}>{label}</dt>
+            <dd className="text-sm text-[var(--navy)]">{children}</dd>
+        </div>
+    );
+}
+
+function InterviewCard({
+    interview,
+    applicantName,
+    current,
+}: {
+    interview: DashboardInterview;
+    applicantName: string;
+    current: boolean;
+}) {
+    const { processing, reasonError, mark } = useInterviewStatusUpdate(
+        ['application'],
+        interview.id,
+    );
+    const [confirm, setConfirm] = useState<'cancelled' | 'not_attended' | null>(
+        null,
+    );
+    const contact = [interview.contact_person_name, interview.contact_phone]
+        .filter(Boolean)
+        .join(' · ');
+
+    return (
+        <article
+            className={
+                current
+                    ? 'flex flex-col gap-4 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)]/60 p-4'
+                    : 'flex flex-col gap-3 rounded-lg border border-dashed border-[var(--line)] p-4'
+            }
+            data-testid={`interview-${interview.id}`}
+        >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-[var(--navy-deep)]">
+                    {formatInterviewTime(interview)}
+                    {interview.duration_minutes
+                        ? ` · ${interview.duration_minutes} min`
+                        : ''}
+                </p>
+                <InterviewStatusBadge status={interview.status} />
+            </div>
+            <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                <InterviewFact label="Interview type">
+                    {INTERVIEW_MODE_LABELS[interview.mode]}
+                </InterviewFact>
+                {interview.location && (
+                    <InterviewFact label="Location">
+                        {interview.location}
+                    </InterviewFact>
+                )}
+                {interview.meeting_link && (
+                    <InterviewFact label="Meeting link">
+                        <a
+                            href={interview.meeting_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`break-all ${textLink}`}
+                        >
+                            {interview.meeting_link}
+                        </a>
+                    </InterviewFact>
+                )}
+                {interview.interviewer_name && (
+                    <InterviewFact label="Interviewer">
+                        {interview.interviewer_name}
+                    </InterviewFact>
+                )}
+                {contact && (
+                    <InterviewFact label="Contact">{contact}</InterviewFact>
+                )}
+            </dl>
+            {interview.notes && (
+                <div className="flex flex-col gap-0.5">
+                    <p className={mutedText}>Notes to the applicant</p>
+                    <p className={bodyText}>{interview.notes}</p>
+                </div>
+            )}
+            {interview.cancellation_reason && (
+                <div className="flex flex-col gap-0.5">
+                    <p className={mutedText}>Cancellation reason</p>
+                    <p className={bodyText}>
+                        {interview.cancellation_reason}
+                    </p>
+                </div>
+            )}
+            {interview.can_update && (
+                <div className="flex flex-wrap gap-2">
+                    <Button
+                        size="sm"
+                        onClick={() => mark('attended')}
+                        loading={processing}
+                        data-testid={`button-interview-attended-${interview.id}`}
+                    >
+                        <Check aria-hidden="true" /> Attended
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setConfirm('not_attended')}
+                        disabled={processing}
+                        data-testid={`button-interview-not-attended-${interview.id}`}
+                    >
+                        Not attended
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="secondary"
+                        className="text-destructive hover:border-destructive"
+                        onClick={() => setConfirm('cancelled')}
+                        disabled={processing}
+                        data-testid={`button-interview-cancel-${interview.id}`}
+                    >
+                        <X aria-hidden="true" /> Cancel interview
+                    </Button>
+                    <InterviewOutcomeDialog
+                        outcome={confirm}
+                        interviewId={interview.id}
+                        applicantName={applicantName}
+                        busy={processing}
+                        onOpenChange={(open) => !open && setConfirm(null)}
+                        reasonError={reasonError}
+                        onConfirm={(reason) =>
+                            confirm &&
+                            mark(confirm, () => setConfirm(null), reason)
+                        }
+                    />
+                </div>
+            )}
+        </article>
+    );
+}
+
 export default function DashboardApplicationShow({
     application,
 }: {
@@ -420,6 +579,7 @@ export default function DashboardApplicationShow({
         application?.id ?? 0,
     );
     const [rejectOpen, setRejectOpen] = useState(false);
+    const [scheduleOpen, setScheduleOpen] = useState(false);
     const { auth } = usePage().props;
     useAutoReviewOnOpen(
         application?.id ?? 0,
@@ -488,7 +648,28 @@ export default function DashboardApplicationShow({
         (document) => document.id !== application.resume_document_id,
     );
     const hasCoverLetter = Boolean(application.cover_letter?.trim());
+    const interviews = application.interviews;
+    const currentInterview =
+        interviews.find((interview) => interview.status === 'scheduled') ??
+        null;
+    const pastInterviews = interviews.filter(
+        (interview) => interview !== currentInterview,
+    );
+    // Booking is the only way into For Interview, and the way to rebook once there.
+    const needsInterview = application.next_stage === 'for_interview';
+    const canBookFromSection =
+        application.can_schedule_interview &&
+        application.stage === 'for_interview';
     const sectionLinks = [
+        ...(interviews.length > 0
+            ? [
+                  {
+                      href: '#application-interview',
+                      label: 'Interview',
+                      count: String(interviews.length),
+                  },
+              ]
+            : []),
         {
             href: '#application-documents',
             label: 'Documents',
@@ -676,7 +857,11 @@ export default function DashboardApplicationShow({
                                 )}
                                 {application.can_proceed && (
                                     <Button
-                                        onClick={proceed}
+                                        onClick={() =>
+                                            needsInterview
+                                                ? setScheduleOpen(true)
+                                                : proceed()
+                                        }
                                         loading={processing}
                                         data-testid={`button-proceed-application-${application.id}`}
                                     >
@@ -754,6 +939,51 @@ export default function DashboardApplicationShow({
                                 </a>
                             ))}
                         </nav>
+
+                        {interviews.length > 0 && (
+                            <DetailSection
+                                id="application-interview"
+                                title="Interview schedule"
+                                description={
+                                    pastInterviews.length > 0
+                                        ? 'The current slot first, then earlier ones.'
+                                        : undefined
+                                }
+                                action={
+                                    canBookFromSection && (
+                                        <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            onClick={() =>
+                                                setScheduleOpen(true)
+                                            }
+                                            data-testid={`button-reschedule-interview-${application.id}`}
+                                        >
+                                            <CalendarClock aria-hidden="true" />
+                                            {currentInterview
+                                                ? 'Reschedule'
+                                                : 'Schedule new interview'}
+                                        </Button>
+                                    )
+                                }
+                            >
+                                {currentInterview && (
+                                    <InterviewCard
+                                        interview={currentInterview}
+                                        applicantName={applicant.name}
+                                        current
+                                    />
+                                )}
+                                {pastInterviews.map((interview) => (
+                                    <InterviewCard
+                                        key={interview.id}
+                                        interview={interview}
+                                        applicantName={applicant.name}
+                                        current={false}
+                                    />
+                                ))}
+                            </DetailSection>
+                        )}
 
                         <DetailSection
                             id="application-documents"
@@ -1182,6 +1412,20 @@ export default function DashboardApplicationShow({
                     </aside>
                 </div>
             </DashboardPage>
+            {(needsInterview || canBookFromSection) && (
+                <InterviewScheduleDialog
+                    open={scheduleOpen}
+                    onOpenChange={setScheduleOpen}
+                    applicationId={application.id}
+                    applicantName={applicant.name}
+                    previous={
+                        application.stage === 'for_interview'
+                            ? (currentInterview ?? interviews[0] ?? null)
+                            : null
+                    }
+                    only={['application']}
+                />
+            )}
             <RejectApplicationDialog
                 applicationId={application.id}
                 applicantName={applicant.name}

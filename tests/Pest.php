@@ -49,6 +49,28 @@ expect()->extend('toBeOne', function () {
 |
 */
 
+/**
+ * A valid interview booking for `dashboard.applications.interviews.store`.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function interviewPayload(array $overrides = []): array
+{
+    return [
+        'scheduled_at' => now()->addDays(2)->setTime(1, 30)->toISOString(),
+        'timezone' => 'Asia/Manila',
+        'duration_minutes' => 45,
+        'mode' => 'in_person',
+        'location' => 'OPAP Office, Makati',
+        'interviewer_name' => 'Ana Cruz',
+        'contact_person_name' => 'Ben Reyes',
+        'contact_phone' => '+63 917 123 4567',
+        'notes' => 'Bring your passport.',
+        ...$overrides,
+    ];
+}
+
 function seedRolesAndPermissions(): void
 {
     app(PermissionRegistrar::class)->forgetCachedPermissions();

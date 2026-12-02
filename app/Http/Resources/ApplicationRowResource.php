@@ -28,6 +28,7 @@ class ApplicationRowResource extends JsonResource
             'submitted_at' => $this->submitted_at->toISOString(),
             'applicant_name' => $this->applicant->name,
             'job_title' => $this->jobPost->job_title,
+            'job_order_number' => $this->jobPost->job_order_number,
             'employer_name' => $this->jobPost->employer?->employer_name,
             'available_transitions' => array_keys(array_filter(['proceed' => $canProceed, 'reject' => $canReject])),
             'can_proceed' => $canProceed,

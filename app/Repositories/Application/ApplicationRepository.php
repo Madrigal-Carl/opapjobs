@@ -54,6 +54,7 @@ class ApplicationRepository
             'answers.question',
             'stageHistory' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
             'stageHistory.changedBy:id,name',
+            'interviews' => fn ($query) => $query->orderByDesc('scheduled_at')->orderByDesc('id'),
         ];
     }
 
@@ -61,7 +62,7 @@ class ApplicationRepository
     public function paginateForUser(User $user, ApplicationIndexFilters $filters): LengthAwarePaginator
     {
         $query = Application::query()->visibleTo($user)
-            ->with(['applicant:id,name', 'jobPost:id,job_title,employer_id', 'jobPost.employer:id,employer_name']);
+            ->with(['applicant:id,name', 'jobPost:id,job_title,job_order_number,employer_id', 'jobPost.employer:id,employer_name']);
 
         if ($filters->stage !== null) {
             $query->where('applications.stage', $filters->stage->value);
@@ -71,7 +72,8 @@ class ApplicationRepository
             $pattern = '%'.addcslashes($filters->q, '%_\\').'%';
             $query->where(function (Builder $search) use ($pattern): void {
                 $search->whereHas('applicant', fn (Builder $applicants) => $this->searchColumn($applicants, 'users.name', $pattern))
-                    ->orWhereHas('jobPost', fn (Builder $posts) => $this->searchColumn($posts, 'job_posts.job_title', $pattern));
+                    ->orWhereHas('jobPost', fn (Builder $posts) => $this->searchColumn($posts, 'job_posts.job_title', $pattern))
+                    ->orWhereHas('jobPost', fn (Builder $posts) => $this->searchColumn($posts, 'job_posts.job_order_number', $pattern));
             });
         }
 

@@ -4,25 +4,44 @@ namespace App\Services\Application;
 
 use App\Enums\ApplicationStage;
 use App\Enums\DataScope;
+use App\Enums\InterviewStatus;
 use App\Events\ApplicationStageChanged;
+use App\Events\InterviewUpdated;
 use App\Exceptions\Application\IllegalApplicationTransitionException;
 use App\Models\ApplicantDocument;
 use App\Models\Application;
+use App\Models\ApplicationInterview;
 use App\Models\ApplicationStageHistory;
 use App\Models\User;
 use App\Repositories\Application\ApplicationRepository;
+use App\Repositories\Application\InterviewRepository;
 use App\Repositories\AuditLogRepository;
 use App\Support\ApplicationIndexFilters;
 use App\Support\DataScopeResolver;
+use App\Support\InterviewIndexFilters;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
+use InvalidArgumentException;
 
+/**
+ * @phpstan-import-type InterviewData from \App\Http\Requests\Dashboard\ScheduleInterviewRequest
+ */
 class ApplicationService
 {
     public function __construct(
         private ApplicationRepository $applications,
+        private InterviewRepository $interviews,
         private AuditLogRepository $audit,
     ) {}
+
+    /** @return array{interviews: ?LengthAwarePaginator<int, ApplicationInterview>, kpis: ?array{today: int, upcoming: int, attended: int, not_attended: int}} */
+    public function listInterviews(User $user, InterviewIndexFilters $filters, bool $includeInterviews, bool $includeKpis): array
+    {
+        return [
+            'interviews' => $includeInterviews ? $this->interviews->paginateForUser($user, $filters) : null,
+            'kpis' => $includeKpis ? $this->interviews->kpisForUser($user) : null,
+        ];
+    }
 
     /** @return array{applications: ?LengthAwarePaginator<int, Application>, kpis: ?array{total_applicants: int, new_today: int, reviewed: int, shortlisted: int}} */
     public function list(User $user, ApplicationIndexFilters $filters, bool $includeApplications, bool $includeKpis): array
@@ -47,7 +66,69 @@ class ApplicationService
             throw IllegalApplicationTransitionException::terminal($application->stage);
         }
 
+        // For Interview is only reached by booking the interview, so the slot always exists.
+        if ($next === ApplicationStage::ForInterview) {
+            throw IllegalApplicationTransitionException::interviewRequired();
+        }
+
         return $this->transition($application, $user, $next, null, $ipAddress);
+    }
+
+    /**
+     * Books an interview. A shortlisted application moves to For Interview; one already there is
+     * rescheduled: its still-scheduled slot is kept as Rescheduled and the applicant is emailed the new one.
+     *
+     * @param  InterviewData  $data
+     */
+    public function scheduleInterview(User $user, int $id, array $data, string $ipAddress): ApplicationInterview
+    {
+        $application = $this->applications->findVisibleForUpdate($user, $id);
+        $stage = $application->stage;
+
+        if ($stage !== ApplicationStage::Shortlisted && $stage !== ApplicationStage::ForInterview) {
+            throw IllegalApplicationTransitionException::cannotSchedule($stage);
+        }
+
+        $replaced = $stage === ApplicationStage::ForInterview
+            ? $this->interviews->closeScheduled($application, $user, InterviewStatus::Rescheduled)
+            : 0;
+        $interview = $this->interviews->create($application, $user, $data);
+        $this->audit->recordInterviewChange($interview, $user, $replaced > 0 ? 'rescheduled' : 'scheduled', $ipAddress);
+
+        if ($stage === ApplicationStage::Shortlisted) {
+            // The For Interview email carries the new slot's details.
+            $this->transition($application, $user, ApplicationStage::ForInterview, null, $ipAddress);
+        } else {
+            InterviewUpdated::dispatch($interview, InterviewStatus::Rescheduled);
+        }
+
+        return $interview;
+    }
+
+    public function updateInterviewStatus(User $user, int $interviewId, InterviewStatus $to, ?string $reason, string $ipAddress): ApplicationInterview
+    {
+        $interview = $this->interviews->findVisibleForUpdate($user, $interviewId);
+
+        if ($interview->status !== InterviewStatus::Scheduled) {
+            throw IllegalApplicationTransitionException::interviewClosed($interview->status);
+        }
+
+        if (! in_array($to, InterviewStatus::manualOutcomes(), true)) {
+            throw new InvalidArgumentException("Interviews cannot be marked {$to->value} by hand.");
+        }
+
+        if ($to === InterviewStatus::Cancelled && ($reason === null || trim($reason) === '')) {
+            throw new InvalidArgumentException('Cancelling an interview needs a reason.');
+        }
+
+        $this->interviews->setStatus($interview, $user, $to, $to === InterviewStatus::Cancelled ? $reason : null);
+        $this->audit->recordInterviewChange($interview, $user, 'status_changed', $ipAddress);
+
+        if ($to->notifiesApplicant()) {
+            InterviewUpdated::dispatch($interview, $to);
+        }
+
+        return $interview;
     }
 
     /**
@@ -75,6 +156,9 @@ class ApplicationService
         if ($application->stage->isTerminal()) {
             throw IllegalApplicationTransitionException::terminal($application->stage);
         }
+
+        // No interview email: the Not Selected email already tells the applicant.
+        $this->interviews->closeScheduled($application, $user, InterviewStatus::Cancelled);
 
         return $this->transition($application, $user, ApplicationStage::NotSelected, $note, $ipAddress);
     }

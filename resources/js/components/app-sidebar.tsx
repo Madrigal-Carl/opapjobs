@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     BriefcaseBusiness,
     Building2,
+    CalendarClock,
     ClipboardList,
     FileCog,
     FileText,
@@ -31,6 +32,7 @@ import {
     candidates,
     jobs,
     overview,
+    schedule,
 } from '@/routes/dashboard';
 import * as system from '@/routes/dashboard/system';
 import type { NavItem } from '@/types';
@@ -56,6 +58,12 @@ const allNavItems: NavItem[] = [
         title: 'Applications',
         href: applications(),
         icon: Users,
+        permissions: ['view applications'],
+    },
+    {
+        title: 'Schedule',
+        href: schedule(),
+        icon: CalendarClock,
         permissions: ['view applications'],
     },
     {

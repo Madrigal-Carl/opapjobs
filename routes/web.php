@@ -6,6 +6,7 @@ use App\Http\Controllers\ApplicantProfileController;
 use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Controllers\Dashboard\ApplicationController;
 use App\Http\Controllers\Dashboard\EmployerController;
+use App\Http\Controllers\Dashboard\InterviewController;
 use App\Http\Controllers\Dashboard\JobPostController;
 use App\Http\Controllers\Dashboard\OverviewController;
 use App\Http\Controllers\RedirectController;
@@ -114,7 +115,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                 Route::patch('applications/{application}/reject', [ApplicationController::class, 'reject'])
                     ->whereNumber('application')->name('dashboard.applications.reject');
+
+                Route::post('applications/{application}/interviews', [ApplicationController::class, 'scheduleInterview'])
+                    ->whereNumber('application')->name('dashboard.applications.interviews.store');
+
+                Route::patch('interviews/{interview}/status', [InterviewController::class, 'status'])
+                    ->whereNumber('interview')->name('dashboard.interviews.status');
             });
+
+            Route::get('schedule', [InterviewController::class, 'index'])
+                ->middleware('can:'.Permission::ViewApplications->value)
+                ->name('dashboard.schedule');
 
             Route::get('applications', [ApplicationController::class, 'index'])
                 ->middleware('can:'.Permission::ViewApplications->value)
