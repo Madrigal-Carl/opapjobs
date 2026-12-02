@@ -1,5 +1,6 @@
 import type { Pathway } from '@/types/agency';
 import type { ApplicationStage } from '@/types/application';
+import type { DashboardInterview } from '@/types/dashboard-interview';
 
 export type ApplicationStageValue =
     | 'pending'
@@ -27,6 +28,7 @@ export type DashboardApplicationRow = {
     submitted_at: string;
     applicant_name: string;
     job_title: string;
+    job_order_number: string | null;
     employer_name: string | null;
     available_transitions: ('proceed' | 'reject')[];
     can_proceed: boolean;
@@ -132,6 +134,8 @@ export type DashboardApplicationDetail = {
         changed_by: string | null;
         note: string | null;
     }[];
+    interviews: DashboardInterview[];
+    can_schedule_interview: boolean;
     available_transitions: ('proceed' | 'reject')[];
     can_proceed: boolean;
     next_stage: ApplicationStageValue | null;

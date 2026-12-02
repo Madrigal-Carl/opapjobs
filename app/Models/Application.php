@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -82,5 +83,17 @@ class Application extends Model
     public function stageHistory(): HasMany
     {
         return $this->hasMany(ApplicationStageHistory::class);
+    }
+
+    /** @return HasMany<ApplicationInterview, $this> */
+    public function interviews(): HasMany
+    {
+        return $this->hasMany(ApplicationInterview::class);
+    }
+
+    /** @return HasOne<ApplicationInterview, $this> */
+    public function latestInterview(): HasOne
+    {
+        return $this->hasOne(ApplicationInterview::class)->latestOfMany();
     }
 }

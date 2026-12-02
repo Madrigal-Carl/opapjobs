@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\ApplicationStage;
 use App\Models\Application;
 use App\Models\User;
+use App\Support\InterviewDetails;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use InvalidArgumentException;
@@ -77,10 +78,7 @@ class ApplicationStageChangedNotification extends Notification
             ],
             ApplicationStage::ForInterview => [
                 __('You have been selected for an interview for :job', $replacements),
-                [
-                    __('Good news! You have been selected for an interview for :job by :agency.', $replacements),
-                    __('The agency will contact you with the interview schedule and details, so keep an eye on your email and phone.'),
-                ],
+                $this->interviewLines($replacements),
             ],
             ApplicationStage::Endorsed => [
                 __('Congratulations! You have been endorsed for :job', $replacements),
@@ -99,5 +97,21 @@ class ApplicationStageChangedNotification extends Notification
             ],
             ApplicationStage::Pending => throw new InvalidArgumentException('Pending is announced by ApplicationSubmittedNotification.'),
         };
+    }
+
+    /**
+     * @param  array{job: string, agency: string}  $replacements
+     * @return list<string>
+     */
+    private function interviewLines(array $replacements): array
+    {
+        $intro = __('Good news! You have been selected for an interview for :job by :agency.', $replacements);
+        $interview = $this->application->latestInterview;
+
+        if ($interview === null) {
+            return [$intro, __('The agency will contact you with the interview schedule and details, so keep an eye on your email and phone.')];
+        }
+
+        return [$intro, __('Here are your interview details:'), ...InterviewDetails::lines($interview)];
     }
 }

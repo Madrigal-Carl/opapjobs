@@ -48,7 +48,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useServerTable } from '@/hooks/use-server-table';
 import { formatJobPostSalary } from '@/lib/job-post-salary';
-import { jobs } from '@/routes/dashboard';
+import { applications as applicationsRoute, jobs } from '@/routes/dashboard';
 import {
     create as jobsCreate,
     edit,
@@ -119,7 +119,7 @@ const jobPostColumns: Column<JobPostRow>[] = [
     {
         key: 'position',
         header: 'Position',
-        width: '22%',
+        width: '18%',
         cell: (post) => (
             <span
                 className="block max-w-[20rem] truncate font-bold text-[var(--navy-deep)]"
@@ -130,16 +130,29 @@ const jobPostColumns: Column<JobPostRow>[] = [
         ),
     },
     {
+        key: 'job_order',
+        header: 'Job order no.',
+        width: '11%',
+        cell: ({ job_order_number }) => (
+            <span
+                className="block max-w-[10rem] truncate text-[var(--navy-deep)]"
+                title={job_order_number ?? undefined}
+            >
+                {job_order_number ?? '—'}
+            </span>
+        ),
+    },
+    {
         key: 'posted',
         header: 'Posted',
-        width: '11%',
+        width: '10%',
         className: 'whitespace-nowrap text-[var(--slate)]',
         cell: (post) => postedDate.format(new Date(post.created_at)),
     },
     {
         key: 'salary',
         header: 'Salary',
-        width: '21%',
+        width: '16%',
         cell: (post) => {
             const { amount, period } = formatJobPostSalary(post);
 
@@ -171,7 +184,7 @@ const jobPostColumns: Column<JobPostRow>[] = [
     {
         key: 'status',
         header: 'Status',
-        width: '12%',
+        width: '11%',
         cell: (post) => <JobPostStatusBadge status={post.display_status} />,
     },
     {
@@ -388,6 +401,16 @@ export default function DashboardJobs({
                     loading={table.loading}
                     getRowId={(post) => String(post.id)}
                     getRowTestId={(post) => `row-job-${post.id}`}
+                    onRowClick={(post) => {
+                        // Manpooling posts have no job order number to filter by.
+                        if (post.job_order_number) {
+                            router.get(
+                                applicationsRoute({
+                                    query: { q: post.job_order_number },
+                                }).url,
+                            );
+                        }
+                    }}
                     getRowAccent={(post) =>
                         ACCENT_BY_STATUS[post.display_status]
                     }
@@ -409,7 +432,7 @@ export default function DashboardJobs({
                                     onChange={(value) =>
                                         table.setFilter('q', value)
                                     }
-                                    placeholder="Search job posts by title, keyword..."
+                                    placeholder="Search job posts by title, job order no., keyword..."
                                     className="w-full"
                                     data-testid="input-search-jobs"
                                 />

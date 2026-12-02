@@ -237,7 +237,7 @@ class JobPostRepository
             'job_posts.id', 'job_posts.job_title', 'job_posts.work_location', 'job_posts.created_at',
             'job_posts.closing_date', 'job_posts.salary_currency', 'job_posts.monthly_salary_min',
             'job_posts.monthly_salary_max', 'job_posts.recruitment_type', 'job_posts.status', 'job_posts.is_urgent',
-            'job_posts.vacant_positions',
+            'job_posts.vacant_positions', 'job_posts.job_order_number',
         ])->withCount([
             'applications',
             'applications as hired_count' => fn (Builder $query) => $query->where('stage', ApplicationStage::Endorsed->value),
@@ -258,6 +258,7 @@ class JobPostRepository
             $query->where(function (Builder $search) use ($pattern): void {
                 $search->where(fn (Builder $titles) => $this->searchColumn($titles, 'job_posts.job_title', $pattern))
                     ->orWhere(fn (Builder $locations) => $this->searchColumn($locations, 'job_posts.work_location', $pattern))
+                    ->orWhere(fn (Builder $jobOrders) => $this->searchColumn($jobOrders, 'job_posts.job_order_number', $pattern))
                     ->orWhereHas('employer', fn (Builder $employers) => $this->searchColumn($employers, 'employers.employer_name', $pattern))
                     ->orWhereHas('subcategory', fn (Builder $subcategories) => $this->searchColumn($subcategories, 'job_subcategories.subcategory_name', $pattern))
                     ->orWhereHas('category', fn (Builder $categories) => $this->searchColumn($categories, 'job_categories.category_name', $pattern));

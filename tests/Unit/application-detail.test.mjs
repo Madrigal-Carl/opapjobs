@@ -229,6 +229,7 @@ function detail(overrides = {}) {
         ],
         resume_document_id: 2,
         history: [],
+        interviews: [],
         available_transitions: ['proceed', 'reject'],
         can_proceed: true,
         can_reject: true,

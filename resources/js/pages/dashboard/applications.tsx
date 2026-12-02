@@ -26,6 +26,7 @@ import {
     type Column,
 } from '@/components/dashboard/data-table';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
+import { InterviewScheduleDialog } from '@/components/dashboard/interview-schedule-dialog';
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
@@ -83,7 +84,7 @@ const applicationColumns: Column<DashboardApplicationRow>[] = [
     {
         key: 'applicant',
         header: 'Applicant name',
-        width: '28%',
+        width: '24%',
         cell: ({ applicant_name }) => (
             <span
                 className="block max-w-[20rem] truncate font-bold text-[var(--navy-deep)]"
@@ -96,7 +97,7 @@ const applicationColumns: Column<DashboardApplicationRow>[] = [
     {
         key: 'job',
         header: 'Applied for',
-        width: '28%',
+        width: '24%',
         cell: ({ job_title, employer_name }) => (
             <span
                 className="block max-w-[20rem] truncate text-[var(--navy-deep)]"
@@ -111,9 +112,22 @@ const applicationColumns: Column<DashboardApplicationRow>[] = [
         ),
     },
     {
+        key: 'job_order',
+        header: 'Job order no.',
+        width: '14%',
+        cell: ({ job_order_number }) => (
+            <span
+                className="block max-w-[10rem] truncate text-[var(--navy-deep)]"
+                title={job_order_number ?? undefined}
+            >
+                {job_order_number ?? '—'}
+            </span>
+        ),
+    },
+    {
         key: 'stage',
         header: 'Stage',
-        width: '18%',
+        width: '16%',
         cell: ({ stage }) => (
             <StageBadge stage={APPLICATION_STAGE_LABELS[stage]} />
         ),
@@ -121,7 +135,7 @@ const applicationColumns: Column<DashboardApplicationRow>[] = [
     {
         key: 'applied',
         header: 'Applied by',
-        width: '20%',
+        width: '16%',
         className: 'whitespace-nowrap text-[var(--slate)]',
         cell: ({ submitted_at }) => appliedDate.format(new Date(submitted_at)),
     },
@@ -139,7 +153,10 @@ function ApplicationRowMenu({
         row.id,
     );
     const [rejectOpen, setRejectOpen] = useState(false);
+    const [scheduleOpen, setScheduleOpen] = useState(false);
     const canProceed = canManage && row.can_proceed;
+    // Moving to For Interview means booking the interview first.
+    const needsInterview = row.next_stage === 'for_interview';
     const canReject = canManage && row.can_reject;
 
     return (
@@ -168,7 +185,11 @@ function ApplicationRowMenu({
                     {canProceed && (
                         <DropdownMenuItem
                             disabled={processing}
-                            onSelect={() => proceed()}
+                            onSelect={() =>
+                                needsInterview
+                                    ? setScheduleOpen(true)
+                                    : proceed()
+                            }
                             data-testid={`button-proceed-application-${row.id}`}
                         >
                             <ArrowRight className="size-4" aria-hidden="true" />
@@ -191,6 +212,15 @@ function ApplicationRowMenu({
                     )}
                 </DropdownMenuContent>
             </DropdownMenu>
+            {canProceed && needsInterview && (
+                <InterviewScheduleDialog
+                    open={scheduleOpen}
+                    onOpenChange={setScheduleOpen}
+                    applicationId={row.id}
+                    applicantName={row.applicant_name}
+                    only={TRANSITION_PROPS}
+                />
+            )}
             {canReject && (
                 <RejectApplicationDialog
                     applicationId={row.id}
@@ -295,7 +325,7 @@ export default function DashboardApplications({
                                     onChange={(value) =>
                                         table.setFilter('q', value)
                                     }
-                                    placeholder="Search by applicant name or job title..."
+                                    placeholder="Search by applicant name, job title or job order no..."
                                     className="w-full"
                                     data-testid="input-search-applications"
                                 />
@@ -360,7 +390,7 @@ export default function DashboardApplications({
                             }
                             message={
                                 isFiltered
-                                    ? 'Try a different applicant name, job title or stage.'
+                                    ? 'Try a different applicant name, job title, job order no. or stage.'
                                     : 'Applications will appear here once applicants apply to your job posts.'
                             }
                             onReset={isFiltered ? table.reset : undefined}

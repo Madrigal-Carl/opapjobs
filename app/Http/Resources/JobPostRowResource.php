@@ -19,6 +19,7 @@ class JobPostRowResource extends JsonResource
         return [
             'id' => $this->id,
             'job_title' => $this->job_title,
+            'job_order_number' => $this->job_order_number,
             'work_location' => $this->work_location,
             'created_at' => $this->created_at?->toISOString(),
             'closing_date' => $this->closing_date?->toDateString(),

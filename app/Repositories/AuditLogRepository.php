@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Enums\ApplicationStage;
 use App\Models\Application;
+use App\Models\ApplicationInterview;
 use App\Models\AuditLog;
 use App\Models\JobPost;
 use App\Models\User;
@@ -27,6 +28,20 @@ class AuditLogRepository
             'subject_type' => Application::class, 'subject_id' => $application->id,
             'changes' => ['from' => $from->value, 'to' => $to->value], 'ip_address' => $ipAddress,
             'created_at' => now(),
+        ]);
+    }
+
+    /** @param 'scheduled'|'rescheduled'|'status_changed' $action */
+    public function recordInterviewChange(ApplicationInterview $interview, User $actor, string $action, string $ipAddress): void
+    {
+        AuditLog::query()->create([
+            'actor_user_id' => $actor->id, 'action' => 'interview.'.$action,
+            'subject_type' => ApplicationInterview::class, 'subject_id' => $interview->id,
+            'changes' => [
+                'application_id' => $interview->application_id, 'status' => $interview->status->value,
+                'scheduled_at' => $interview->scheduled_at->toISOString(),
+            ],
+            'ip_address' => $ipAddress, 'created_at' => now(),
         ]);
     }
 

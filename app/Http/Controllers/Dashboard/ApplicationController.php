@@ -6,6 +6,7 @@ use App\Actions\Application\ListApplicationsAction;
 use App\Actions\Application\ProceedApplicationAction;
 use App\Actions\Application\RejectApplicationAction;
 use App\Actions\Application\ReviewApplicationAction;
+use App\Actions\Application\ScheduleInterviewAction;
 use App\Actions\Application\ShowApplicationAction;
 use App\Actions\Application\ShowApplicationDocumentAction;
 use App\Enums\Permission;
@@ -13,6 +14,7 @@ use App\Exceptions\Application\IllegalApplicationTransitionException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\ApplicationIndexRequest;
 use App\Http\Requests\Dashboard\RejectApplicationRequest;
+use App\Http\Requests\Dashboard\ScheduleInterviewRequest;
 use App\Http\Resources\ApplicationDetailResource;
 use App\Http\Resources\ApplicationRowResource;
 use App\Support\Toast;
@@ -90,6 +92,19 @@ class ApplicationController extends Controller
         }
 
         Toast::success(__('Application marked as not selected.'));
+
+        return back();
+    }
+
+    public function scheduleInterview(ScheduleInterviewRequest $request, int $application, ScheduleInterviewAction $action): RedirectResponse|JsonResponse
+    {
+        try {
+            $action->execute($request->user(), $application, $request->interview(), $request->ip() ?? '0.0.0.0');
+        } catch (IllegalApplicationTransitionException $exception) {
+            return $this->transitionFailed($request, $exception);
+        }
+
+        Toast::success(__('Interview scheduled.'));
 
         return back();
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\ApplicationStage;
 use App\Enums\Permission;
 use App\Models\ApplicantDocument;
 use App\Models\Application;
@@ -95,6 +96,8 @@ class ApplicationDetailResource extends JsonResource
                 'changed_by' => $history->changedBy?->name,
                 'note' => $history->note,
             ])->values()->all(),
+            'interviews' => ApplicationInterviewResource::collection($this->interviews)->resolve($request),
+            'can_schedule_interview' => $canManage && in_array($this->stage, [ApplicationStage::Shortlisted, ApplicationStage::ForInterview], true),
             'available_transitions' => array_keys(array_filter([
                 'proceed' => $canManage && $next !== null,
                 'reject' => $canManage && ! $this->stage->isTerminal(),

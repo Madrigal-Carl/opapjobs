@@ -51,6 +51,7 @@ $pages = [
     'dashboard jobs' => ['dashboard.jobs', 'agency', 'dashboard/jobs'],
     'new job post' => ['dashboard.jobs.create', 'agency', 'dashboard/jobs/new'],
     'dashboard applications' => ['dashboard.applications', 'agency', 'dashboard/applications'],
+    'dashboard schedule' => ['dashboard.schedule', 'agency', 'dashboard/schedule'],
     'candidates' => ['dashboard.candidates', 'agency', 'dashboard/candidates'],
     'accounts' => ['dashboard.accounts', 'admin', 'dashboard/accounts'],
     'profile settings' => ['profile.edit', 'admin', 'settings/profile'],
@@ -276,9 +277,9 @@ test('an application moves through hiring and the applicant and the public pages
         ->where('applied.0.title', 'Electrician')
         ->where('applied.0.applicationStage', 'pending'));
 
-    foreach (range(1, 3) as $step) {
-        $this->actingAs($staff)->patch(route('dashboard.applications.proceed', $application))->assertSessionHasNoErrors();
-    }
+    $this->actingAs($staff)->patch(route('dashboard.applications.proceed', $application))->assertSessionHasNoErrors();
+    $this->post(route('dashboard.applications.interviews.store', $application), interviewPayload())->assertSessionHasNoErrors();
+    $this->patch(route('dashboard.applications.proceed', $application))->assertSessionHasNoErrors();
     $this->patch(route('dashboard.applications.reject', $rejected), ['reason' => 'Position filled.'])->assertSessionHasNoErrors();
 
     expect($rejected->fresh()->stage->value)->toBe('not_selected');
