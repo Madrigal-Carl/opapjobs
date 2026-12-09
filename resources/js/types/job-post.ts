@@ -11,6 +11,7 @@ export type JobPostSort =
 export type JobPostRow = {
     id: number;
     job_title: string;
+    job_order_number: string | null;
     work_location: string;
     created_at: string;
     closing_date: string | null;

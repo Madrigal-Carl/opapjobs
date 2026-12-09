@@ -61,7 +61,7 @@ test('application rows include archived applications and inactive posts but expo
     $applicant = User::factory()->applicant()->create(['name' => 'Maria Santos']);
     $applicant->delete();
     $employer = Employer::factory()->for($user->agency)->create(['employer_name' => 'Example employer']);
-    $post = JobPost::factory()->forPoster($user)->archived()->create(['job_title' => 'Welder', 'employer_id' => $employer->id]);
+    $post = JobPost::factory()->forPoster($user)->archived()->create(['job_title' => 'Welder', 'job_order_number' => 'JO-2026-0001', 'employer_id' => $employer->id]);
     $application = Application::factory()->for($post)->for($applicant, 'applicant')->create([
         'stage' => ApplicationStage::Reviewed, 'submitted_at' => '2026-10-01 09:30:00',
         'applicant_archived_at' => now(), 'cover_letter' => 'Private letter',
@@ -73,17 +73,18 @@ test('application rows include archived applications and inactive posts but expo
         ->where('applications.data', [[
             'id' => $application->id, 'stage' => 'reviewed',
             'submitted_at' => '2026-10-01T09:30:00.000000Z',
-            'applicant_name' => 'Maria Santos', 'job_title' => 'Welder', 'employer_name' => 'Example employer',
+            'applicant_name' => 'Maria Santos', 'job_title' => 'Welder', 'job_order_number' => 'JO-2026-0001', 'employer_name' => 'Example employer',
             'available_transitions' => ['proceed', 'reject'],
             'can_proceed' => true, 'next_stage' => 'shortlisted', 'can_reject' => true,
         ]]));
 });
 
-test('application search matches applicant names and job titles only without widening scope', function (string $field) {
+test('application search matches applicant names, job titles and job order numbers only without widening scope', function (string $field) {
     $user = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
     $employer = Employer::factory()->for($user->agency)->create(['employer_name' => 'Needle employer']);
     $post = JobPost::factory()->forPoster($user)->closed()->create([
         'job_title' => $field === 'title' ? 'Needle welder' : 'Welder',
+        'job_order_number' => $field === 'job order' ? 'JO-NEEDLE-0001' : 'JO-2026-0001',
         'work_location' => 'Needle location', 'employer_id' => $employer->id,
     ]);
     $application = Application::factory()->for($post)->for(User::factory()->applicant()->state([
@@ -95,7 +96,7 @@ test('application search matches applicant names and job titles only without wid
     $this->actingAs($user)->get(route('dashboard.applications', ['q' => 'nEeDlE', 'stage' => 'reviewed']))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('applications.data', fn ($rows) => $rows->pluck('id')->all() === ($field === 'employer' ? [] : [$application->id])));
-})->with(['name', 'title', 'employer']);
+})->with(['name', 'title', 'job order', 'employer']);
 
 test('application search treats wildcard and escape characters literally', function (string $search, string $decoy) {
     $user = User::factory()->agency()->forAgency(Agency::factory()->create())->create();

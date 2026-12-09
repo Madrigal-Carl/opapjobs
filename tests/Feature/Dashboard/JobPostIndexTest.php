@@ -102,7 +102,7 @@ test('the jobs page rejects invalid query parameters', function (string $paramet
 test('filters are normalized and only the safe job post row fields are returned', function () {
     $user = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
     $post = JobPost::factory()->forPoster($user)->create([
-        'job_title' => 'Welder', 'work_location' => 'Riyadh',
+        'job_title' => 'Welder', 'work_location' => 'Riyadh', 'job_order_number' => 'JO-2026-0001',
         'salary_currency' => 'SAR', 'monthly_salary_min' => '2500.00', 'monthly_salary_max' => '3200.00',
         'created_at' => '2026-10-01 09:30:00', 'is_urgent' => true, 'vacant_positions' => 4,
         'job_description' => 'Private description', 'contact_email' => 'private@example.test',
@@ -112,7 +112,7 @@ test('filters are normalized and only the safe job post row fields are returned'
         ->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('filters.q', 'Welder')->where('filters.per_page', 25)
         ->where('jobPosts.data', [[
-            'id' => $post->id, 'job_title' => 'Welder', 'work_location' => 'Riyadh',
+            'id' => $post->id, 'job_title' => 'Welder', 'job_order_number' => 'JO-2026-0001', 'work_location' => 'Riyadh',
             'created_at' => '2026-10-01T09:30:00.000000Z', 'closing_date' => null,
             'salary_currency' => 'SAR', 'monthly_salary_min' => '2500.00', 'monthly_salary_max' => '3200.00',
             'recruitment_type' => 'joborder', 'display_status' => 'active',
@@ -201,6 +201,7 @@ test('search matches job post and related names without widening scope', functio
     match ($field) {
         'title' => $post->update(['job_title' => 'Special Needle engineer']),
         'location' => $post->update(['work_location' => 'Special Needle city']),
+        'job order' => $post->update(['job_order_number' => 'JO-NEEDLE-0001']),
         'employer' => $post->update(['employer_id' => Employer::factory()->for($user->agency)->create(['employer_name' => 'Special Needle company'])->id]),
         'subcategory' => $post->subcategory->update(['subcategory_name' => 'Special Needle trade']),
         'category' => $post->subcategory->category->update(['category_name' => 'Special Needle category']),
@@ -211,7 +212,7 @@ test('search matches job post and related names without widening scope', functio
     $this->actingAs($user)->get(route('dashboard.jobs', ['q' => 'nEeDlE', 'status' => 'closed']))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
         ->has('jobPosts.data', 1)->where('jobPosts.data.0.id', $post->id));
-})->with(['title', 'location', 'employer', 'subcategory', 'category']);
+})->with(['title', 'location', 'job order', 'employer', 'subcategory', 'category']);
 
 test('search treats wildcard and escape characters literally', function (string $search, string $title, string $decoy) {
     $user = User::factory()->agency()->forAgency(Agency::factory()->create())->create();

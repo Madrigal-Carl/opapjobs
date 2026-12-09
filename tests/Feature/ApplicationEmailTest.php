@@ -1,15 +1,19 @@
 <?php
 
 use App\Enums\ApplicationStage;
+use App\Enums\InterviewStatus;
 use App\Events\ApplicationStageChanged;
 use App\Listeners\SendApplicationStageChangedEmail;
 use App\Listeners\SendApplicationSubmittedEmail;
+use App\Listeners\SendInterviewUpdatedEmail;
 use App\Models\Agency;
 use App\Models\Application;
+use App\Models\ApplicationInterview;
 use App\Models\JobPost;
 use App\Models\User;
 use App\Notifications\ApplicationStageChangedNotification;
 use App\Notifications\ApplicationSubmittedNotification;
+use App\Notifications\InterviewUpdatedNotification;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Events\CallQueuedListener;
 use Illuminate\Support\Facades\DB;
@@ -60,9 +64,9 @@ test('every staff stage change emails the applicant once with the new stage', fu
     $rejected = emailedApplication();
 
     $this->actingAs($this->poster)->patch(route('dashboard.applications.review', $application));
-    foreach (range(1, 3) as $step) {
-        $this->patch(route('dashboard.applications.proceed', $application));
-    }
+    $this->patch(route('dashboard.applications.proceed', $application));
+    $this->post(route('dashboard.applications.interviews.store', $application), interviewPayload());
+    $this->patch(route('dashboard.applications.proceed', $application));
     $this->patch(route('dashboard.applications.reject', $rejected), ['note' => 'Internal staff note.']);
 
     $sent = Notification::sent($this->applicant, ApplicationStageChangedNotification::class);
@@ -172,4 +176,100 @@ test('the not selected email says the agency is not proceeding and leaves out th
 
 test('pending is never sent as a stage change email', function () {
     new ApplicationStageChangedNotification(emailedApplication(), ApplicationStage::Pending);
+})->throws(InvalidArgumentException::class);
+
+test('the for interview email carries the booked interview details in its own timezone', function () {
+    $application = emailedApplication(ApplicationStage::ForInterview);
+    ApplicationInterview::factory()->for($application)->create([
+        'scheduled_at' => '2026-12-10 01:30:00', 'timezone' => 'Asia/Manila', 'duration_minutes' => 45,
+        'location' => 'Makati office', 'interviewer_name' => 'Ana Cruz',
+        'contact_person_name' => 'Ben Reyes', 'contact_phone' => '+63 917 123 4567', 'notes' => 'Bring your passport.',
+    ]);
+
+    $mail = (new ApplicationStageChangedNotification($application, ApplicationStage::ForInterview))->toMail($this->applicant);
+
+    expect($mail->introLines)->toBe([
+        'Good news! You have been selected for an interview for Welder by Bright Horizons Manpower.',
+        'Here are your interview details:',
+        'Date and time: Thursday, December 10, 2026 at 9:30 AM (Asia/Manila)',
+        'Duration: 45 minutes',
+        'Interview type: In person',
+        'Location: Makati office',
+        'Interviewer: Ana Cruz',
+        'Contact: Ben Reyes · +63 917 123 4567',
+        'Notes from the agency: Bring your passport.',
+    ]);
+});
+
+test('rescheduling, cancelling and missing an interview email the applicant; attending does not', function () {
+    Notification::fake();
+    $application = emailedApplication(ApplicationStage::ForInterview);
+    $first = ApplicationInterview::factory()->for($application)->create();
+
+    $this->actingAs($this->poster)->post(route('dashboard.applications.interviews.store', $application), interviewPayload());
+    $second = ApplicationInterview::query()->latest('id')->first();
+    $this->patch(route('dashboard.interviews.status', $second), ['status' => 'cancelled', 'reason' => 'The employer paused hiring.']);
+
+    $missed = ApplicationInterview::factory()->for(emailedApplication(ApplicationStage::ForInterview))->create();
+    $this->patch(route('dashboard.interviews.status', $missed), ['status' => 'not_attended']);
+    $attended = ApplicationInterview::factory()->for(emailedApplication(ApplicationStage::ForInterview))->create();
+    $this->patch(route('dashboard.interviews.status', $attended), ['status' => 'attended']);
+
+    $sent = Notification::sent($this->applicant, InterviewUpdatedNotification::class);
+    expect($first->fresh()->status)->toBe(InterviewStatus::Rescheduled)
+        ->and($sent->map(fn (InterviewUpdatedNotification $notification): array => [
+            $notification->interview->id, $notification->status,
+        ])->all())->toBe([
+            [$second->id, InterviewStatus::Rescheduled],
+            [$second->id, InterviewStatus::Cancelled],
+            [$missed->id, InterviewStatus::NotAttended],
+        ]);
+    Notification::assertNotSentTo($this->applicant, ApplicationStageChangedNotification::class);
+});
+
+test('rejecting an application with a scheduled interview sends only the not selected email', function () {
+    Notification::fake();
+    $application = emailedApplication(ApplicationStage::ForInterview);
+    ApplicationInterview::factory()->for($application)->create();
+
+    $this->actingAs($this->poster)->patch(route('dashboard.applications.reject', $application));
+
+    Notification::assertNotSentTo($this->applicant, InterviewUpdatedNotification::class);
+    Notification::assertSentToTimes($this->applicant, ApplicationStageChangedNotification::class, 1);
+});
+
+test('each interview update email explains the change', function (InterviewStatus $status, string $subject, string $firstLine) {
+    $interview = ApplicationInterview::factory()->for(emailedApplication(ApplicationStage::ForInterview))->create([
+        'scheduled_at' => '2026-12-10 01:30:00', 'contact_person_name' => 'Ben Reyes', 'contact_phone' => null,
+        'cancellation_reason' => $status === InterviewStatus::Cancelled ? 'The employer paused hiring.' : null,
+    ]);
+
+    $mail = (new InterviewUpdatedNotification($interview, $status))->toMail($this->applicant);
+
+    expect($mail->subject)->toBe($subject)
+        ->and($mail->greeting)->toBe('Hello Maria Santos,')
+        ->and($mail->introLines[0])->toBe($firstLine)
+        ->and($mail->actionUrl)->toBe(route('applications'));
+    if ($status === InterviewStatus::Rescheduled) {
+        expect($mail->introLines)->toContain('Date and time: Thursday, December 10, 2026 at 9:30 AM (Asia/Manila)');
+    }
+    if ($status === InterviewStatus::Cancelled) {
+        expect($mail->introLines)->toContain('Reason: The employer paused hiring.');
+    }
+    if ($status === InterviewStatus::NotAttended) {
+        expect($mail->introLines)->toContain('Contact: Ben Reyes');
+    }
+})->with([
+    'rescheduled' => [InterviewStatus::Rescheduled, 'Your interview for Welder has been rescheduled',
+        'Bright Horizons Manpower has rescheduled your interview for Welder. Here are the new details:'],
+    'cancelled' => [InterviewStatus::Cancelled, 'Your interview for Welder has been cancelled',
+        'Bright Horizons Manpower has cancelled your interview for Welder.'],
+    'not attended' => [InterviewStatus::NotAttended, 'You missed your interview for Welder',
+        'Bright Horizons Manpower has marked you as not attending your interview for Welder.'],
+]);
+
+test('interview update emails are queued after commit and attended is never emailed', function () {
+    expect(new SendInterviewUpdatedEmail)->toBeInstanceOf(ShouldQueueAfterCommit::class);
+
+    new InterviewUpdatedNotification(ApplicationInterview::factory()->create(), InterviewStatus::Attended);
 })->throws(InvalidArgumentException::class);

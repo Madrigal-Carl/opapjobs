@@ -17,16 +17,19 @@ beforeEach(function () {
 
 test('proceeding walks the whole pipeline and records history and audit entries', function () {
     $application = Application::factory()->for($this->post)->pending()->create();
+    // For Interview is reached by booking the interview; every other step is a plain proceed.
     $steps = [
         ['shortlisted', 'Application moved to Shortlisted.'],
-        ['for_interview', 'Application moved to For Interview.'],
+        ['for_interview', 'Interview scheduled.'],
         ['endorsed', 'Application moved to Endorsed.'],
     ];
     $from = ApplicationStage::Pending;
 
     foreach ($steps as [$stage, $message]) {
         $this->actingAs($this->poster)->from(route('dashboard.applications'))
-            ->patch(route('dashboard.applications.proceed', $application))
+            ->call(...$stage === 'for_interview'
+                ? ['POST', route('dashboard.applications.interviews.store', $application), interviewPayload()]
+                : ['PATCH', route('dashboard.applications.proceed', $application)])
             ->assertRedirect(route('dashboard.applications'))
             ->assertInertiaFlash('toast', ['type' => 'success', 'message' => $message]);
 

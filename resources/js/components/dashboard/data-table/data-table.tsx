@@ -111,9 +111,17 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
     const columnCount = columns.length + (renderRowActions ? 1 : 0);
 
-    const handleRowKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
-        if (event.key === 'Enter' || event.key === ' ') {
+    const handleRowKeyDown = (
+        event: KeyboardEvent<HTMLTableRowElement>,
+        row: T,
+    ) => {
+        // Only the focused row itself; keys inside its controls stay theirs.
+        if (
+            event.target === event.currentTarget &&
+            (event.key === 'Enter' || event.key === ' ')
+        ) {
             event.preventDefault();
+            onRowClick?.(row);
         }
     };
 
@@ -226,7 +234,8 @@ export function DataTable<T>({
                                     }
                                     onKeyDown={
                                         onRowClick
-                                            ? handleRowKeyDown
+                                            ? (event) =>
+                                                  handleRowKeyDown(event, row)
                                             : undefined
                                     }
                                 >
@@ -266,7 +275,16 @@ export function DataTable<T>({
                                         );
                                     })}
                                     {renderRowActions && (
-                                        <TableCell className="px-4 text-right">
+                                        <TableCell
+                                            className="px-4 text-right"
+                                            // React events bubble through portals, so menu and dialog clicks must not reach the row.
+                                            onClick={(event) =>
+                                                event.stopPropagation()
+                                            }
+                                            onKeyDown={(event) =>
+                                                event.stopPropagation()
+                                            }
+                                        >
                                             {renderRowActions(row)}
                                         </TableCell>
                                     )}

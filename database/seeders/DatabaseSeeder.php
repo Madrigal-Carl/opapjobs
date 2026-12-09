@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
                 DemoPublicCatalogSeeder::class,
                 DemoApplicantSeeder::class,
                 DemoApplicationSeeder::class,
+                DemoInterviewSeeder::class,
                 DemoReviewSeeder::class,
                 DemoAuditLogSeeder::class,
             ]);

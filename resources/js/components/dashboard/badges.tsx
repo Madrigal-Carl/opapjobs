@@ -6,6 +6,10 @@ import type { AccountStatus } from '@/types/account';
 import type { Pathway } from '@/types/agency';
 import type { ApplicationStage } from '@/types/application';
 import type { Availability } from '@/types/applicant';
+import {
+    INTERVIEW_STATUS_LABELS,
+    type InterviewStatusValue,
+} from '@/types/dashboard-interview';
 import type { JobPostDisplayStatus } from '@/types/job-post';
 
 /**
@@ -220,6 +224,30 @@ export function JobPostStatusBadge({
 }
 
 export { JobPostStatusBadge as ListingStatusBadge };
+
+const interviewStatusTone: Record<InterviewStatusValue, StatusPillTone> = {
+    scheduled: 'warning',
+    attended: 'success',
+    not_attended: 'danger',
+    cancelled: 'neutral',
+    rescheduled: 'indigo',
+};
+
+export function InterviewStatusBadge({
+    status,
+}: {
+    status: InterviewStatusValue;
+}) {
+    return (
+        <StatusPill
+            tone={interviewStatusTone[status]}
+            dot
+            data-testid={`badge-interview-${status}`}
+        >
+            {INTERVIEW_STATUS_LABELS[status]}
+        </StatusPill>
+    );
+}
 
 export function ClosingSoonBadge() {
     return (
