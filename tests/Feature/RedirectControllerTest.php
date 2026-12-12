@@ -19,9 +19,7 @@ test('the dashboard index redirects staff to their own home', function (string $
 })->with([
     'agency' => ['agency', 'dashboard.overview'],
     'admin' => ['admin', 'dashboard.overview'],
-    // A superadmin's home is the console's Agencies list: the console
-    // has no overview screen of its own.
-    'superadmin' => ['superadmin', 'dashboard.system.agencies'],
+    'superadmin' => ['superadmin', 'dashboard.overview'],
 ]);
 
 test('the settings index redirects staff to the profile page', function () {
