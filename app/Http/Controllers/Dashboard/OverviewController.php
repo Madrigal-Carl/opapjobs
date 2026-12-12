@@ -33,7 +33,7 @@ class OverviewController extends Controller
 
         $props = $component === 'dashboard/overview/system'
             ? ['overview' => $this->systemOverview->execute()]
-            : ['overview' => $this->overview->execute($user, $request->integer('period', 30))];
+            : ['overview' => $this->overview->execute($user, $request->integer('period', BuildPlatformOverviewAction::DEFAULT_PERIOD))];
 
         return Inertia::render($component, $props);
     }
