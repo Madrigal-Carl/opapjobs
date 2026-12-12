@@ -37,7 +37,7 @@ export default function Login({ status, canResetPassword }: Props) {
                 <Link
                     className="brand relative z-10 w-fit"
                     href={home()}
-                    aria-label="OPAP Job Abroad home"
+                    aria-label="OPAP Jobs Abroad home"
                     data-testid="link-signin-brand-home"
                 >
                     <Globe
@@ -46,7 +46,7 @@ export default function Login({ status, canResetPassword }: Props) {
                         strokeWidth={1.8}
                         aria-hidden="true"
                     />
-                    <span className="brand-name">OPAP Job Abroad</span>
+                    <span className="brand-name">OPAP Jobs Abroad</span>
                 </Link>
                 <div className="relative z-10 ml-auto hidden max-w-[410px] pb-1 lg:block">
                     <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-[var(--amber)] uppercase">
@@ -76,7 +76,7 @@ export default function Login({ status, canResetPassword }: Props) {
                             </Link>
                         </div>
                         <h1 className="font-serif text-3xl font-bold tracking-[-0.05em] text-[var(--navy)] sm:text-[40px]">
-                            Sign in to OPAP Job Abroad
+                            Sign in to OPAP Jobs Abroad
                         </h1>
                         <p className="mt-3 text-sm leading-6 text-[var(--slate)]">
                             Candidates, agencies, and admins all sign in here.

@@ -137,7 +137,7 @@ export function SiteFooter() {
                     ))}
                 </ul>
                 <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-[#2C4A66] pt-5 text-[13px] text-[#B7C6D2]">
-                    <span>© 2025 OPAP Job Abroad</span>
+                    <span>© 2025 OPAP Jobs Abroad</span>
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                         {['Privacy', 'Terms', 'Accessibility'].map((label) => (
                             <a

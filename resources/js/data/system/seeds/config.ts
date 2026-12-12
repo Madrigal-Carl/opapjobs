@@ -638,7 +638,7 @@ export function seedContent(): SiteContentState {
 
 export function seedSettings(): SettingsState {
     return {
-        platformName: 'OPAP Job Abroad',
+        platformName: 'OPAP Jobs Abroad',
         supportEmail: 'support@opapjobs.ph',
         defaultAgencyUserLimit: 5,
         documentQuota: {

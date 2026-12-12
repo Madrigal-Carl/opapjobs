@@ -19,7 +19,7 @@ export function Brand({
         <a
             className={className ? `brand ${className}` : 'brand'}
             href={href}
-            aria-label="OPAP Job Abroad home"
+            aria-label="OPAP Jobs Abroad home"
             data-testid={testId}
             onClick={onClick}
         >
@@ -29,7 +29,7 @@ export function Brand({
                 strokeWidth={1.8}
                 aria-hidden="true"
             />
-            <span className="brand-name">OPAP Job Abroad</span>
+            <span className="brand-name">OPAP Jobs Abroad</span>
         </a>
     );
 }

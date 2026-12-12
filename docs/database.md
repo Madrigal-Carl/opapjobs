@@ -1,4 +1,4 @@
-# OPAP Job Abroad — Database (source of truth)
+# OPAP Jobs Abroad — Database (source of truth)
 
 > **This file is the origin for every table, relationship and business rule in the database.**
 > If code, a migration or the mock data in `resources/js/data/*` disagrees with this file, this file wins — or this file is changed first, in the same pull request as the migration.

@@ -33,7 +33,8 @@ export default function Contact() {
         <>
             <Head>
                 <title>
-                    Contact OPAP Job Abroad — applications, agencies and support
+                    Contact OPAP Jobs Abroad — applications, agencies and
+                    support
                 </title>
             </Head>
 

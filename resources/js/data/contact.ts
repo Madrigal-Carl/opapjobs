@@ -91,7 +91,7 @@ export const CONTACT_FAQS: { id: string; question: string; answer: string }[] =
 
 /** The published details shown in the footer and on this page. */
 export const CONTACT_DETAILS = {
-    office: 'OPAP Job Abroad — Overseas Manpower Advisory Office',
+    office: 'OPAP Jobs Abroad — Overseas Manpower Advisory Office',
     address: 'Taft Avenue, Malate, Manila, Philippines 1000',
     hours: 'Monday to Friday, 9:00 AM – 5:00 PM PHT',
     email: 'hello@opapjobs.ph',

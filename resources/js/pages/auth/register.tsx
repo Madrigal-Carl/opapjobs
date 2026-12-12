@@ -35,7 +35,7 @@ export default function Register({ passwordRules }: Props) {
                 <Link
                     className="brand relative z-10 w-fit"
                     href={home()}
-                    aria-label="OPAP Job Abroad home"
+                    aria-label="OPAP Jobs Abroad home"
                     data-testid="link-signup-brand-home"
                 >
                     <Globe
@@ -44,7 +44,7 @@ export default function Register({ passwordRules }: Props) {
                         strokeWidth={1.8}
                         aria-hidden="true"
                     />
-                    <span className="brand-name">OPAP Job Abroad</span>
+                    <span className="brand-name">OPAP Jobs Abroad</span>
                 </Link>
                 <div className="relative z-10 ml-auto hidden max-w-[410px] pb-1 lg:block">
                     <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-[var(--amber)] uppercase">

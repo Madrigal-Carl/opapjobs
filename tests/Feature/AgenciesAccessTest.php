@@ -50,9 +50,7 @@ test('staff are redirected from the agencies directory to their own home', funct
 })->with([
     'agency' => ['agency', 'dashboard.overview'],
     'admin' => ['admin', 'dashboard.overview'],
-    // The console has no overview screen, so a superadmin's home is the
-    // Agencies list itself.
-    'superadmin' => ['superadmin', 'dashboard.system.agencies'],
+    'superadmin' => ['superadmin', 'dashboard.overview'],
 ]);
 
 test('staff are redirected from an agency profile to their own home', function (string $state, string $home) {
@@ -62,7 +60,7 @@ test('staff are redirected from an agency profile to their own home', function (
 })->with([
     'agency' => ['agency', 'dashboard.overview'],
     'admin' => ['admin', 'dashboard.overview'],
-    'superadmin' => ['superadmin', 'dashboard.system.agencies'],
+    'superadmin' => ['superadmin', 'dashboard.overview'],
 ]);
 
 test('authenticated users without a role can visit the agencies directory but not an agency profile', function () {

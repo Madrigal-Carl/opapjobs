@@ -14,7 +14,7 @@ export function JobNotFound({
 }) {
     return (
         <>
-            <Head title="Job opening not found | OPAP Job Abroad" />
+            <Head title="Job opening not found | OPAP Jobs Abroad" />
             <div className="py-10 text-center" data-testid="job-not-found">
                 <SearchX
                     size={30}

@@ -408,7 +408,7 @@ function JobsBrowser({
 
     return (
         <>
-            <Head title="Jobs you can verify before you apply | OPAP Job Abroad">
+            <Head title="Jobs you can verify before you apply | OPAP Jobs Abroad">
                 <meta
                     name="description"
                     content="Browse landbased and seabased openings from DMW-accredited agencies, and see the full job post before you apply."
