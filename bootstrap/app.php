@@ -2,6 +2,7 @@
 
 use App\Exceptions\Account\AccountException;
 use App\Exceptions\JobPost\JobPostException;
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\CheckUserSuspended;
 use App\Http\Middleware\EnsureCanAccessDashboard;
 use App\Http\Middleware\HandleAppearance;
@@ -31,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+
+        $middleware->append(AddSecurityHeaders::class);
 
         $middleware->web(append: [
             HandleAppearance::class,
