@@ -102,16 +102,16 @@ const systemNavItems: NavItem[] = [
         permissions: ['view system overview'],
     },
     {
-        title: 'Accounts',
-        href: system.accounts(),
-        icon: ShieldCheck,
+        title: 'Job posts',
+        href: system.jobPosts(),
+        icon: BriefcaseBusiness,
         group: 'Manage',
         permissions: ['view system overview'],
     },
     {
-        title: 'Job posts',
-        href: system.jobPosts(),
-        icon: BriefcaseBusiness,
+        title: 'Reviews',
+        href: system.reviews(),
+        icon: MessageSquareText,
         group: 'Manage',
         permissions: ['view system overview'],
     },
@@ -130,9 +130,9 @@ const systemNavItems: NavItem[] = [
         permissions: ['view system overview'],
     },
     {
-        title: 'Reviews',
-        href: system.reviews(),
-        icon: MessageSquareText,
+        title: 'Accounts',
+        href: system.accounts(),
+        icon: ShieldCheck,
         group: 'Manage',
         permissions: ['view system overview'],
     },
@@ -191,9 +191,26 @@ export function AppSidebar() {
     // "view system overview" doubles as the console signal: a superadmin
     // has no overview page to go home to.
     const isConsoleUser = permissions.includes('view system overview');
+    // Most-used first for each role: staff work the application queue and
+    // interviews; admins also run the job posts and their team.
+    const navOrder = permissions.includes('view platform overview')
+        ? [
+              'Overview',
+              'Applications',
+              'Jobs',
+              'Schedule',
+              'Applicants',
+              'Accounts',
+          ]
+        : ['Overview', 'Applications', 'Schedule', 'Jobs', 'Applicants'];
+    // Items missing from the order list go last, never first.
+    const navRank = (title: string) =>
+        navOrder.includes(title) ? navOrder.indexOf(title) : navOrder.length;
     const mainNavItems = isConsoleUser
         ? []
-        : allNavItems.filter(matchesPermission);
+        : allNavItems
+              .filter(matchesPermission)
+              .sort((a, b) => navRank(a.title) - navRank(b.title));
     const consoleNavItems = systemNavItems.filter(matchesPermission);
 
     return (

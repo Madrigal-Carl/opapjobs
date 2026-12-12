@@ -8,6 +8,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import PublicLayout from '@/layouts/public-layout';
+import { holdPageWhileLocked } from '@/lib/hold-page-while-locked';
 import SettingsLayout from '@/layouts/settings/layout';
 import { jobs } from '@/routes/dashboard';
 
@@ -20,6 +21,8 @@ const fullBleedAuthPages = [
     'auth/forgot-password',
     'auth/verify-email',
 ];
+
+holdPageWhileLocked();
 
 void createInertiaApp({
     title: () => PAGE_TITLE,

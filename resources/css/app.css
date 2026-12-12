@@ -359,6 +359,23 @@ html {
     scrollbar-gutter: stable;
 }
 
+/*
+ * Dialogs, sheets and menus (Radix) hide the page scrollbar and pad its
+ * width back on, leaving an empty strip. Keep the scrollbar instead: Radix
+ * still blocks wheel and touch, and lib/hold-page-while-locked.ts undoes any
+ * other scroll (keys, scrollbar drag) while one is open.
+ */
+html body[data-scroll-locked] {
+    overflow: visible !important;
+    margin-right: 0 !important;
+}
+
+/* The sidebar's link list scrolls on short screens; keep its bar subtle on navy. */
+[data-sidebar='content'] {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+
 body {
     min-width: 320px;
     background: var(--cream);
