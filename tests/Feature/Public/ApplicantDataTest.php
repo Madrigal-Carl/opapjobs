@@ -187,3 +187,15 @@ test('the apply page still opens a closed job post the applicant applied to, mar
     $this->actingAs($this->applicant)->get(route('jobs.apply', $post->id))
         ->assertInertia(fn (Assert $page) => $page->where('jobPost.isAcceptingApplications', false));
 });
+
+test('the apply page sends the applicant\'s time worked for the experience match', function () {
+    $post = PublicCatalog::post(PublicCatalog::agency());
+    $this->applicant->applicantProfile()->create(['is_visible_to_agencies' => true]);
+    $this->applicant->experiences()->create([
+        'job_role' => 'Nurse', 'company_name' => 'St. Luke\'s', 'started_on' => now()->subYears(3)->startOfMonth(),
+        'ended_on' => now()->subYear()->startOfMonth(), 'work_location' => 'Manila', 'responsibilities' => 'Ward care', 'sort_order' => 0,
+    ]);
+
+    $this->actingAs($this->applicant)->get(route('jobs.apply', $post->id))
+        ->assertInertia(fn (Assert $page) => $page->where('experienceMonths', 24));
+});

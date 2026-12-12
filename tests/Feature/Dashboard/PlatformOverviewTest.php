@@ -73,11 +73,11 @@ test('agency staff get the overview without team or rating', function () {
             ->where('overview.rating', null));
 });
 
-test('an unknown period falls back to 30 days', function () {
+test('the overview opens on the last 90 days, and an unknown period falls back to it', function (array $query) {
     $this->actingAs(User::factory()->admin()->forAgency(Agency::factory()->create())->create())
-        ->get(route('dashboard.overview', ['period' => 12]))
-        ->assertInertia(fn (Assert $page) => $page->where('overview.period', 30)->has('overview.trend', 30));
-});
+        ->get(route('dashboard.overview', $query))
+        ->assertInertia(fn (Assert $page) => $page->where('overview.period', 90)->has('overview.trend', 90));
+})->with(['no period' => [[]], 'unknown period' => [['period' => 12]]]);
 
 test('the superadmin platform overview counts every agency, user, post and application', function () {
     $agency = Agency::factory()->create(['verified_at' => now()]);

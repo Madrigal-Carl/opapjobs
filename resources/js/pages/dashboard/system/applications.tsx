@@ -11,7 +11,7 @@ import {
     SearchX,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
@@ -69,6 +69,7 @@ import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import { show as jobPostShow } from '@/routes/dashboard/system/job-posts';
 import { DetailRow } from '@/components/system/detail-row';
 import { plural } from '@/lib/format';
+import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 /**
  * Applications (§4.6).
@@ -742,19 +743,17 @@ export default function SystemApplications() {
     const state = useSystemState();
     const selection = useRowSelection();
 
-    const [q, setQ] = useState('');
-    const [stage, setStage] = useState<StageFilter>('all');
-    const [agency, setAgency] = useState<RelatedFilter>('all');
-    const [jobPost, setJobPost] = useState<RelatedFilter>('all');
-    const [status, setStatus] = useState<StatusFilter>('all');
-    const [sort, setSort] = useState<SortKey>('newest');
-    const [page, setPage] = useState(1);
+    const [q, setQ] = useUrlState('q', '');
+    const [stage, setStage] = useUrlState<StageFilter>('stage', 'all');
+    const [agency, setAgency] = useUrlState<RelatedFilter>('agency', 'all');
+    const [jobPost, setJobPost] = useUrlState<RelatedFilter>('job', 'all');
+    const [status, setStatus] = useUrlState<StatusFilter>('status', 'all');
+    const [sort, setSort] = useUrlState<SortKey>('sort', 'newest');
+    const [page, setPage] = useUrlState('page', 1);
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [sheet, setSheet] = useState<SheetState | null>(null);
 
-    useEffect(() => {
-        setPage(1);
-    }, [q, stage, agency, jobPost, status, sort]);
+    useResetPageOnChange([q, stage, agency, jobPost, status, sort], setPage);
 
     // Filter options are derived from the data, so the toolbar never offers
     // an Agency or job post that matches nothing.

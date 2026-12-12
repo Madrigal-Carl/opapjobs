@@ -130,6 +130,8 @@ class ViewController extends Controller
             'questions' => PublicJobPostQuestionResource::collection($result['questions'])->resolve($request),
             'submittedApplicationId' => $request->session()->get('submitted_application_id'),
             'profile' => $result['applicant'] === null ? null : ApplicantProfileResource::make($result['applicant'])->resolve($request),
+            // Feeds the Experience line of the match step.
+            'experienceMonths' => $result['applicant']?->applicantProfile?->experienceMonths() ?? 0,
         ]);
     }
 
@@ -155,11 +157,6 @@ class ViewController extends Controller
     public function contact(): Response
     {
         return Inertia::render('contact');
-    }
-
-    public function dashboardApplicants(): Response
-    {
-        return Inertia::render('dashboard/applicants');
     }
 
     /**

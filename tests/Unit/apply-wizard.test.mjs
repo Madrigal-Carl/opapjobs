@@ -837,12 +837,13 @@ await test('the first step shows fixed demo guidance as a score, a breakdown and
     const html = renderToStaticMarkup(step);
 
     assert.match(html, /Match score 31 percent/);
-    assert.match(html, /0 of 7 requirements met/);
+    // Experience is real: this job sets no minimum, so it counts as met.
+    assert.match(html, /1 of 7 requirements met/);
     assert.match(html, /Guidance only\. The agency decides\./);
     assert.match(html, /aria-label="Education 63 percent"/);
     assert.match(html, /aria-label="Career path 30 percent"/);
     assert.match(html, /Strengths/);
-    assert.match(html, /0 of 2 yrs/);
+    assert.match(html, /0 months · none required/);
     assert.match(html, /To prepare/);
     assert.match(html, /Higher level/);
 });

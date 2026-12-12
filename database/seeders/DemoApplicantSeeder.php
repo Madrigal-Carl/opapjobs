@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Role;
+use App\Models\ApplicantProfile;
 use App\Models\JobPost;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -63,6 +64,8 @@ class DemoApplicantSeeder extends Seeder
                         'responsibilities' => $role['duties'], 'created_at' => $profileCreated, 'updated_at' => $profileCreated,
                     ]);
                 }
+                // Seeding runs without model events, so the stored time worked is counted here.
+                ApplicantProfile::syncExperience($user->id);
 
                 $birthYear = 1982 + $index % 12;
                 $degree = match ($role['education']) {

@@ -37,3 +37,17 @@ test('the demo seeder fills every stage for every agency without exceeding hired
         ->havingRaw('count(*) > job_posts.vacant_positions')
         ->get())->toBeEmpty();
 });
+
+test('seeded applicants have their time worked counted, though seeding fires no model events', function () {
+    app()->detectEnvironment(fn () => 'local');
+    Storage::fake('local');
+
+    $this->seed();
+
+    $withRoles = DB::table('applicant_experiences')->distinct()->pluck('applicant_user_id');
+    $counted = DB::table('applicant_profiles')->whereIn('user_id', $withRoles)
+        ->where(fn ($query) => $query->where('experience_months', '>', 0)->orWhereNotNull('experience_open_from'))
+        ->count();
+
+    expect($withRoles)->not->toBeEmpty()->and($counted)->toBe($withRoles->count());
+});

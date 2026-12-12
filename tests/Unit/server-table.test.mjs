@@ -149,6 +149,7 @@ await test('a delayed Jobs KPI response preserves the newer filtered URL and his
             },
         },
         '@/routes/dashboard': { jobs: () => ({ url: '/dashboard/jobs' }) },
+        '@/lib/hold-page-while-locked': { holdPageWhileLocked: () => {} },
     });
     config.set('visitOptions', appOptions.defaults?.visitOptions);
     const initial = {

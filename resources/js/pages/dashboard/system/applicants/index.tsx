@@ -9,7 +9,7 @@ import {
     SearchX,
     Users,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
@@ -50,6 +50,7 @@ import type { Pathway } from '@/types/agency';
 import { ApplicantEditSheet } from '@/components/system/applicant-edit-sheet';
 import { plural } from '@/lib/format';
 import { offerUndo, pathwayLabel } from '@/data/system/helpers';
+import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 /**
  * Applicants, all candidates in one list (§9.1).
@@ -244,24 +245,25 @@ export default function SystemApplicants() {
     const state = useSystemState();
     const selection = useRowSelection();
 
-    const [q, setQ] = useState('');
-    const [pathway, setPathway] = useState<PathwayFilter>('all');
-    const [availability, setAvailability] = useState<AvailabilityFilter>('all');
-    const [status, setStatus] = useState<StatusFilter>('all');
-    const [sort, setSort] = useState<SortKey>('name');
+    const [q, setQ] = useUrlState('q', '');
+    const [pathway, setPathway] = useUrlState<PathwayFilter>('pathway', 'all');
+    const [availability, setAvailability] = useUrlState<AvailabilityFilter>(
+        'availability',
+        'all',
+    );
+    const [status, setStatus] = useUrlState<StatusFilter>('status', 'all');
+    const [sort, setSort] = useUrlState<SortKey>('sort', 'name');
     const [moreFilters, setMoreFilters] = useState(false);
     const extraFilterCount = [
         pathway !== 'all',
         availability !== 'all',
         sort !== 'name',
     ].filter(Boolean).length;
-    const [page, setPage] = useState(1);
+    const [page, setPage] = useUrlState('page', 1);
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [editId, setEditId] = useState<number | null>(null);
 
-    useEffect(() => {
-        setPage(1);
-    }, [q, pathway, availability, status, sort]);
+    useResetPageOnChange([q, pathway, availability, status, sort], setPage);
 
     const rows = useMemo<ApplicantRow[]>(() => {
         const needle = q.trim().toLowerCase();

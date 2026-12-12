@@ -15,6 +15,8 @@ class BuildPlatformOverviewAction
 {
     public const PERIODS = [7, 30, 90];
 
+    public const DEFAULT_PERIOD = 90;
+
     public function __construct(private PlatformOverviewRepository $repository) {}
 
     /**
@@ -22,7 +24,7 @@ class BuildPlatformOverviewAction
      */
     public function execute(User $user, int $period): array
     {
-        $period = in_array($period, self::PERIODS, true) ? $period : 30;
+        $period = in_array($period, self::PERIODS, true) ? $period : self::DEFAULT_PERIOD;
         $isAdmin = $user->can(Permission::ViewPlatformOverview->value);
 
         return [

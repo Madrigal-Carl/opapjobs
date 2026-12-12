@@ -49,6 +49,7 @@ import {
 } from '@/data/application-draft-store';
 import { countLabel } from '@/data/applicant-profile';
 import { overallMatchMeta } from '@/data/match-analysis';
+import { experienceMatch } from '@/lib/experience-match';
 import { toApplyJob } from '@/lib/public-catalog';
 import { getNameInitials } from '@/lib/name-initials';
 import { applications } from '@/routes';
@@ -76,7 +77,10 @@ type DemoMatch = {
     gaps: [string, string][];
 };
 
-/** shortcut: fixed demo guidance until live match assessment is connected. */
+/**
+ * shortcut: fixed demo guidance until live match assessment is connected.
+ * Only the Experience bar and line are real (see withExperience).
+ */
 const DEMO_MATCH: DemoMatch = {
     overall: 31.2,
     categories: [
@@ -91,15 +95,35 @@ const DEMO_MATCH: DemoMatch = {
     strengths: [
         ['Education', '63%'],
         ['Languages', '40%'],
-        ['Experience', '0 of 2 yrs'],
     ],
     gaps: [
         ['Skills', '0%'],
         ['Certifications', '25%'],
-        ['Experience needed', '2 yrs'],
         ['Qualification', 'Higher level'],
     ],
 };
+
+/** The demo match with the applicant's real experience against the job's minimum. */
+function withExperience(
+    match: DemoMatch,
+    months: number,
+    minYears: number | null,
+): DemoMatch {
+    const experience = experienceMatch(months, minYears);
+
+    return {
+        ...match,
+        categories: match.categories.map((category) =>
+            category.label === 'Experience'
+                ? { ...category, score: experience.score }
+                : category,
+        ),
+        strengths: experience.met
+            ? [...match.strengths, experience.line]
+            : match.strengths,
+        gaps: experience.met ? match.gaps : [experience.line, ...match.gaps],
+    };
+}
 
 /** The bar that closes each step card. */
 const actionBarClass =
@@ -111,6 +135,8 @@ type JobApplyProps = {
     /** `null` when the applicant may not see the job post. */
     jobPost: PublicJobPostDetail | null;
     questions?: JobQuestion[];
+    /** Months the applicant has worked, for the match step. */
+    experienceMonths?: number;
 };
 
 /**
@@ -136,6 +162,7 @@ function JobApplyBody({
     applicantId,
     jobPost,
     questions: jobQuestions,
+    experienceMonths = 0,
 }: JobApplyProps) {
     const { markApplied, toggleSaved, isSaved, isApplied } = useApplications();
     const { profile } = useApplicantProfile();
@@ -884,7 +911,13 @@ function JobApplyBody({
                                     </div>
                                 )}
                                 {step === 1 && (
-                                    <MatchStep match={DEMO_MATCH}>
+                                    <MatchStep
+                                        match={withExperience(
+                                            DEMO_MATCH,
+                                            experienceMonths,
+                                            jobPost?.minExperienceYears ?? null,
+                                        )}
+                                    >
                                         <footer className={actionBarClass}>
                                             <button
                                                 type="button"

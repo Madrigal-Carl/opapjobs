@@ -180,6 +180,28 @@ function ProfileEditorBody() {
     );
 }
 
+/**
+ * Someone else's profile, read-only: the dashboard's applicant page. Needs an
+ * `ApplicantProfileProvider` with `readOnly`; files and the strength rail stay
+ * with the applicant.
+ */
+export function ApplicantProfileView() {
+    return (
+        <>
+            <ProfileHero />
+            <section className="px-[clamp(16px,4vw,32px)] pt-4 pb-10">
+                <div className="mx-auto grid max-w-[1104px] gap-4">
+                    <SummaryCard />
+                    <ExperienceCard />
+                    <EducationCard />
+                    <CertificationCard />
+                    <SkillsCard />
+                </div>
+            </section>
+        </>
+    );
+}
+
 type AvatarUpload = ReturnType<typeof useAvatarUpload>;
 
 /**
@@ -299,10 +321,13 @@ function ProfileHero({
     avatar,
     onEdit,
 }: {
-    avatar: AvatarUpload;
-    onEdit: () => void;
+    avatar?: AvatarUpload;
+    onEdit?: () => void;
 }) {
-    const { profile, replace } = useApplicantProfile();
+    const { profile, replace, readOnly } = useApplicantProfile();
+    const sections = readOnly
+        ? SECTIONS.filter((section) => section.id !== 'documents')
+        : SECTIONS;
     const [activeSection, selectSection] = useActiveSection();
 
     const contact = [
@@ -329,40 +354,47 @@ function ProfileHero({
                                     {getNameInitials(profile.name)}
                                 </span>
                             )}
-                            <button
-                                type="button"
-                                className="absolute -right-1 bottom-0 inline-flex size-[38px] items-center justify-center rounded-full border-[3px] border-white bg-[#F3B344] text-[#102A43] hover:bg-[#E5A32B] disabled:opacity-60"
-                                onClick={avatar.choose}
-                                disabled={avatar.busy}
-                                aria-busy={avatar.busy}
-                                aria-label="Change profile photo"
-                                data-testid="button-avatar-upload"
-                            >
-                                <Camera size={16} aria-hidden="true" />
-                            </button>
+                            {avatar && (
+                                <button
+                                    type="button"
+                                    className="absolute -right-1 bottom-0 inline-flex size-[38px] items-center justify-center rounded-full border-[3px] border-white bg-[#F3B344] text-[#102A43] hover:bg-[#E5A32B] disabled:opacity-60"
+                                    onClick={avatar.choose}
+                                    disabled={avatar.busy}
+                                    aria-busy={avatar.busy}
+                                    aria-label="Change profile photo"
+                                    data-testid="button-avatar-upload"
+                                >
+                                    <Camera size={16} aria-hidden="true" />
+                                </button>
+                            )}
                         </div>
 
-                        <Button
-                            variant="outline"
-                            size="lg"
-                            type="button"
-                            onClick={onEdit}
-                            data-testid="button-edit-profile-details"
-                        >
-                            <Pencil size={16} aria-hidden="true" /> Edit details
-                        </Button>
+                        {onEdit && (
+                            <Button
+                                variant="outline"
+                                size="lg"
+                                type="button"
+                                onClick={onEdit}
+                                data-testid="button-edit-profile-details"
+                            >
+                                <Pencil size={16} aria-hidden="true" /> Edit
+                                details
+                            </Button>
+                        )}
                     </div>
 
                     <div className="flex flex-col gap-2">
                         <span className="text-[13px] font-bold text-[#1F6F66]">
-                            Your profile
+                            {readOnly ? 'Visible to agencies' : 'Your profile'}
                         </span>
                         <h1 className="m-0 font-serif text-[clamp(30px,3.4vw,40px)] leading-[1.1] font-extrabold tracking-[-0.045em] text-[#102A43]">
                             {profile.name || 'Your name'}
                         </h1>
                         <p className="m-0 text-base text-[#17334B]">
                             {profile.headline ||
-                                'Add a headline agencies read first'}
+                                (readOnly
+                                    ? 'No headline yet'
+                                    : 'Add a headline agencies read first')}
                         </p>
                     </div>
 
@@ -384,41 +416,44 @@ function ProfileHero({
                             ))}
                     </ul>
 
-                    <label className="flex cursor-pointer items-center gap-3.5 rounded-lg bg-[#F3F7F5] px-4 py-3.5 text-sm text-[#17334B]">
-                        <Lock
-                            size={20}
-                            className="shrink-0 text-[#379F9A]"
-                            aria-hidden="true"
-                        />
-                        <span className="flex-1">
-                            <b className="text-[#102A43]">
-                                {profile.visibleToEmployers
-                                    ? 'Visible to accredited agencies.'
-                                    : 'Hidden from agencies.'}
-                            </b>{' '}
-                            Agencies you apply to can read this profile.
-                            Employers who are not a posting agency cannot.
-                        </span>
-                        <input
-                            type="checkbox"
-                            role="switch"
-                            className="size-[22px] shrink-0 accent-[#379F9A]"
-                            checked={profile.visibleToEmployers}
-                            onChange={(event) =>
-                                replace({
-                                    ...profile,
-                                    visibleToEmployers: event.target.checked,
-                                })
-                            }
-                            data-testid="checkbox-profile-visible"
-                        />
-                    </label>
+                    {!readOnly && (
+                        <label className="flex cursor-pointer items-center gap-3.5 rounded-lg bg-[#F3F7F5] px-4 py-3.5 text-sm text-[#17334B]">
+                            <Lock
+                                size={20}
+                                className="shrink-0 text-[#379F9A]"
+                                aria-hidden="true"
+                            />
+                            <span className="flex-1">
+                                <b className="text-[#102A43]">
+                                    {profile.visibleToEmployers
+                                        ? 'Visible to accredited agencies.'
+                                        : 'Hidden from agencies.'}
+                                </b>{' '}
+                                Agencies you apply to can read this profile.
+                                Employers who are not a posting agency cannot.
+                            </span>
+                            <input
+                                type="checkbox"
+                                role="switch"
+                                className="size-[22px] shrink-0 accent-[#379F9A]"
+                                checked={profile.visibleToEmployers}
+                                onChange={(event) =>
+                                    replace({
+                                        ...profile,
+                                        visibleToEmployers:
+                                            event.target.checked,
+                                    })
+                                }
+                                data-testid="checkbox-profile-visible"
+                            />
+                        </label>
+                    )}
                 </div>
                 <nav
                     className="flex flex-wrap gap-1 border-t border-[#E7ECEC] px-5 text-[15px]"
                     aria-label="Profile sections"
                 >
-                    {SECTIONS.map((section) => (
+                    {sections.map((section) => (
                         <a
                             href={`#profile-${section.id}`}
                             key={section.id}
@@ -548,6 +583,8 @@ function Section({
     onDrop?: (event: DragEvent<HTMLDivElement>) => void;
     dragging?: boolean;
 }) {
+    const { readOnly } = useApplicantProfile();
+
     return (
         <div
             id={`profile-${id}`}
@@ -560,12 +597,14 @@ function Section({
                 <h2>{title}</h2>
                 {action}
             </div>
-            {lede && <p className="profile-card-lede">{lede}</p>}
+            {lede && !readOnly && <p className="profile-card-lede">{lede}</p>}
 
             {children}
 
             {isEmpty && empty ? (
-                <div className="profile-card-empty">{empty}</div>
+                <div className="profile-card-empty">
+                    {readOnly ? <p>Not added yet.</p> : empty}
+                </div>
             ) : null}
         </div>
     );
@@ -580,6 +619,12 @@ function AddButton({
     onClick: () => void;
     testId: string;
 }) {
+    const { readOnly } = useApplicantProfile();
+
+    if (readOnly) {
+        return null;
+    }
+
     return (
         <Button
             type="button"
@@ -707,7 +752,7 @@ function PhoneCodeField({
 const SUMMARY_MAX_LENGTH = 5000;
 
 function SummaryCard() {
-    const { profile, replace } = useApplicantProfile();
+    const { profile, replace, readOnly } = useApplicantProfile();
     const [editing, setEditing] = useState(false);
     const [draftSummary, setDraftSummary] = useState(profile.summary);
 
@@ -723,7 +768,8 @@ function SummaryCard() {
             id="summary"
             title="Personal summary"
             action={
-                !editing && (
+                !editing &&
+                !readOnly && (
                     <button
                         type="button"
                         className="profile-text-button"
@@ -1545,7 +1591,7 @@ function CertificationForm({
 }
 
 function SkillsCard() {
-    const { profile, setSkills } = useApplicantProfile();
+    const { profile, setSkills, readOnly } = useApplicantProfile();
 
     /** `'new'` while adding, a skill's id while editing it. */
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -1605,31 +1651,43 @@ function SkillsCard() {
                                     <span className="min-w-0 flex-1 pt-1.5 text-[15px] leading-[1.35] font-bold [overflow-wrap:anywhere] text-[#102A43]">
                                         {skill.name}
                                     </span>
-                                    <button
-                                        type="button"
-                                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[#1F6F66] hover:bg-[#F3F7F5]"
-                                        aria-label={`Edit ${skill.name}`}
-                                        aria-pressed={editingId === skill.id}
-                                        onClick={() =>
-                                            setEditingId(
-                                                editingId === skill.id
-                                                    ? null
-                                                    : skill.id,
-                                            )
-                                        }
-                                        data-testid={`button-edit-skill-${skill.id}`}
-                                    >
-                                        <Pencil size={16} aria-hidden="true" />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[#5D7180] hover:bg-[#F3F7F5] hover:text-[#C4373C]"
-                                        aria-label={`Remove ${skill.name}`}
-                                        onClick={() => remove(skill.id)}
-                                        data-testid={`button-remove-skill-${skill.id}`}
-                                    >
-                                        <Trash2 size={16} aria-hidden="true" />
-                                    </button>
+                                    {!readOnly && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[#1F6F66] hover:bg-[#F3F7F5]"
+                                                aria-label={`Edit ${skill.name}`}
+                                                aria-pressed={
+                                                    editingId === skill.id
+                                                }
+                                                onClick={() =>
+                                                    setEditingId(
+                                                        editingId === skill.id
+                                                            ? null
+                                                            : skill.id,
+                                                    )
+                                                }
+                                                data-testid={`button-edit-skill-${skill.id}`}
+                                            >
+                                                <Pencil
+                                                    size={16}
+                                                    aria-hidden="true"
+                                                />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[#5D7180] hover:bg-[#F3F7F5] hover:text-[#C4373C]"
+                                                aria-label={`Remove ${skill.name}`}
+                                                onClick={() => remove(skill.id)}
+                                                data-testid={`button-remove-skill-${skill.id}`}
+                                            >
+                                                <Trash2
+                                                    size={16}
+                                                    aria-hidden="true"
+                                                />
+                                            </button>
+                                        </>
+                                    )}
                                 </div>
                                 <div className="flex items-center gap-3 pr-2">
                                     <span
@@ -2019,6 +2077,12 @@ function EntryActions({
     onEdit: () => void;
     onRemove: () => void;
 }) {
+    const { readOnly } = useApplicantProfile();
+
+    if (readOnly) {
+        return null;
+    }
+
     return (
         <div className="profile-entry-actions">
             <button

@@ -10,6 +10,7 @@ import {
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { useInitials } from '@/hooks/use-initials';
+import { groupTrend } from '@/lib/trend';
 import { cn } from '@/lib/utils';
 import { show as agencyPage } from '@/routes/agencies';
 import {
@@ -68,8 +69,13 @@ export function HiringOverview({ data }: { data: HiringOverviewData }) {
             { preserveScroll: true, preserveState: true, only: ['overview'] },
         );
 
-    // Trend
-    const trend = data.trend;
+    // Trend: one column per day, or per week for 90 days so columns stay readable.
+    const perWeek = data.period > 30;
+    const trend = groupTrend(data.trend, perWeek ? 7 : 1);
+    const span = (d: (typeof trend)[number]) =>
+        d.date === d.endDate
+            ? shortDate(d.date)
+            : `${shortDate(d.date)}–${shortDate(d.endDate)}`;
     const peakValue = Math.max(0, ...trend.map((d) => d.applications));
     const peak = trend.findIndex((d) => d.applications === peakValue);
     const yMax = Math.max(3, Math.ceil(peakValue / 3) * 3);
@@ -228,7 +234,7 @@ export function HiringOverview({ data }: { data: HiringOverviewData }) {
             <div className="flex flex-wrap items-stretch gap-5">
                 <DetailCard
                     title="Applications and endorsements"
-                    subtitle={`Per day · last ${data.period} days`}
+                    subtitle={`Per ${perWeek ? 'week' : 'day'} · last ${data.period} days`}
                     className="flex flex-[2_1_560px] flex-col"
                     aside={
                         <div className="flex gap-4 text-sm text-[#3E5466]">
@@ -257,13 +263,13 @@ export function HiringOverview({ data }: { data: HiringOverviewData }) {
                             <div className="relative h-[220px] border-b border-[#C9D3D8] bg-[repeating-linear-gradient(to_bottom,#EEF2F4_0,#EEF2F4_1px,transparent_1px,transparent_73px)]">
                                 <div
                                     role="img"
-                                    aria-label={`Applications per day, ${trend.length > 0 ? `${shortDate(trend[0].date)} to ${shortDate(trend[trend.length - 1].date)}` : ''}, as columns. ${totalEndorsed} endorsements, marked with blue dots.`}
+                                    aria-label={`Applications per ${perWeek ? 'week' : 'day'}, ${trend.length > 0 ? `${shortDate(trend[0].date)} to ${shortDate(trend[trend.length - 1].endDate)}` : ''}, as columns. ${totalEndorsed} endorsements, marked with blue dots.`}
                                     className="absolute inset-0 flex items-end gap-[3px]"
                                 >
                                     {trend.map((d, i) => (
                                         <span
                                             key={d.date}
-                                            title={`${shortDate(d.date)} · ${plural(d.applications, 'application')}${d.endorsed ? ` · ${d.endorsed} endorsed` : ''}`}
+                                            title={`${span(d)} · ${plural(d.applications, 'application')}${d.endorsed ? ` · ${d.endorsed} endorsed` : ''}`}
                                             className="min-w-0 flex-1 rounded-t-[3px]"
                                             style={{
                                                 height: `${Math.round((d.applications / yMax) * 100)}%`,
@@ -282,8 +288,7 @@ export function HiringOverview({ data }: { data: HiringOverviewData }) {
                                             left: `clamp(110px, ${(((peak + 0.5) / trend.length) * 100).toFixed(1)}%, calc(100% - 110px))`,
                                         }}
                                     >
-                                        {shortDate(trend[peak].date)} ·{' '}
-                                        <b>{peakValue}</b>{' '}
+                                        {span(trend[peak])} · <b>{peakValue}</b>{' '}
                                         {peakValue === 1
                                             ? 'application'
                                             : 'applications'}{' '}
@@ -301,7 +306,7 @@ export function HiringOverview({ data }: { data: HiringOverviewData }) {
                                         className="flex min-w-0 flex-1 justify-center"
                                     >
                                         {d.endorsed > 0 && (
-                                            <span className="size-2 rounded-full bg-[#4F63C9]" />
+                                            <span className="size-2 shrink-0 rounded-full bg-[#4F63C9]" />
                                         )}
                                     </span>
                                 ))}
@@ -310,7 +315,11 @@ export function HiringOverview({ data }: { data: HiringOverviewData }) {
                                 {trend.length > 0 &&
                                     tickIndexes.map((i, n) => (
                                         <span key={n}>
-                                            {shortDate(trend[i].date)}
+                                            {shortDate(
+                                                i === trend.length - 1
+                                                    ? trend[i].endDate
+                                                    : trend[i].date,
+                                            )}
                                         </span>
                                     ))}
                             </div>

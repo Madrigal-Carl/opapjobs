@@ -12,10 +12,7 @@ export function SystemPage({
 }) {
     return (
         <DashboardPage
-            className={cn(
-                'min-h-full px-[clamp(16px,1.8vw,24px)] pt-4',
-                className,
-            )}
+            className={cn('px-[clamp(16px,1.8vw,24px)] pt-4', className)}
         >
             {children}
         </DashboardPage>

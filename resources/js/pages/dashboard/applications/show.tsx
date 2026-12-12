@@ -2,7 +2,6 @@ import { Head, Link, router, setLayoutProps, usePage } from '@inertiajs/react';
 import {
     CalendarClock,
     Check,
-    ChevronLeft,
     ChevronRight,
     Clock,
     Download,
@@ -27,11 +26,13 @@ import {
     useInterviewStatusUpdate,
 } from '@/components/dashboard/interview-actions';
 import { InterviewScheduleDialog } from '@/components/dashboard/interview-schedule-dialog';
+import { RecordNav } from '@/components/dashboard/record-nav';
 import { DashboardPage } from '@/components/dashboard/page';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { applications } from '@/routes/dashboard';
+import { show as applicantShow } from '@/routes/dashboard/applicants';
 import { show as applicationPage } from '@/routes/dashboard/applications';
 import { show as jobPage } from '@/routes/dashboard/jobs';
 import type { Auth } from '@/types/auth';
@@ -763,35 +764,24 @@ export default function DashboardApplicationShow({
         <>
             <Head title={`${applicant.name} · Application`} />
             <DashboardPage className="gap-5 pt-5 wrap-anywhere text-[#17334B]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Link
-                        href={applications()}
-                        data-testid="button-back-to-applications"
-                        className="inline-flex min-h-10 items-center gap-1.5 text-[15px] font-medium text-[#183B56]! hover:text-[#1F6F66]!"
-                    >
-                        <ChevronLeft
-                            className="size-4"
-                            strokeWidth={2}
-                            aria-hidden="true"
-                        />
-                        Back to applications
-                    </Link>
-                    <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs text-[#5D7180]">
-                            Application #{application.id}
-                        </span>
-                        <NeighbourLink
-                            id={neighbours?.previous ?? null}
-                            label="Previous application"
-                            icon={ChevronLeft}
-                        />
-                        <NeighbourLink
-                            id={neighbours?.next ?? null}
-                            label="Next application"
-                            icon={ChevronRight}
-                        />
-                    </div>
-                </div>
+                <RecordNav
+                    backHref={applications()}
+                    backLabel="Back to applications"
+                    backTestId="button-back-to-applications"
+                    label={`Application #${application.id}`}
+                    previous={
+                        neighbours?.previous
+                            ? applicationPage(neighbours.previous)
+                            : null
+                    }
+                    next={
+                        neighbours?.next
+                            ? applicationPage(neighbours.next)
+                            : null
+                    }
+                    previousLabel="Previous application"
+                    nextLabel="Next application"
+                />
 
                 <section
                     aria-label="Candidate overview"
@@ -859,6 +849,39 @@ export default function DashboardApplicationShow({
                         }
                         actions={
                             <>
+                                {applicant.profile_visible ? (
+                                    <Button asChild variant="outline" size="lg">
+                                        <Link
+                                            href={applicantShow(applicant.id)}
+                                            data-testid={`button-view-profile-${application.id}`}
+                                        >
+                                            <UserRound
+                                                className="size-4"
+                                                strokeWidth={2}
+                                                aria-hidden="true"
+                                            />
+                                            View profile
+                                        </Link>
+                                    </Button>
+                                ) : (
+                                    <span title="This applicant keeps their profile private">
+                                        <Button
+                                            variant="outline"
+                                            size="lg"
+                                            type="button"
+                                            disabled
+                                            aria-label="View profile: this applicant keeps their profile private"
+                                            data-testid={`button-view-profile-${application.id}`}
+                                        >
+                                            <UserRound
+                                                className="size-4"
+                                                strokeWidth={2}
+                                                aria-hidden="true"
+                                            />
+                                            View profile
+                                        </Button>
+                                    </span>
+                                )}
                                 {(application.can_reject ||
                                     application.can_proceed) && (
                                     <>
@@ -1323,33 +1346,6 @@ export default function DashboardApplicationShow({
                 }}
             />
         </>
-    );
-}
-
-function NeighbourLink({
-    id,
-    label,
-    icon: Icon,
-}: {
-    id: number | null;
-    label: string;
-    icon: LucideIcon;
-}) {
-    const box =
-        'inline-flex size-10 items-center justify-center rounded-md border border-[#DBE3E5] bg-white text-[#183B56]!';
-
-    return id ? (
-        <Link
-            href={applicationPage(id)}
-            aria-label={label}
-            className={cn(box, 'hover:border-[#379F9A] hover:text-[#1F6F66]!')}
-        >
-            <Icon className="size-4" strokeWidth={2} aria-hidden="true" />
-        </Link>
-    ) : (
-        <span aria-hidden="true" className={cn(box, 'opacity-40')}>
-            <Icon className="size-4" strokeWidth={2} />
-        </span>
     );
 }
 

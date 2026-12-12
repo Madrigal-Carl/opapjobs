@@ -25,6 +25,7 @@ import * as systemRoutes from '@/routes/dashboard/system';
 import type { Pathway } from '@/types/agency';
 import type { SystemState } from '@/data/system/store';
 import { Button } from '@/components/ui/button';
+import { useUrlState } from '@/hooks/use-url-state';
 
 /**
  * Categories and subcategories (§4.8).
@@ -91,7 +92,7 @@ function duplicatesMessage(
 export default function SystemCategories() {
     const state = useSystemState();
 
-    const [pathway, setPathway] = useState<Pathway>('landbased');
+    const [pathway, setPathway] = useUrlState<Pathway>('pathway', 'landbased');
     const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
         null,
     );
@@ -102,7 +103,7 @@ export default function SystemCategories() {
     const [editName, setEditName] = useState('');
     const [editError, setEditError] = useState<string | null>(null);
     const [showArchived, setShowArchived] = useState(false);
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useUrlState('q', '');
     const [archiving, setArchiving] = useState<{
         mode: PaneMode;
         id: number;
