@@ -38,6 +38,7 @@ class PublicAgencyCardResource extends JsonResource
             'reviewCount' => $reviewCount,
             'verified' => $this->verified_at !== null,
             'topHirer' => (bool) $this->getAttribute('is_top_hirer'),
+            'logoUrl' => $this->logoUrl(),
         ];
     }
 }

@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Pagination } from '@/components/pagination';
-import { AppLogo } from '@/components/site/app-logo';
+import { AgencyLogo } from '@/components/site/agency-logo';
 import { JobCard } from '@/components/site/job-card';
 import { NotFound } from '@/components/site/not-found';
 import {
@@ -306,7 +306,9 @@ function AgencyProfile({
                     >
                         <div className="flex flex-col gap-6 p-[clamp(20px,3vw,36px)]">
                             <div className="flex flex-wrap items-center gap-x-7 gap-y-5">
-                                <AppLogo
+                                <AgencyLogo
+                                    logoUrl={agency.logoUrl}
+                                    name={agency.name}
                                     className="aspect-square w-[clamp(72px,8vw,104px)] shrink-0 rounded-xl bg-[#102A43]"
                                     tone="amber"
                                 />
