@@ -65,7 +65,7 @@ function JobShowContent({
     return (
         <>
             <Head>
-                <title>{`${job.title} — ${job.agency} | OPAP Job Abroad`}</title>
+                <title>{`${job.title} — ${job.agency} | OPAP Jobs Abroad`}</title>
                 <meta
                     name="description"
                     content={`${job.title} with ${job.agency} in ${job.location}. ${job.salary}.`.slice(

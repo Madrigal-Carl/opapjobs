@@ -296,7 +296,7 @@ function AgencyProfile({
 
     return (
         <>
-            <Head title={`${agency.name} | OPAP Job Abroad`} />
+            <Head title={`${agency.name} | OPAP Jobs Abroad`} />
 
             <div className="bg-[var(--cream)] px-[clamp(16px,4vw,32px)] pt-8 pb-[72px]">
                 <div className="mx-auto max-w-[1152px]">
@@ -661,7 +661,7 @@ function AgencyProfile({
                                                             Check back soon or
                                                             explore other
                                                             verified agencies on
-                                                            OPAP Job Abroad.
+                                                            OPAP Jobs Abroad.
                                                         </p>
                                                     </div>
                                                 )}

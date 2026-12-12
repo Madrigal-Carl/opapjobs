@@ -217,7 +217,7 @@ export default function AgenciesIndex({
 
     return (
         <>
-            <Head title="Find DMW-Accredited Recruitment Agencies | OPAP Job Abroad">
+            <Head title="Find DMW-Accredited Recruitment Agencies | OPAP Jobs Abroad">
                 <meta
                     name="description"
                     content="Browse verified landbased and seabased recruitment agencies accredited for Filipino jobseekers."

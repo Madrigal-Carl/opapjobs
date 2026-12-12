@@ -129,7 +129,7 @@ export function JobPostPreviewDialog({
                             : 'Applicant preview'}
                     </DialogTitle>
                     <DialogDescription className="mt-1 text-xs text-[var(--slate)]">
-                        How applicants will see this job on OPAP Job Abroad
+                        How applicants will see this job on OPAP Jobs Abroad
                     </DialogDescription>
                 </header>
                 <div

@@ -105,7 +105,7 @@ function MyJobsBody(rows: MyJobsProps) {
         <>
             <Head>
                 <title>
-                    {`My Jobs — ${counts.applied} applied, ${counts.saved} saved | OPAP Job Abroad`}
+                    {`My Jobs — ${counts.applied} applied, ${counts.saved} saved | OPAP Jobs Abroad`}
                 </title>
             </Head>
 

@@ -233,7 +233,7 @@ export function AppSidebar() {
                         />
                     </span>
                     <span className="truncate text-[18px] font-bold group-data-[collapsible=icon]:hidden">
-                        OPAP Job Abroad
+                        OPAP Jobs Abroad
                     </span>
                 </Link>
             </SidebarHeader>

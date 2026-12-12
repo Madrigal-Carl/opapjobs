@@ -115,7 +115,7 @@ function ProfileEditorBody() {
         <>
             <Head>
                 <title>
-                    {`Your Profile — ${completeness}% complete | OPAP Job Abroad`}
+                    {`Your Profile — ${completeness}% complete | OPAP Jobs Abroad`}
                 </title>
             </Head>
 

@@ -95,7 +95,7 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
 
     return (
         <>
-            <Head title="OPAP Job Abroad — Verified overseas work for Filipinos" />
+            <Head title="OPAP Jobs Abroad — Verified overseas work for Filipinos" />
             <meta
                 name="description"
                 content="Find verified landbased and seabased jobs from DMW-accredited Philippine recruitment agencies."

@@ -10,7 +10,7 @@ export default function AppLogo() {
                     aria-hidden="true"
                 />
             </span>
-            <span className="brand-name truncate">OPAP Job Abroad</span>
+            <span className="brand-name truncate">OPAP Jobs Abroad</span>
         </>
     );
 }

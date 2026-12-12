@@ -370,7 +370,7 @@ function JobApplyBody({
     if (!draftReady) {
         return (
             <>
-                <Head title={`Apply — ${job.title} | OPAP Job Abroad`} />
+                <Head title={`Apply — ${job.title} | OPAP Jobs Abroad`} />
                 <ApplyPageSkeleton stepCount={steps.length} />
             </>
         );
@@ -668,7 +668,7 @@ function JobApplyBody({
 
     return (
         <>
-            <Head title={`Apply — ${job.title} | OPAP Job Abroad`} />
+            <Head title={`Apply — ${job.title} | OPAP Jobs Abroad`} />
             <ResultDialog
                 open={submissionResult !== null}
                 onOpenChange={(open) => {
