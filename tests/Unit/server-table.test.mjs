@@ -228,7 +228,7 @@ await test('a delayed Jobs KPI response preserves the newer filtered URL and his
         {},
     );
     assert.deepEqual(
-        appOptions.defaults.visitOptions('/dashboard/candidates', {
+        appOptions.defaults.visitOptions('/dashboard/applicants', {
             only: ['kpis'],
         }),
         {},

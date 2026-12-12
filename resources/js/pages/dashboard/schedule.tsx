@@ -80,82 +80,64 @@ const interviewColumns: Column<DashboardInterviewRow>[] = [
     {
         key: 'applicant',
         header: 'Applicant name',
-        width: '22%',
+        width: '16%',
         cell: ({ applicant_name }) => (
-            <span
-                className="block max-w-[18rem] truncate font-bold text-[var(--navy-deep)]"
-                title={applicant_name}
-            >
-                {applicant_name}
-            </span>
+            <span className="font-bold text-[#102A43]">{applicant_name}</span>
         ),
     },
     {
         key: 'job',
         header: 'Job',
-        width: '22%',
+        width: '25%',
         cell: ({ job_title, job_order_number }) => (
-            <span className="block max-w-[18rem] min-w-0">
-                <span
-                    className="block truncate text-[var(--navy-deep)]"
-                    title={job_title}
-                >
-                    {job_title}
-                </span>
+            <>
+                {job_title}
                 {job_order_number && (
-                    <span className="block truncate text-xs text-[var(--slate)]">
+                    <span className="block text-xs text-[#5D7180]">
                         {job_order_number}
                     </span>
                 )}
-            </span>
+            </>
         ),
     },
     {
         key: 'when',
         header: 'Date & time',
-        width: '22%',
-        className: 'whitespace-nowrap',
+        width: '21%',
         cell: (row) => (
-            <span className="block">
-                <span className="block font-semibold text-[var(--navy-deep)]">
-                    {formatInterviewTime(row)}
-                </span>
+            <>
+                <b>{formatInterviewTime(row)}</b>
                 {row.duration_minutes && (
-                    <span className="block text-xs text-[var(--slate)]">
+                    <span className="block text-xs text-[#5D7180]">
                         {row.duration_minutes} min
                     </span>
                 )}
-            </span>
+            </>
         ),
     },
     {
         key: 'where',
         header: 'Type / location',
-        width: '18%',
+        width: '22%',
         cell: ({ mode, location, meeting_link }) => {
             const detail = location ?? meeting_link;
 
             return (
-                <span className="block max-w-[14rem] min-w-0">
-                    <span className="block text-[var(--navy-deep)]">
-                        {INTERVIEW_MODE_LABELS[mode]}
-                    </span>
+                <>
+                    {INTERVIEW_MODE_LABELS[mode]}
                     {detail && (
-                        <span
-                            className="block truncate text-xs text-[var(--slate)]"
-                            title={detail}
-                        >
+                        <span className="block text-xs break-all text-[#5D7180]">
                             {detail}
                         </span>
                     )}
-                </span>
+                </>
             );
         },
     },
     {
         key: 'status',
         header: 'Status',
-        width: '12%',
+        width: '11%',
         cell: ({ status }) => <InterviewStatusBadge status={status} />,
     },
 ];
@@ -178,10 +160,14 @@ function InterviewRowMenu({ row }: { row: DashboardInterviewRow }) {
                     <Button
                         variant="ghost"
                         size="icon"
+                        className="size-9 text-[#5D7180]"
                         aria-label={`Actions for ${row.applicant_name}’s interview`}
                         data-testid={`button-interview-actions-${row.id}`}
                     >
-                        <MoreHorizontal className="size-4" aria-hidden="true" />
+                        <MoreHorizontal
+                            className="size-[18px]"
+                            aria-hidden="true"
+                        />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -289,7 +275,7 @@ export default function DashboardSchedule({
     return (
         <>
             <Head title="Schedule" />
-            <DashboardPage className="md:px-8">
+            <DashboardPage>
                 <PageHeader
                     title="Schedule"
                     subtitle="Every interview you have booked, with how each one went."
@@ -343,7 +329,7 @@ export default function DashboardSchedule({
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-search"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[3_1_300px]"
                             >
                                 <DataTableSearch
                                     id="filter-search"
@@ -351,7 +337,7 @@ export default function DashboardSchedule({
                                     onChange={(value) =>
                                         table.setFilter('q', value)
                                     }
-                                    placeholder="Search by applicant name, job title or job order no..."
+                                    placeholder="Search by applicant name, job title or job order no…"
                                     className="w-full"
                                     data-testid="input-search-schedule"
                                 />

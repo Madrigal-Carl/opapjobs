@@ -51,7 +51,11 @@ export function useApplicationStageTransition(
 
     return {
         processing,
-        proceed: () => run(proceedRoute.url(applicationId)),
+        proceed: (note = '') =>
+            run(
+                proceedRoute.url(applicationId),
+                note.trim() ? { note: note.trim() } : {},
+            ),
         reject: (note: string) =>
             run(
                 rejectRoute.url(applicationId),

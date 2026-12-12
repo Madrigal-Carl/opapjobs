@@ -33,6 +33,7 @@ class SubmitJobApplicationRequest extends FormRequest
             ],
             'resume' => ['nullable', 'required_without:resume_document_id', Rule::prohibitedIf($this->filled('resume_document_id')), 'file', 'mimes:pdf,docx', 'extensions:pdf,docx', 'max:10240'],
             'cover_letter' => ['nullable', 'string', 'max:20000'],
+            'cover_letter_file' => ['nullable', 'file', 'mimes:pdf,docx', 'extensions:pdf,docx', 'max:10240'],
             'answers' => ['sometimes', 'array', 'max:20'],
             'answers.*' => ['nullable', 'string', 'max:10000'],
             'documents' => ['sometimes', 'array', 'list', 'max:20'],

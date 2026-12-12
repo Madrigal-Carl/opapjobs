@@ -13,7 +13,7 @@ enum Permission: string
     case ManageJob = 'managejob';
     case ViewApplications = 'view applications';
     case ManageApplications = 'manage applications';
-    case ViewCandidates = 'view candidates';
+    case ViewApplicants = 'view applicants';
     case ViewAccounts = 'view accounts';
     case ManageAccounts = 'manage accounts';
 }

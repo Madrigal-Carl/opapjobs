@@ -8,34 +8,27 @@ import { cn } from '@/lib/utils';
 export type KpiTone =
     | 'blue'
     | 'violet'
+    | 'purple'
     | 'orange'
     | 'emerald'
+    | 'green'
     | 'teal'
     | 'amber'
     | 'red'
     | 'navy';
 
-const toneClasses: Record<KpiTone, string> = {
-    blue: 'text-[var(--tone-blue)]',
-    violet: 'text-[var(--tone-violet)]',
-    orange: 'text-[var(--tone-orange)]',
-    emerald: 'text-[var(--tone-emerald)]',
-    teal: 'text-[var(--teal)]',
-    amber: 'text-[var(--amber)]',
-    red: 'text-[var(--danger)]',
-    navy: 'text-[var(--navy)]',
-};
-
-/** Tone-colored ground for the icon chip in `panel` variant. */
-const toneChipClasses: Record<KpiTone, string> = {
-    blue: 'bg-[var(--tone-blue)]/10 text-[var(--tone-blue)]',
-    violet: 'bg-[var(--tone-violet)]/10 text-[var(--tone-violet)]',
-    orange: 'bg-[var(--tone-orange)]/10 text-[var(--tone-orange)]',
-    emerald: 'bg-[var(--tone-emerald)]/10 text-[var(--tone-emerald)]',
-    teal: 'bg-[var(--teal)]/10 text-[var(--teal-ink)]',
-    amber: 'bg-[var(--amber)]/15 text-[var(--navy)]',
-    red: 'bg-[var(--danger-soft)] text-[var(--danger)]',
-    navy: 'bg-[var(--surface-soft)] text-[var(--navy)]',
+/** Canvas tones: [ink, tint]. violet/orange/emerald are older aliases. */
+const TONES: Record<KpiTone, [string, string]> = {
+    blue: ['#2F64C8', '#E5EDFB'],
+    violet: ['#6A55C8', '#EEEAFB'],
+    purple: ['#6A55C8', '#EEEAFB'],
+    orange: ['#B86B12', '#FDF1DE'],
+    amber: ['#B86B12', '#FDF1DE'],
+    emerald: ['#1F7A4D', '#E2F3EA'],
+    green: ['#1F7A4D', '#E2F3EA'],
+    red: ['#C4373C', '#FCEDEC'],
+    teal: ['#1F6F66', '#D9EEEB'],
+    navy: ['#183B56', '#E6ECF1'],
 };
 
 const numberFormat = new Intl.NumberFormat('en-US');
@@ -85,43 +78,40 @@ export function KpiCard({
         typeof value === 'number' ? numberFormat.format(value) : value;
     const panel = variant === 'panel';
 
+    const [ink, tint] = TONES[tone];
+
     const body = (
         <>
-            <div className="flex items-start justify-between gap-2">
-                <span className="text-[13px] leading-tight font-medium text-[var(--slate)]">
-                    {label}
-                </span>
+            <div className="flex items-start justify-between gap-3">
+                <span className="text-[13px] text-[#3E5466]">{label}</span>
                 {panel ? (
                     <span
-                        className={cn(
-                            'flex size-7 shrink-0 items-center justify-center rounded-lg',
-                            toneChipClasses[tone],
-                        )}
+                        className="flex size-7 shrink-0 items-center justify-center rounded-md"
+                        style={{ background: tint, color: ink }}
                         aria-hidden="true"
                     >
-                        <Icon className="size-4" />
+                        <Icon className="size-4" strokeWidth={1.8} />
                     </span>
                 ) : (
                     <Icon
-                        className={cn(
-                            'size-[18px] shrink-0',
-                            toneClasses[tone],
-                        )}
+                        className="size-[18px] shrink-0"
+                        style={{ color: ink }}
+                        strokeWidth={1.8}
                         aria-hidden="true"
                     />
                 )}
             </div>
             {loading ? (
-                <Skeleton className="h-7 w-20" aria-hidden="true" />
+                <Skeleton className="h-8 w-20" aria-hidden="true" />
             ) : (
-                <span className="font-serif text-[27px] leading-none font-bold tracking-tight text-[var(--navy-deep)] tabular-nums">
+                <b className="font-serif text-[28px] leading-[1.15] font-extrabold tracking-[-0.02em] text-[#102A43] tabular-nums">
                     {formatted}
-                </span>
+                </b>
             )}
             {(caption || trend) && (
                 <div className="flex items-center gap-2">
                     {caption && (
-                        <span className="text-xs text-[var(--slate)]/80">
+                        <span className="text-xs text-[#5D7180]">
                             {caption}
                         </span>
                     )}
@@ -156,19 +146,7 @@ export function KpiCard({
     );
 
     const classes = cn(
-        // The panel variant's icon chip is 28px tall where the flat icon is
-        // 18px, so it needs the extra room: at 100px the content overflows
-        // the 68px left after padding and the caption lands on the bottom
-        // border. One height per variant avoids two conflicting utilities.
-        //
-        // `min-h`, not `h`: a figure like "SAR 2,500–3,200" wraps to two
-        // lines, and a fixed height would push the caption past the border
-        // again. Growing rather than truncating keeps the number readable,
-        // and `KpiGrid` is a grid, so the row stretches to match — every
-        // tile in a row stays the same height, with `justify-between`
-        // pinning each caption to the bottom padding.
-        panel ? 'min-h-[116px] shadow-sm' : 'h-[100px] shadow-xs',
-        'flex flex-col justify-between gap-1.5 rounded-lg border border-[var(--line)] bg-white p-4',
+        'flex min-h-[112px] flex-col gap-1.5 rounded-[10px] border border-[#DBE3E5] bg-white p-4 text-[#17334B] shadow-[0_1px_2px_rgba(16,42,67,.05)]',
         href && 'transition-colors hover:border-[var(--teal)]',
         className,
     );
@@ -188,12 +166,8 @@ export function KpiCard({
     );
 }
 
-/**
- * Responsive grid for KPI tiles: one column on mobile, two at `sm`,
- * four at `lg` by default.
- */
+/** KPI row: as many 220px+ tiles as fit, like the canvas. */
 export function KpiGrid({
-    columns = 4,
     children,
     className,
 }: {
@@ -201,18 +175,10 @@ export function KpiGrid({
     children: ReactNode;
     className?: string;
 }) {
-    const columnClasses: Record<typeof columns, string> = {
-        1: '',
-        2: 'sm:grid-cols-2',
-        3: 'sm:grid-cols-2 lg:grid-cols-3',
-        4: 'sm:grid-cols-2 lg:grid-cols-4',
-    };
-
     return (
         <div
             className={cn(
-                'grid grid-cols-1 gap-4',
-                columnClasses[columns],
+                'grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4',
                 className,
             )}
         >

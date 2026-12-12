@@ -26,8 +26,6 @@ export default function Profile({
         <>
             <Head title="Profile settings" />
 
-            <h1 className="sr-only">Profile settings</h1>
-
             <section className="rounded-lg border border-[var(--line)] bg-white p-6">
                 <Heading
                     variant="small"

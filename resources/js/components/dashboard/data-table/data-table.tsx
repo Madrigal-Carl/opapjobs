@@ -34,11 +34,11 @@ export type Column<T> = {
 };
 
 const accentClasses: Record<DataTableAccent, string> = {
-    amber: 'bg-[var(--amber)]',
-    red: 'bg-[var(--danger)]',
-    teal: 'bg-[var(--teal)]',
-    navy: 'bg-[var(--navy)]',
-    neutral: 'bg-[var(--neutral-dot)]',
+    amber: 'bg-[#F3B344]',
+    red: 'bg-[#C4373C]',
+    teal: 'bg-[#379F9A]',
+    navy: 'bg-[#183B56]',
+    neutral: 'bg-[#9AA8B3]',
 };
 
 const alignClasses: Record<DataTableAlign, string> = {
@@ -48,7 +48,7 @@ const alignClasses: Record<DataTableAlign, string> = {
 };
 
 const headerClasses =
-    'h-[50px] border-y border-[var(--line)] bg-[var(--surface-soft)]/50 px-4 text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase';
+    'h-auto border-b border-[#DBE3E5] bg-[#F4F7F8] px-4 py-3.5 text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-[#3E5466] uppercase';
 
 type DataTablePaginationOptions = {
     page: number;
@@ -83,6 +83,8 @@ type DataTableProps<T> = {
     loading?: boolean;
     emptyState?: ReactNode;
     className?: string;
+    /** Canvas tables keep a min width and scroll sideways below it. */
+    tableClassName?: string;
     'data-testid'?: string;
 };
 
@@ -107,6 +109,7 @@ export function DataTable<T>({
     loading = false,
     emptyState,
     className,
+    tableClassName = 'min-w-[980px]',
     ...props
 }: DataTableProps<T>) {
     const columnCount = columns.length + (renderRowActions ? 1 : 0);
@@ -128,14 +131,14 @@ export function DataTable<T>({
     return (
         <div
             className={cn(
-                'overflow-hidden rounded-lg border border-[var(--line)] bg-white shadow-xs',
+                'overflow-hidden rounded-[10px] border border-[#DBE3E5] bg-white',
                 className,
             )}
         >
             {toolbar}
 
             <Table
-                className="min-w-[760px]"
+                className={tableClassName}
                 aria-busy={loading || undefined}
                 data-testid={props['data-testid']}
             >
@@ -201,7 +204,7 @@ export function DataTable<T>({
                                 {columns.map((column) => (
                                     <TableCell
                                         key={column.key}
-                                        className="h-[74px] px-4"
+                                        className="h-16 px-4"
                                     >
                                         <Skeleton className="h-4 w-3/4" />
                                     </TableCell>
@@ -223,7 +226,7 @@ export function DataTable<T>({
                                     key={getRowId(row)}
                                     data-testid={getRowTestId?.(row)}
                                     className={cn(
-                                        'border-[var(--line)] hover:bg-[var(--cream)]/60',
+                                        'border-[#DBE3E5] hover:bg-[#F8F5ED]/60',
                                         onRowClick && 'cursor-pointer',
                                     )}
                                     tabIndex={onRowClick ? 0 : undefined}
@@ -246,7 +249,7 @@ export function DataTable<T>({
                                             <TableCell
                                                 key={column.key}
                                                 className={cn(
-                                                    'px-4 py-3.5',
+                                                    'h-16 px-4 py-2 text-sm text-[#17334B]',
                                                     alignClasses[
                                                         column.align ?? 'left'
                                                     ],
@@ -254,10 +257,10 @@ export function DataTable<T>({
                                                 )}
                                             >
                                                 {index === 0 && accent ? (
-                                                    <div className="flex items-start gap-3">
+                                                    <div className="flex items-center gap-3">
                                                         <span
                                                             className={cn(
-                                                                'mt-0.5 h-5 w-1 shrink-0 rounded-full',
+                                                                'h-5 w-[3px] shrink-0 rounded-[2px]',
                                                                 accentClasses[
                                                                     accent
                                                                 ],
@@ -317,7 +320,7 @@ export function DataTable<T>({
                     alwaysShow={pagination.alwaysShow}
                     label={pagination.label}
                     testIdPrefix={pagination.testIdPrefix}
-                    className="border-t border-[var(--line)]"
+                    className="border-t border-[#DBE3E5]"
                 />
             )}
         </div>

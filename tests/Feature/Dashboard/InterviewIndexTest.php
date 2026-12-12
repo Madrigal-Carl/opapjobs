@@ -24,6 +24,8 @@ function scheduledInterview(JobPost $post, array $attributes = [], string $appli
 }
 
 test('the schedule lists only interviews in scope with the row fields', function () {
+    $this->travelTo(new DateTimeImmutable('2026-12-01 00:00:00'));
+
     $interview = scheduledInterview($this->post, [
         'scheduled_at' => '2026-12-10 01:30:00', 'location' => 'Makati office', 'contact_phone' => '+63 917 123 4567',
     ]);

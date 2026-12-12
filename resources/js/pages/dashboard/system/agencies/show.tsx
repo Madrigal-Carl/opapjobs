@@ -1,10 +1,17 @@
-import { Head, router, setLayoutProps } from '@inertiajs/react';
+import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import {
     Archive,
     ArchiveRestore,
     BriefcaseBusiness,
+    CalendarDays,
+    ChevronRight,
+    ExternalLink,
+    FileText,
+    MapPin,
+    Star,
+    TriangleAlert,
+    UserRound,
     Building2,
-    Contact,
     MessageSquareText,
     Pause,
     Pencil,
@@ -27,7 +34,6 @@ import {
 import { TextAreaField, TextField } from '@/components/system/form-text-field';
 import { LockedField } from '@/components/system/locked-field';
 import { SeatMeter } from '@/components/system/seat-meter';
-import { SuperAdminChip } from '@/components/system/super-admin-chip';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { SystemTabs } from '@/components/system/system-tabs';
 import { Button } from '@/components/ui/button';
@@ -53,6 +59,7 @@ import {
     isDuplicateLicense,
     isDuplicateSlug,
     jobPostDisplayStatus,
+    todayIso,
 } from '@/data/system/selectors';
 import {
     commitSystemChange,
@@ -61,10 +68,20 @@ import {
     updateSystemState,
     useSystemState,
 } from '@/data/system/store';
-import type { AgencyRecord, JobPostRecord } from '@/data/system/types';
+import type { AgencyRecord } from '@/data/system/types';
 import type { JobPostDisplayStatus } from '@/types/job-post';
+import { cn } from '@/lib/utils';
+import { show as publicAgency } from '@/routes/agencies';
 import * as system from '@/routes/dashboard/system';
 import type { Pathway } from '@/types/agency';
+import {
+    PageHeaderMeta,
+    PageHeaderTile,
+} from '@/components/dashboard/page-header';
+import { SystemPageHeader } from '@/components/system/system-page-header';
+import { kebab, looksLikeUrl, withScheme } from '@/lib/format';
+import { postCategoryLabel } from '@/data/system/helpers';
+import { getNameInitials } from '@/lib/name-initials';
 
 /**
  * One Agency, in full (§4.4).
@@ -99,17 +116,156 @@ const TABS = [
     { id: 'staff', label: 'Staff' },
     { id: 'posts', label: 'Job posts' },
     { id: 'reviews', label: 'Reviews' },
+    { id: 'activity', label: 'Activity' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
 
+const shortDate = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+});
+
+/** "Active today" / "Active 3 days ago" from a last-active timestamp. */
+function activeLabel(value: string | null): string {
+    if (value === null) {
+        return 'Never signed in';
+    }
+
+    const days = Math.floor(
+        (Date.now() - new Date(value).getTime()) / 86_400_000,
+    );
+
+    if (days <= 0) {
+        return 'Active today';
+    }
+
+    return days === 1 ? 'Active yesterday' : `Active ${days} days ago`;
+}
+
+/** Past-tense verb for an audit action, e.g. `replace-admin` → "replaced the admin of". */
+function actionVerb(action: string): string {
+    const verbs: Record<string, string> = {
+        create: 'added',
+        update: 'updated',
+        archive: 'archived',
+        restore: 'restored',
+        suspend: 'suspended',
+        reactivate: 'reactivated',
+        verify: 'verified',
+        'replace-admin': 'changed the admin of',
+        close: 'closed',
+        reopen: 'reopened',
+    };
+
+    return verbs[action] ?? action.replace(/[_-]+/g, ' ');
+}
+
+const ACTIVITY_DOT: Record<string, string> = {
+    agency: '#9AA8B3',
+    job_post: '#379F9A',
+    user: '#5B6FD8',
+};
+
+function ActivityList({
+    entries,
+}: {
+    entries: {
+        id: string;
+        createdAt: string;
+        subjectType: string;
+        text: string;
+    }[];
+}) {
+    if (entries.length === 0) {
+        return (
+            <p className="px-5 py-4 text-sm text-[#5D7180]">
+                No changes recorded yet.
+            </p>
+        );
+    }
+
+    return (
+        <ol className="px-5 pt-2 pb-4">
+            {entries.map((entry) => (
+                <li key={entry.id} className="flex gap-3.5 py-2.5">
+                    <span
+                        aria-hidden="true"
+                        className="mt-2 size-2.5 shrink-0 rounded-full"
+                        style={{
+                            background:
+                                ACTIVITY_DOT[entry.subjectType] ?? '#9AA8B3',
+                        }}
+                    />
+                    <span className="flex-1">
+                        <span className="text-base text-[#17334B]">
+                            {entry.text}
+                        </span>
+                        <br />
+                        <span className="text-sm text-[#5D7180]">
+                            {shortDate.format(new Date(entry.createdAt))}
+                        </span>
+                    </span>
+                </li>
+            ))}
+        </ol>
+    );
+}
+
+/** One card on the redesigned overview: title row, then content. */
+function Panel({
+    title,
+    aside,
+    children,
+}: {
+    title: string;
+    aside?: ReactNode;
+    children: ReactNode;
+}) {
+    return (
+        <section className="min-w-0 rounded-xl border border-[#DBE3E5] bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DBE3E5] px-5 py-4">
+                <h2 className="font-serif text-lg font-bold text-[#102A43]">
+                    {title}
+                </h2>
+                {aside}
+            </div>
+            {children}
+        </section>
+    );
+}
+
+/** Label / value grid used by the Identity, Contact and Record cards. */
+function FactList({
+    rows,
+}: {
+    rows: { label: string; value: ReactNode; muted?: boolean }[];
+}) {
+    return (
+        <dl className="grid grid-cols-[minmax(110px,140px)_1fr] px-5 pt-1 pb-2 [&>div:last-child>*]:border-b-0">
+            {rows.map((row) => (
+                <div key={row.label} className="contents">
+                    <dt className="border-b border-[#EEF2F4] py-3 text-sm text-[#5D7180]">
+                        {row.label}
+                    </dt>
+                    <dd
+                        className={cn(
+                            'min-w-0 border-b border-[#EEF2F4] py-3 text-base wrap-anywhere',
+                            row.muted ? 'text-[#5D7180]' : 'text-[#17334B]',
+                        )}
+                    >
+                        {row.value}
+                    </dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
+
 /** The confirm dialog renders from whichever verb is in flight. */
 type PendingAction =
-    | 'suspend'
-    | 'reactivate'
-    | 'archive'
-    | 'restore'
-    | 'replace-admin';
+    'suspend' | 'reactivate' | 'archive' | 'restore' | 'replace-admin';
 
 type AgencyShowProps = {
     agencyId: string;
@@ -135,26 +291,6 @@ type EditDraft = {
 };
 
 type EditErrors = Partial<Record<keyof EditDraft, string>>;
-
-function kebab(value: string): string {
-    return value
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-}
-
-function looksLikeUrl(value: string): boolean {
-    const trimmed = value.trim();
-
-    return trimmed !== '' && !/\s/.test(trimmed) && trimmed.includes('.');
-}
-
-function withScheme(value: string): string {
-    const trimmed = value.trim();
-
-    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-}
 
 function formatDate(value: string): string {
     return new Date(value).toLocaleDateString('en-US', {
@@ -279,59 +415,19 @@ const EDIT_FIELDS: { key: keyof EditDraft; label: string }[] = [
     { key: 'agencyUserLimit', label: 'Staff seats' },
 ];
 
-/**
- * Category path for a job post, e.g. "Construction / Welder".
- *
- * Built from the two lookup tables rather than stored on the post, so a
- * renamed category shows its current name here instead of a stale copy.
- */
-function postCategoryLabel(state: SystemState, post: JobPostRecord): string {
-    const subcategory = state.subcategories.find(
-        (entry) => entry.id === post.jobSubcategoryId,
-    );
-
-    if (!subcategory) {
-        return 'Unfiled';
-    }
-
-    const category = state.categories.find(
-        (entry) => entry.id === subcategory.jobCategoryId,
-    );
-
-    return category
-        ? `${category.categoryName} / ${subcategory.subcategoryName}`
-        : subcategory.subcategoryName;
-}
-
-function DetailRow({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--line)] py-3 last:border-b-0">
-            <dt className="w-40 shrink-0 text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                {label}
-            </dt>
-            <dd className="min-w-0 flex-1 text-sm break-words text-[var(--navy)]">
-                {children}
-            </dd>
-        </div>
-    );
-}
-
 function SectionTabs({
     value,
     onChange,
+    counts,
 }: {
     value: TabId;
     onChange: (next: TabId) => void;
+    counts: Partial<Record<TabId, number>>;
 }) {
     return (
         <SystemTabs
-            tabs={TABS}
+            tabs={TABS.map((entry) => ({ ...entry, count: counts[entry.id] }))}
+            variant="navy"
             value={value}
             onChange={(next) => onChange(next as TabId)}
             ariaLabel="Agency sections"
@@ -435,17 +531,13 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
             <>
                 <Head title="Agency" />
                 <SystemPage>
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <h1 className="font-serif text-[32px] leading-tight font-bold tracking-[-0.02em] text-[var(--navy-deep)]">
-                            Agency not found
-                        </h1>
-                        <SuperAdminChip />
-                    </div>
+                    <SystemPageHeader title="Agency not found" />
                     <DashboardEmptyState
                         icon={Building2}
                         title="That Agency is no longer in the console"
                         message="Demo data resets whenever the page reloads, so a link opened later will not resolve."
                         onReset={() => router.get(system.agencies().url)}
+                        resetLabel="Back to agencies"
                     />
                 </SystemPage>
             </>
@@ -454,6 +546,99 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
 
     const displayStatus = agencyDisplayStatus(record);
     const pathwayLocked = posts.length > 0;
+    const today = todayIso();
+    const openPosts = posts.filter(
+        (post) => jobPostDisplayStatus(post, today) === 'active',
+    );
+    const weekAhead = new Date(Date.now() + 7 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const closingThisWeek = openPosts.filter(
+        (post) => post.closingDate !== null && post.closingDate <= weekAhead,
+    ).length;
+    const creator = state.accounts.find(
+        (account) => account.id === record.createdByUserId,
+    );
+    const checks = [
+        {
+            label: 'DMW licence verified',
+            ok: record.verifiedAt !== null,
+            note: record.verifiedAt
+                ? formatDate(record.verifiedAt)
+                : 'Needs a check',
+        },
+        {
+            label: 'Agency admin assigned',
+            ok: admin !== undefined,
+            note: admin?.name ?? 'None yet',
+        },
+        {
+            label: 'Contact email and phone',
+            ok: record.publicEmail !== null && record.publicPhone !== null,
+            note:
+                record.publicEmail !== null && record.publicPhone !== null
+                    ? 'Both set'
+                    : 'Missing',
+        },
+        {
+            label: 'At least one open job post',
+            ok: openPosts.length > 0,
+            note: `${openPosts.length} open`,
+        },
+        {
+            label: 'About text written',
+            ok: (record.about ?? '').trim() !== '',
+            note: `${(record.about ?? '').trim().length} characters`,
+        },
+    ];
+    const checksDone = checks.filter((check) => check.ok).length;
+    const staffIds = new Set(
+        state.accounts
+            .filter((account) => account.agencyId === record.id)
+            .map((account) => String(account.id)),
+    );
+    const postIdSet = new Set(posts.map((post) => String(post.id)));
+    const activity = state.audit
+        .filter(
+            (entry) =>
+                (entry.subjectType === 'agency' &&
+                    String(entry.subjectId) === String(record.id)) ||
+                (entry.subjectType === 'job_post' &&
+                    postIdSet.has(String(entry.subjectId))) ||
+                (entry.subjectType === 'user' &&
+                    staffIds.has(String(entry.subjectId))),
+        )
+        .map((entry) => ({
+            id: entry.id,
+            createdAt: entry.createdAt,
+            subjectType: entry.subjectType,
+            text: `${state.accounts.find((account) => account.id === entry.actorUserId)?.name ?? 'Someone'} ${actionVerb(entry.action)} ${entry.subjectLabel}`,
+        }));
+
+    function markVerified() {
+        if (!record) {
+            return;
+        }
+
+        const stamp = new Date().toISOString();
+
+        commitSystemChange({
+            action: 'verify',
+            subjectType: 'agency',
+            subjectId: record.id,
+            subjectLabel: record.agencyName,
+            changes: [{ field: 'Licence verified', from: false, to: true }],
+            apply: (current) => ({
+                ...current,
+                agencies: current.agencies.map((entry) =>
+                    entry.id === record.id
+                        ? { ...entry, verifiedAt: stamp }
+                        : entry,
+                ),
+            }),
+        });
+        toast.success(`“${record.agencyName}” marked as verified.`);
+    }
 
     function openEdit() {
         if (!record) {
@@ -850,13 +1035,6 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
         };
     }
 
-    const socials = [
-        { label: 'Website', value: record.websiteUrl },
-        { label: 'Facebook', value: record.facebookUrl },
-        { label: 'Instagram', value: record.instagramUrl },
-        { label: 'X', value: record.xUrl },
-    ].filter((entry) => entry.value !== null);
-
     const copy = pendingCopy();
 
     /** Nothing to save until a field actually differs from the record. */
@@ -871,41 +1049,71 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
             <Head title={record.agencyName} />
 
             <SystemPage>
-                <div className="rounded-lg border border-[var(--line)] bg-white p-4 shadow-sm md:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-3">
-                                <h1 className="font-serif text-[32px] leading-tight font-bold tracking-[-0.02em] text-[var(--navy-deep)]">
-                                    {record.agencyName}
-                                </h1>
-                                <PathwayBadge pathway={record.pathway} />
-                                <StatusPill
-                                    tone={STATUS_TONE[displayStatus]}
-                                    dot
-                                    data-testid="status-agency"
-                                >
-                                    {AGENCY_STATUS_LABELS[displayStatus]}
-                                </StatusPill>
-                            </div>
-                            <p className="mt-1 text-sm text-[var(--slate)]">
-                                /{record.slug} · {record.headquartersCity} ·
+                <SystemPageHeader
+                    leading={
+                        <PageHeaderTile>
+                            {getNameInitials(record.agencyName)}
+                        </PageHeaderTile>
+                    }
+                    title={record.agencyName}
+                    badges={
+                        <>
+                            <StatusPill
+                                tone={STATUS_TONE[displayStatus]}
+                                dot
+                                data-testid="status-agency"
+                            >
+                                {AGENCY_STATUS_LABELS[displayStatus]}
+                            </StatusPill>
+                            <PathwayBadge
+                                pathway={record.pathway}
+                                className="text-[13px]"
+                            />
+                        </>
+                    }
+                    meta={
+                        <>
+                            <PageHeaderMeta icon={MapPin}>
+                                {record.headquartersCity}
+                            </PageHeaderMeta>
+                            <PageHeaderMeta icon={FileText}>
                                 Licence {record.dmwLicenseNumber}
-                            </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                            <SuperAdminChip />
+                            </PageHeaderMeta>
+                            <PageHeaderMeta icon={CalendarDays}>
+                                {record.yearEstablished
+                                    ? `Since ${record.yearEstablished} · `
+                                    : ''}
+                                added {formatDate(record.createdAt)}
+                            </PageHeaderMeta>
+                        </>
+                    }
+                    actions={
+                        <>
+                            <a
+                                href={publicAgency(record.slug).url}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label="Open public page"
+                                className="flex size-12 items-center justify-center rounded-lg border border-[#DBE3E5] bg-white text-[#3E5466]! hover:text-[#102A43]!"
+                            >
+                                <ExternalLink
+                                    className="size-[18px]"
+                                    strokeWidth={1.8}
+                                    aria-hidden="true"
+                                />
+                            </a>
                             <Button
-                                type="button"
                                 variant="secondary"
-                                className="h-10 rounded-lg px-5 text-sm font-semibold"
+                                size="md"
+                                type="button"
                                 onClick={openEdit}
                                 data-testid="button-agency-edit"
                             >
                                 <Pencil className="size-4" aria-hidden="true" />
-                                Edit agency
+                                Edit
                             </Button>
                             <SystemRowMenu
+                                triggerClassName="size-12 rounded-lg border border-[#DBE3E5] bg-white"
                                 actions={
                                     displayStatus === 'archived'
                                         ? [
@@ -951,27 +1159,49 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
                                           ]
                                 }
                             />
-                        </div>
+                        </>
+                    }
+                />
+
+                {record.verifiedAt === null && (
+                    <div
+                        role="status"
+                        className="flex flex-wrap items-center gap-3.5 rounded-[10px] border border-[#F1D9A6] bg-[#FDF5E3] px-[18px] py-3.5 text-[#7A4E08]"
+                    >
+                        <TriangleAlert
+                            className="size-5 shrink-0"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                        />
+                        <span className="flex-[1_1_300px] text-base">
+                            <b>Licence not verified.</b> Check it against the
+                            DMW list before applicants rely on it.
+                        </span>
+                        <Button
+                            variant="primary"
+                            size="lg"
+                            type="button"
+                            onClick={markVerified}
+                            data-testid="button-agency-verify"
+                        >
+                            Mark verified
+                        </Button>
                     </div>
-                </div>
+                )}
 
                 <KpiGrid>
                     <KpiCard
                         label="Staff seats"
                         value={`${seatsUsed} / ${record.agencyUserLimit}`}
-                        caption={
-                            admin
-                                ? `Admin seat not counted — ${admin.name}`
-                                : 'No admin yet'
-                        }
+                        caption="Admin not counted"
                         icon={Users}
                         tone="teal"
                         data-testid="kpi-agency-seats"
                     />
                     <KpiCard
-                        label="Job posts"
-                        value={posts.length}
-                        caption="Attached to this Agency"
+                        label="Open job posts"
+                        value={openPosts.length}
+                        caption={`${closingThisWeek} closing this week`}
                         icon={BriefcaseBusiness}
                         tone="blue"
                         data-testid="kpi-agency-posts"
@@ -980,124 +1210,383 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
                         label="Applicants"
                         value={applicantCount}
                         caption="Across its job posts"
-                        icon={Building2}
+                        icon={UserRound}
                         tone="violet"
                         data-testid="kpi-agency-applicants"
                     />
                     <KpiCard
-                        label="Reviews"
-                        value={reviews.length}
+                        label="Rating"
+                        value={rating === null ? '—' : rating.toFixed(1)}
                         caption={
-                            rating === null
+                            reviews.length === 0
                                 ? 'No reviews yet'
-                                : `${rating.toFixed(1)} out of 5`
+                                : `${reviews.length} ${reviews.length === 1 ? 'review' : 'reviews'}`
                         }
-                        icon={MessageSquareText}
+                        icon={Star}
                         tone="amber"
                         data-testid="kpi-agency-reviews"
                     />
                 </KpiGrid>
 
-                <SectionTabs value={tab} onChange={setTab} />
+                <SectionTabs
+                    value={tab}
+                    onChange={setTab}
+                    counts={{
+                        staff: staff.length,
+                        posts: posts.length,
+                        reviews: reviews.length,
+                    }}
+                />
 
                 {tab === 'overview' && (
                     <div
                         role="tabpanel"
                         aria-label="Overview"
-                        className="grid gap-5 lg:grid-cols-2"
+                        className="flex flex-wrap items-start gap-5"
                     >
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2 text-base font-semibold text-[var(--navy)]">
-                                    <Building2
-                                        className="size-4 text-[var(--slate)]"
-                                        aria-hidden="true"
-                                    />
-                                    Identity
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <dl>
-                                    <DetailRow label="Slug">
-                                        <span className="font-mono text-xs">
-                                            /{record.slug}
-                                        </span>
-                                    </DetailRow>
-                                    <DetailRow label="Pathway">
-                                        <PathwayBadge
-                                            pathway={record.pathway}
+                        <div className="flex min-w-0 flex-[3_1_480px] flex-col gap-5">
+                            <Panel
+                                title="Profile checks"
+                                aside={
+                                    <span className="text-[15px] text-[#3E5466]">
+                                        <b className="text-[#102A43]">
+                                            {checksDone} of {checks.length}
+                                        </b>{' '}
+                                        done
+                                    </span>
+                                }
+                            >
+                                <div className="px-5 pt-3 pb-1">
+                                    <div className="h-2 rounded bg-[#EEF2F4]">
+                                        <div
+                                            className="h-full rounded bg-[#379F9A]"
+                                            style={{
+                                                width: `${Math.round((checksDone / checks.length) * 100)}%`,
+                                            }}
                                         />
-                                    </DetailRow>
-                                    <DetailRow label="DMW licence">
-                                        <span className="tabular-nums">
-                                            {record.dmwLicenseNumber}
-                                        </span>
-                                    </DetailRow>
-                                    <DetailRow label="City">
-                                        {record.headquartersCity}
-                                    </DetailRow>
-                                    <DetailRow label="Year established">
-                                        {record.yearEstablished ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Size">
-                                        {record.agencySize ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Added">
-                                        {formatDate(record.createdAt)}
-                                    </DetailRow>
-                                </dl>
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2 text-base font-semibold text-[var(--navy)]">
-                                    <Contact
-                                        className="size-4 text-[var(--slate)]"
-                                        aria-hidden="true"
-                                    />
-                                    Contact
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <dl>
-                                    <DetailRow label="Email">
-                                        {record.publicEmail ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Phone">
-                                        {record.publicPhone ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Address">
-                                        {record.publicAddress ?? '—'}
-                                    </DetailRow>
-                                    {socials.map((entry) => (
-                                        <DetailRow
-                                            key={entry.label}
-                                            label={entry.label}
+                                    </div>
+                                </div>
+                                <ul>
+                                    {checks.map((check) => (
+                                        <li
+                                            key={check.label}
+                                            className="flex min-h-14 items-center gap-3 border-b border-[#EEF2F4] px-5 text-base last:border-b-0"
                                         >
-                                            <a
-                                                href={entry.value ?? undefined}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="text-[var(--teal-ink)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+                                            <span
+                                                aria-hidden="true"
+                                                className={cn(
+                                                    'flex size-7 shrink-0 items-center justify-center rounded-full text-[15px] font-bold',
+                                                    check.ok
+                                                        ? 'bg-[#E2F3EA] text-[#1F7A4D]'
+                                                        : 'bg-[#FDF1DE] text-[#A86A0C]',
+                                                )}
                                             >
-                                                {entry.value}
-                                            </a>
-                                        </DetailRow>
+                                                {check.ok ? '✓' : '!'}
+                                            </span>
+                                            <span className="flex-1">
+                                                {check.label}
+                                                <span className="sr-only">
+                                                    {check.ok
+                                                        ? ' (done)'
+                                                        : ' (needs a check)'}
+                                                </span>
+                                            </span>
+                                            <span className="text-sm text-[#5D7180]">
+                                                {check.note}
+                                            </span>
+                                        </li>
                                     ))}
-                                    <DetailRow label="Verified">
-                                        {record.verifiedAt === null
-                                            ? 'Not verified yet'
-                                            : 'Licence confirmed'}
-                                    </DetailRow>
-                                </dl>
-                                {record.about && (
-                                    <p className="mt-4 border-t border-[var(--line)] pt-4 text-sm leading-relaxed whitespace-pre-line text-[var(--slate)]">
-                                        {record.about}
+                                </ul>
+                            </Panel>
+
+                            <Panel title="About">
+                                <p className="px-5 pt-4 pb-5 text-base leading-[1.65] whitespace-pre-line text-[#3E5466]">
+                                    {record.about ?? 'No about text yet.'}
+                                </p>
+                            </Panel>
+
+                            <Panel
+                                title="Recent activity"
+                                aside={
+                                    <Link
+                                        href={system.auditLog()}
+                                        className="inline-flex min-h-11 items-center gap-1 text-base font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
+                                    >
+                                        Audit log
+                                        <ChevronRight
+                                            className="size-4"
+                                            strokeWidth={2}
+                                            aria-hidden="true"
+                                        />
+                                    </Link>
+                                }
+                            >
+                                <ActivityList entries={activity.slice(0, 4)} />
+                            </Panel>
+                        </div>
+
+                        <div className="flex min-w-0 flex-[2_1_340px] flex-col gap-5">
+                            <Panel
+                                title="Agency admin"
+                                aside={
+                                    admin &&
+                                    adminCandidates.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setPending('replace-admin')
+                                            }
+                                            className="h-11 cursor-pointer rounded-lg border border-[#DBE3E5] bg-white px-3.5 text-[15px]! font-semibold! text-[#102A43] hover:border-[#379F9A]"
+                                        >
+                                            Change
+                                        </button>
+                                    )
+                                }
+                            >
+                                {admin ? (
+                                    <div className="flex items-center gap-3.5 px-5 py-4">
+                                        <span
+                                            aria-hidden="true"
+                                            className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-[#E3E8F7] text-lg font-bold text-[#3B4A8F]"
+                                        >
+                                            {getNameInitials(admin.name)}
+                                        </span>
+                                        <span className="min-w-0">
+                                            <b className="block text-[17px] text-[#102A43]">
+                                                {admin.name}
+                                            </b>
+                                            <span className="text-sm wrap-anywhere text-[#5D7180]">
+                                                {admin.email}
+                                            </span>
+                                            <br />
+                                            <span className="text-sm font-semibold text-[#1F7A4D]">
+                                                {activeLabel(
+                                                    admin.lastActiveAt,
+                                                )}
+                                            </span>
+                                        </span>
+                                    </div>
+                                ) : (
+                                    <p className="px-5 py-4 text-sm text-[#5D7180]">
+                                        No admin assigned yet.
                                     </p>
                                 )}
-                            </CardContent>
-                        </Card>
+                                <div className="px-5 pb-[18px]">
+                                    <div className="flex justify-between text-sm text-[#3E5466]">
+                                        <span>Staff seats</span>
+                                        <b className="text-[#102A43]">
+                                            {seatsUsed} of{' '}
+                                            {record.agencyUserLimit} used
+                                        </b>
+                                    </div>
+                                    <div className="mt-1.5 h-2 rounded bg-[#EEF2F4]">
+                                        <div
+                                            className="h-full rounded bg-[#379F9A]"
+                                            style={{
+                                                width: `${Math.min(100, record.agencyUserLimit > 0 ? Math.round((seatsUsed / record.agencyUserLimit) * 100) : 0)}%`,
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            </Panel>
+
+                            <Panel title="Identity">
+                                <FactList
+                                    rows={[
+                                        {
+                                            label: 'Logo',
+                                            value: (
+                                                <span className="flex items-center gap-2.5">
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#183B56] font-serif text-[13px] font-extrabold text-[#F3B344]"
+                                                    >
+                                                        {getNameInitials(
+                                                            record.agencyName,
+                                                        )}
+                                                    </span>
+                                                    <span className="text-sm text-[#5D7180]">
+                                                        {record.logoPath
+                                                            ? 'Logo uploaded.'
+                                                            : 'Initials. No logo uploaded.'}
+                                                    </span>
+                                                </span>
+                                            ),
+                                        },
+                                        {
+                                            label: 'Agency name',
+                                            value: record.agencyName,
+                                        },
+                                        {
+                                            label: 'Slug',
+                                            value: (
+                                                <span className="font-mono text-[13px]">
+                                                    /{record.slug}
+                                                </span>
+                                            ),
+                                        },
+                                        {
+                                            label: 'DMW licence',
+                                            value: (
+                                                <>
+                                                    {record.dmwLicenseNumber}{' '}
+                                                    {record.verifiedAt ===
+                                                        null && (
+                                                        <span className="rounded-[5px] bg-[#FDF5E3] px-2 py-0.5 text-xs font-semibold text-[#A86A0C]">
+                                                            Not verified
+                                                        </span>
+                                                    )}
+                                                </>
+                                            ),
+                                        },
+                                        {
+                                            label: 'Pathway',
+                                            value:
+                                                record.pathway === 'landbased'
+                                                    ? 'Landbased'
+                                                    : 'Seabased',
+                                        },
+                                        {
+                                            label: 'Headquarters',
+                                            value: record.headquartersCity,
+                                        },
+                                        {
+                                            label: 'Established',
+                                            value:
+                                                record.yearEstablished ??
+                                                'Not set',
+                                            muted:
+                                                record.yearEstablished === null,
+                                        },
+                                        {
+                                            label: 'Size',
+                                            value:
+                                                record.agencySize ?? 'Not set',
+                                            muted: record.agencySize === null,
+                                        },
+                                    ]}
+                                />
+                            </Panel>
+
+                            <Panel title="Contact">
+                                <FactList
+                                    rows={[
+                                        ['Email', record.publicEmail, false],
+                                        ['Phone', record.publicPhone, false],
+                                        [
+                                            'Address',
+                                            record.publicAddress,
+                                            false,
+                                        ],
+                                        ['Website', record.websiteUrl, true],
+                                        ['Facebook', record.facebookUrl, true],
+                                        [
+                                            'Instagram',
+                                            record.instagramUrl,
+                                            true,
+                                        ],
+                                        ['X', record.xUrl, true],
+                                    ].map(([label, value, isLink]) => ({
+                                        label: label as string,
+                                        muted: value === null,
+                                        value:
+                                            value === null ? (
+                                                'Not set'
+                                            ) : isLink ? (
+                                                <a
+                                                    href={withScheme(
+                                                        value as string,
+                                                    )}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="text-[#1F6F66]! hover:text-[#102A43]!"
+                                                >
+                                                    {(value as string).replace(
+                                                        /^https?:\/\/(www\.)?/,
+                                                        '',
+                                                    )}
+                                                </a>
+                                            ) : (
+                                                value
+                                            ),
+                                    }))}
+                                />
+                            </Panel>
+
+                            <Panel title="Record">
+                                <FactList
+                                    rows={[
+                                        {
+                                            label: 'Status',
+                                            value: (
+                                                <>
+                                                    {
+                                                        AGENCY_STATUS_LABELS[
+                                                            displayStatus
+                                                        ]
+                                                    }{' '}
+                                                    <span className="text-sm text-[#5D7180]">
+                                                        ·{' '}
+                                                        {record.suspendedAt
+                                                            ? `suspended ${formatDate(record.suspendedAt)}`
+                                                            : 'never suspended'}
+                                                    </span>
+                                                </>
+                                            ),
+                                        },
+                                        {
+                                            label: 'Verified',
+                                            value: record.verifiedAt
+                                                ? formatDate(record.verifiedAt)
+                                                : 'Not yet',
+                                        },
+                                        {
+                                            label: 'Staff seat limit',
+                                            value: (
+                                                <>
+                                                    {record.agencyUserLimit}{' '}
+                                                    <span className="text-sm text-[#5D7180]">
+                                                        · admin not counted
+                                                    </span>
+                                                </>
+                                            ),
+                                        },
+                                        {
+                                            label: 'Created',
+                                            value: (
+                                                <>
+                                                    {formatDate(
+                                                        record.createdAt,
+                                                    )}
+                                                    {creator && (
+                                                        <span className="text-sm text-[#5D7180]">
+                                                            {' '}
+                                                            · by {creator.name}
+                                                        </span>
+                                                    )}
+                                                </>
+                                            ),
+                                        },
+                                        {
+                                            label: 'Last updated',
+                                            value: activity[0]
+                                                ? formatDate(
+                                                      activity[0].createdAt,
+                                                  )
+                                                : formatDate(record.createdAt),
+                                        },
+                                    ]}
+                                />
+                            </Panel>
+                        </div>
+                    </div>
+                )}
+
+                {tab === 'activity' && (
+                    <div role="tabpanel" aria-label="Activity">
+                        <Panel title="Activity">
+                            <ActivityList entries={activity} />
+                        </Panel>
                     </div>
                 )}
 

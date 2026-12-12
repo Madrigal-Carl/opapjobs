@@ -7,6 +7,7 @@ use App\Actions\JobPost\FindDuplicateJobPostsAction;
 use App\Actions\JobPost\ListJobPostsAction;
 use App\Actions\JobPost\ShowCreateJobPostAction;
 use App\Actions\JobPost\ShowEditJobPostAction;
+use App\Actions\JobPost\ShowJobPostAction;
 use App\Actions\JobPost\StoreJobPostAction;
 use App\Actions\JobPost\UpdateJobPostAction;
 use App\Enums\JobPostStatus;
@@ -50,6 +51,14 @@ class JobPostController extends Controller
     public function edit(Request $request, int $jobPost, ShowEditJobPostAction $action): Response
     {
         return Inertia::render('dashboard/jobs/new', $action->execute($request->user(), $jobPost));
+    }
+
+    public function show(Request $request, int $jobPost, ShowJobPostAction $action): Response
+    {
+        return Inertia::render('dashboard/jobs/show', [
+            ...$action->execute($request->user(), $jobPost),
+            'canManage' => $request->user()->can(Permission::ManageJob->value),
+        ]);
     }
 
     public function update(UpdateJobPostRequest $request, int $jobPost, UpdateJobPostAction $action): RedirectResponse

@@ -6,11 +6,14 @@ export function DashboardEmptyState({
     title,
     message,
     onReset,
+    resetLabel = 'Reset filters',
 }: {
     icon: LucideIcon;
     title: string;
     message: string;
     onReset?: () => void;
+    /** Label of the `onReset` button. */
+    resetLabel?: string;
 }) {
     return (
         <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
@@ -24,7 +27,7 @@ export function DashboardEmptyState({
                     className="mt-2"
                     onClick={onReset}
                 >
-                    Reset filters
+                    {resetLabel}
                 </Button>
             )}
         </div>

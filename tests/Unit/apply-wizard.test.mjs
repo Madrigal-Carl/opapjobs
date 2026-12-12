@@ -314,7 +314,7 @@ await test('jobs without questions show three steps and skip Q&A in both directi
     assert.equal(
         find(page.render(), (node) => node.props?.['aria-current'] === 'step')
             .props['aria-label'],
-        'Step 3: Review and submit',
+        'Step 3: Review',
     );
     page.click('button-apply-back');
     assert.equal(
@@ -353,7 +353,7 @@ await test('review omits Q&A for jobs without questions but keeps the submitted 
             onEditSection() {},
         }),
     );
-    assert.doesNotMatch(html, /Q&amp;A|apply-details/);
+    assert.doesNotMatch(html, /Questions|apply-details/);
     assert.match(html, /My resume.pdf/);
     assert.match(html, /Please consider me\./);
 });
@@ -826,46 +826,33 @@ await test('the review shows each required PDF filename without adding Q&A', () 
     );
     assert.match(html, /NBI/);
     assert.match(html, /nbi\.pdf/);
-    assert.doesNotMatch(html, /Q&amp;A/);
+    assert.doesNotMatch(html, /Questions/);
 });
 
-await test('the first step shows fixed demo guidance without criterion cards and keeps the actual agency', () => {
+await test('the first step shows fixed demo guidance as a score, a breakdown and two summary tiles', () => {
     const page = wizard();
     const step = find(page.render(), (node) => node.type?.name === 'MatchStep');
 
     assert.equal(step.props.match.overall, 31.2);
     const html = renderToStaticMarkup(step);
 
-    assert.match(html, /Overall match 31 out of 100/);
-    assert.match(html, /role with Agency/);
-    assert.match(html, /What works in your favor/);
-    assert.match(html, /Education matches at 63\.3%/);
-    assert.match(html, /Languages matches at 40%/);
-    assert.match(html, /0 years of experience against a 2-year minimum/);
-    assert.match(html, /What to prepare next/);
-    assert.match(html, /Skills scores lowest at 0%/);
-    assert.match(html, /Certifications scores lowest at 25%/);
-    assert.match(html, /This listing asks for 2 years; your resume shows 0/);
-    assert.match(
-        html,
-        /The listing asks for a qualification above your highest/,
-    );
-    assert.doesNotMatch(html, /match-row|Review this area before applying/);
+    assert.match(html, /Match score 31 percent/);
+    assert.match(html, /0 of 7 requirements met/);
+    assert.match(html, /Guidance only\. The agency decides\./);
+    assert.match(html, /aria-label="Education 63 percent"/);
+    assert.match(html, /aria-label="Career path 30 percent"/);
+    assert.match(html, /Strengths/);
+    assert.match(html, /0 of 2 yrs/);
+    assert.match(html, /To prepare/);
+    assert.match(html, /Higher level/);
 });
 
-await test('the first step actions sit in a footer outside the content columns', () => {
+await test('the first step actions close the match card in a footer', () => {
     const tree = wizard().render();
-    const footer = find(tree, (node) => node.type === 'footer');
-    const columns = find(
-        tree,
-        (node) => node.props?.className === 'apply-columns',
-    );
+    const step = find(tree, (node) => node.type?.name === 'MatchStep');
+    const footer = find(step.props.children, (node) => node.type === 'footer');
 
     assert.ok(footer);
-    assert.equal(
-        find(columns, (node) => node.type === 'footer'),
-        null,
-    );
     assert.ok(
         find(
             footer,
@@ -1199,7 +1186,7 @@ await test('required answers treat No as answered but not whitespace or empty se
     );
 });
 
-await test('Q&A shows only saved questions with required questions before optional ones', () => {
+await test('Q&A shows only saved questions, in the order the agency set', () => {
     const { ApplicationStepForm } = load(
         'resources/js/components/applicant/apply-form.tsx',
     );
@@ -1218,7 +1205,7 @@ await test('Q&A shows only saved questions with required questions before option
         }),
     );
     assert.ok(
-        html.indexOf('Do you hold a license?') < html.indexOf('Anything else?'),
+        html.indexOf('Anything else?') < html.indexOf('Do you hold a license?'),
     );
     assert.doesNotMatch(
         html,
@@ -1406,16 +1393,16 @@ await test('upload browse and drop accept PDF/DOCX metadata, reject other files,
         size: '2 KB',
     });
     assert.equal(selectedFile.name, 'resume.PDF');
-    const firstAttachment = find(
-        render(),
-        (node) => node.props?.className === 'apply-upload-file',
+    const firstAttachment = find(render(), (node) =>
+        node.props?.className?.includes?.('apply-upload-file'),
     ).key;
     control('input-apply-upload').props.onChange({
         target: { files: [{ name: 'resume.PDF', size: 3072 }], value: '' },
     });
     assert.notEqual(
-        find(render(), (node) => node.props?.className === 'apply-upload-file')
-            .key,
+        find(render(), (node) =>
+            node.props?.className?.includes?.('apply-upload-file'),
+        ).key,
         firstAttachment,
         'Accepting a same-name replacement must replay its attachment feedback',
     );
@@ -1501,7 +1488,7 @@ await test('required document controls reject non-PDF and oversized files and al
     );
     assert.match(html, /NBI clearance/);
     assert.match(html, /Police clearance/);
-    assert.match(html, /Upload NBI clearance before continuing/);
+    assert.match(html, /Add your NBI clearance\./);
     dropzone().props.onDragOver({ preventDefault() {} });
     assert.match(dropzone().props.className, /is-dragging/);
     dropzone().props.onDrop({
@@ -1542,9 +1529,8 @@ await test('required document controls reject non-PDF and oversized files and al
         dataTransfer: { files: [pdf] },
     });
     assert.equal(files.get('NBI clearance'), pdf);
-    const firstAttachment = find(
-        render(),
-        (node) => node.props?.className === 'apply-upload-file',
+    const firstAttachment = find(render(), (node) =>
+        node.props?.className?.includes?.('apply-upload-file'),
     ).key;
     const replacement = new File(['%PDF-1.4 updated'], 'nbi.PDF', {
         type: 'application/pdf',
@@ -1555,8 +1541,9 @@ await test('required document controls reject non-PDF and oversized files and al
     });
     assert.equal(files.get('NBI clearance'), replacement);
     assert.notEqual(
-        find(render(), (node) => node.props?.className === 'apply-upload-file')
-            .key,
+        find(render(), (node) =>
+            node.props?.className?.includes?.('apply-upload-file'),
+        ).key,
         firstAttachment,
         'Accepting a same-name replacement must replay its attachment feedback',
     );
@@ -1646,10 +1633,8 @@ await test('review sections keep optional blanks distinct from required warnings
         onEditSection: (id) => edited.push(id),
     };
     const html = renderToStaticMarkup(React.createElement(ReviewStep, props));
-    assert.match(html, /Required — not provided/);
-    assert.match(html, /Not provided/);
-    assert.match(html, /Q1/);
-    assert.match(html, /Q3/);
+    assert.match(html, /Missing/);
+    assert.match(html, /Not added/);
     const section = find(
         ReviewStep(props),
         (node) => node.props?.target === 'apply-resume',
@@ -1657,8 +1642,7 @@ await test('review sections keep optional blanks distinct from required warnings
     const link = find(
         section.type(section.props),
         (node) =>
-            node.props?.['data-testid'] ===
-            'button-review-edit-resume-and-cover-letter',
+            node.props?.['data-testid'] === 'button-review-edit-documents',
     );
     link.props.onClick({ preventDefault() {} });
     assert.deepEqual(edited, ['apply-resume']);

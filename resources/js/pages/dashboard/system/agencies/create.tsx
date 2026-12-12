@@ -1,13 +1,21 @@
-import { Head, router } from '@inertiajs/react';
-import { Building2, Contact, Users } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import {
+    Building2,
+    ChevronLeft,
+    ChevronRight,
+    CircleCheck,
+    Ship,
+    TriangleAlert,
+    Upload,
+    Users,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { FormSection } from '@/components/dashboard/form-section';
+import { StepBar } from '@/components/dashboard/step-bar';
+import { SystemPageHeader } from '@/components/system/system-page-header';
 import { SystemPage } from '@/components/system/system-page';
-import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Button } from '@/components/ui/button';
-import { SuperAdminChip } from '@/components/system/super-admin-chip';
-import { TextField, TextAreaField } from '@/components/system/form-text-field';
+import { FlagPhoneField } from '@/components/ui/flag-phone-field';
 import { useFormChanges } from '@/hooks/use-form-changes';
 import type { Pathway } from '@/types/agency';
 import {
@@ -18,11 +26,14 @@ import {
 import { commitSystemChange, useSystemState } from '@/data/system/store';
 import type { SystemState } from '@/data/system/store';
 import type { AgencyRecord, UserRecord } from '@/data/system/types';
+import { cn } from '@/lib/utils';
 import * as system from '@/routes/dashboard/system';
 import {
     create as agencyCreate,
     show as agencyShow,
 } from '@/routes/dashboard/system/agencies';
+import { kebab, looksLikeUrl, withScheme } from '@/lib/format';
+import { Button } from '@/components/ui/button';
 
 /**
  * Adding an Agency (§4.4).
@@ -44,19 +55,139 @@ const STEPS = [
     {
         title: 'Identity',
         description: 'How the Agency is named, licensed and filed.',
-        icon: Building2,
+        summary: 'Name, slug, pathway, licence, city',
+        tip: {
+            title: 'Have ready',
+            items: [
+                'DMW licence number',
+                'Agency email and phone',
+                'Admin’s name and email',
+                'Number of staff seats',
+            ],
+            footer: 'The admin gets an email invite after step 3.',
+        },
     },
     {
         title: 'Contact',
-        description: 'How applicants and the Agency reach each other.',
-        icon: Contact,
+        description: 'How applicants and the platform reach the Agency.',
+        summary: 'Email, phone, address, website, socials, about',
+        tip: {
+            title: 'Where this shows',
+            items: [
+                'Email and phone: Agency page',
+                'Address: Agency page',
+                'Website and socials: icon links',
+                'About: top of the Agency page',
+            ],
+            footer: 'You can change these later from Agency detail.',
+        },
     },
     {
         title: 'Access',
-        description: 'Staff seats, and the admin who runs the Agency.',
-        icon: Users,
+        description: 'The Agency admin and how many staff can sign in.',
+        summary: 'Agency admin invite, staff seats, status',
+        tip: {
+            title: 'What happens next',
+            items: [
+                'Agency is created',
+                'Admin gets an invite email',
+                'Admin sets a password',
+                'Admin adds staff up to the seat limit',
+            ],
+            footer: 'Resend the invite from Agency detail if it’s missed.',
+        },
     },
 ];
+
+const PATHWAYS = [
+    {
+        value: 'landbased' as const,
+        label: 'Land-based',
+        hint: 'Hospitals, hotels, construction',
+        icon: Building2,
+    },
+    {
+        value: 'seabased' as const,
+        label: 'Sea-based',
+        hint: 'Ships, cruise lines, offshore',
+        icon: Ship,
+    },
+];
+
+const SEAT_TIERS: {
+    id: string;
+    label: string;
+    seats: number | null;
+    hint: string;
+    isDefault?: boolean;
+}[] = [
+    { id: 'starter', label: 'Starter', seats: 4, hint: 'Small agencies' },
+    {
+        id: 'standard',
+        label: 'Standard',
+        seats: 8,
+        hint: 'Most agencies',
+        isDefault: true,
+    },
+    { id: 'growth', label: 'Growth', seats: 12, hint: 'Large or busy teams' },
+    { id: 'custom', label: 'Custom', seats: null, hint: 'Set your own number' },
+];
+
+const SOCIALS = [
+    {
+        key: 'facebookUrl',
+        label: 'Facebook',
+        testId: 'facebook',
+        placeholder: 'facebook.com/…',
+    },
+    {
+        key: 'instagramUrl',
+        label: 'Instagram',
+        testId: 'instagram',
+        placeholder: 'instagram.com/…',
+    },
+    { key: 'xUrl', label: 'X', testId: 'x', placeholder: 'x.com/…' },
+] as const;
+
+const labelClass = 'text-base font-semibold text-[#17334B]';
+const optClass = 'text-[13px] font-medium text-[#5D7180]';
+const hintClass = 'text-sm text-[#5D7180]';
+const inputClass =
+    'box-border h-[52px] w-full rounded-lg border border-[#C9D3D8] bg-white px-3.5 text-base text-[#17334B] placeholder:text-[#8394A0] focus:border-[#379F9A] focus:outline-3 focus:outline-[#A9DDD8] aria-invalid:border-[#C4373C]';
+
+/** Label, optional tag, the control, then its error or hint. */
+function Field({
+    id,
+    label,
+    optional = false,
+    hint,
+    error,
+    children,
+}: {
+    id: string;
+    label: string;
+    optional?: boolean;
+    hint?: string;
+    error?: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className="flex min-w-0 flex-col gap-2">
+            <label htmlFor={id} className={labelClass}>
+                {label}
+                {optional && <span className={optClass}> (optional)</span>}
+            </label>
+            {children}
+            {error ? (
+                <p role="alert" className="text-sm font-medium text-[#C4373C]">
+                    {error}
+                </p>
+            ) : (
+                hint && <p className={hintClass}>{hint}</p>
+            )}
+        </div>
+    );
+}
 
 type AgencyDraft = {
     agencyName: string;
@@ -77,7 +208,14 @@ type AgencyDraft = {
     agencyUserLimit: string;
     adminName: string;
     adminEmail: string;
+    licenceVerified: boolean;
+    activeOnCreate: boolean;
 };
+
+type StringKey = Exclude<
+    keyof AgencyDraft,
+    'pathway' | 'licenceVerified' | 'activeOnCreate'
+>;
 
 const EMPTY_DRAFT: AgencyDraft = {
     agencyName: '',
@@ -88,40 +226,21 @@ const EMPTY_DRAFT: AgencyDraft = {
     yearEstablished: '',
     agencySize: '',
     publicEmail: '',
-    publicPhone: '',
+    publicPhone: '+63',
     publicAddress: '',
     websiteUrl: '',
     facebookUrl: '',
     instagramUrl: '',
     xUrl: '',
     about: '',
-    agencyUserLimit: '5',
+    agencyUserLimit: '8',
     adminName: '',
     adminEmail: '',
+    licenceVerified: false,
+    activeOnCreate: true,
 };
 
-type DraftErrors = Partial<Record<keyof AgencyDraft, string>>;
-
-function kebab(value: string): string {
-    return value
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-}
-
-/** URLs are optional; when present they are stored with a scheme. */
-function looksLikeUrl(value: string): boolean {
-    const trimmed = value.trim();
-
-    return trimmed !== '' && !/\s/.test(trimmed) && trimmed.includes('.');
-}
-
-function withScheme(value: string): string {
-    const trimmed = value.trim();
-
-    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-}
+type DraftErrors = Partial<Record<StringKey, string>>;
 
 function validate(
     step: number,
@@ -232,8 +351,10 @@ export default function SystemAgencyCreate() {
     const [errors, setErrors] = useState<DraftErrors>({});
     const [reached, setReached] = useState(1);
     const [slugEdited, setSlugEdited] = useState(false);
+    const [customSeats, setCustomSeats] = useState(false);
+    const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
-    function clearError(key: keyof AgencyDraft) {
+    function clearError(key: StringKey) {
         setErrors((current) =>
             current[key] === undefined
                 ? current
@@ -266,7 +387,7 @@ export default function SystemAgencyCreate() {
         setStep(next);
     }
 
-    function errorsForStep(which: number): (keyof AgencyDraft)[] {
+    function errorsForStep(which: number): StringKey[] {
         if (which === 1) {
             return [
                 'agencyName',
@@ -316,12 +437,15 @@ export default function SystemAgencyCreate() {
             agencySize: values.agencySize.trim() || null,
             headquartersCity: values.headquartersCity.trim(),
             about: values.about.trim() || null,
-            logoPath: null,
+            logoPath: logoPreview,
             yearEstablished:
                 values.yearEstablished.trim() === ''
                     ? null
                     : Number(values.yearEstablished.trim()),
-            publicPhone: values.publicPhone.trim() || null,
+            publicPhone:
+                values.publicPhone.trim().split(' ').length > 1
+                    ? values.publicPhone.trim()
+                    : null,
             publicEmail: values.publicEmail.trim() || null,
             publicAddress: values.publicAddress.trim() || null,
             facebookUrl:
@@ -337,10 +461,10 @@ export default function SystemAgencyCreate() {
                 values.websiteUrl.trim() === ''
                     ? null
                     : withScheme(values.websiteUrl),
-            verifiedAt: null,
+            verifiedAt: values.licenceVerified ? now : null,
             agencyUserLimit: Number(values.agencyUserLimit.trim()),
             adminUserId: adminId,
-            suspendedAt: null,
+            suspendedAt: values.activeOnCreate ? null : now,
             createdByUserId: adminId,
             deletedAt: null,
             createdAt: now,
@@ -392,354 +516,1111 @@ export default function SystemAgencyCreate() {
         router.get(agencyShow({ agency: agencyId }).url);
     }
 
-    const Current = STEPS[step - 1];
+    const summaryRows = [
+        {
+            label: 'Agency',
+            step: 1,
+            text: [
+                form.values.agencyName.trim(),
+                form.values.slug.trim() && `/${form.values.slug.trim()}`,
+                form.values.pathway === 'landbased' ? 'Landbased' : 'Seabased',
+            ]
+                .filter(Boolean)
+                .join(' · '),
+        },
+        {
+            label: 'Licence',
+            step: 1,
+            text: [
+                form.values.dmwLicenseNumber.trim(),
+                form.values.headquartersCity.trim() &&
+                    `HQ ${form.values.headquartersCity.trim()}`,
+                form.values.yearEstablished.trim() &&
+                    `Est. ${form.values.yearEstablished.trim()}`,
+                form.values.agencySize.trim(),
+            ]
+                .filter(Boolean)
+                .join(' · '),
+        },
+        {
+            label: 'Contact',
+            step: 2,
+            text: [
+                form.values.publicEmail.trim(),
+                form.values.publicPhone.trim().split(' ').length > 1
+                    ? form.values.publicPhone.trim()
+                    : '',
+                form.values.websiteUrl.trim(),
+                (() => {
+                    const count = [
+                        form.values.facebookUrl,
+                        form.values.instagramUrl,
+                        form.values.xUrl,
+                    ].filter((value) => value.trim() !== '').length;
+
+                    return count > 0
+                        ? `${count} social ${count === 1 ? 'page' : 'pages'}`
+                        : '';
+                })(),
+            ]
+                .filter(Boolean)
+                .join(' · '),
+        },
+    ];
+
+    function chooseTier(seats: number | null) {
+        clearError('agencyUserLimit');
+        setCustomSeats(seats === null);
+
+        if (seats !== null) {
+            form.setValue('agencyUserLimit', String(seats));
+        }
+    }
+
+    const values = form.values;
+    const current = STEPS[step - 1];
+    const initials =
+        values.agencyName
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((word) => word[0])
+            .join('')
+            .toUpperCase() || 'AG';
+    const filled = (value: string) => value.trim() !== '';
+    const phoneSet = values.publicPhone.trim().split(' ').length > 1;
+    const socialsCount = [
+        values.facebookUrl,
+        values.instagramUrl,
+        values.xUrl,
+    ].filter(filled).length;
+    const checklist: { label: string; done: boolean }[][] = [
+        [
+            { label: 'Agency name', done: filled(values.agencyName) },
+            { label: 'Slug', done: filled(values.slug) },
+            { label: 'Pathway', done: true },
+            {
+                label: 'DMW licence number',
+                done: filled(values.dmwLicenseNumber),
+            },
+            {
+                label: 'Headquarters city',
+                done: filled(values.headquartersCity),
+            },
+        ],
+        [
+            { label: 'Public email', done: filled(values.publicEmail) },
+            { label: 'Public phone', done: phoneSet },
+            { label: 'Public address', done: filled(values.publicAddress) },
+            { label: 'Website', done: filled(values.websiteUrl) },
+            { label: 'Social pages', done: socialsCount > 0 },
+            { label: 'About', done: filled(values.about) },
+        ],
+        [
+            { label: 'Admin name', done: filled(values.adminName) },
+            { label: 'Admin email', done: filled(values.adminEmail) },
+            {
+                label: 'Staff seats',
+                done: Number(values.agencyUserLimit) >= 1,
+            },
+            {
+                label: 'Licence verified (optional)',
+                done: values.licenceVerified,
+            },
+        ],
+    ];
+    const items = checklist[step - 1];
+    const requiredItems = step === 3 ? items.slice(0, 3) : items;
+    const doneCount = requiredItems.filter((item) => item.done).length;
+    const progress =
+        step === 2
+            ? items.filter((item) => item.done).length / items.length
+            : doneCount / requiredItems.length;
+    const seatTier = customSeats
+        ? 'custom'
+        : (SEAT_TIERS.find(
+              (tier) => String(tier.seats) === values.agencyUserLimit,
+          )?.id ?? 'custom');
+
+    function setField(key: StringKey, value: string) {
+        clearError(key);
+        form.setValue(key, value);
+    }
+
+    function chooseLogo(file: File | undefined) {
+        if (!file) {
+            return;
+        }
+
+        if (logoPreview) {
+            URL.revokeObjectURL(logoPreview);
+        }
+
+        setLogoPreview(URL.createObjectURL(file));
+    }
 
     return (
         <>
             <Head title="Add agency" />
 
             <SystemPage>
-                <div className="rounded-lg border border-[var(--line)] bg-white p-4 shadow-sm md:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="min-w-0">
-                            <h1 className="font-serif text-[32px] leading-tight font-bold tracking-[-0.02em] text-[var(--navy-deep)]">
-                                Add agency
-                            </h1>
-                            <p className="mt-1 text-sm text-[var(--slate)]">
-                                Three steps: identity, contact, then the admin
-                                who runs the Agency.
-                            </p>
-                        </div>
-                        <SuperAdminChip />
-                    </div>
+                <SystemPageHeader
+                    title="Add agency"
+                    subtitle="Identity, contact, then the admin who runs it."
+                />
+
+                <div data-testid="agency-create-steps">
+                    <StepBar
+                        steps={STEPS.map((entry) => entry.title)}
+                        current={step - 1}
+                        reachable={reached - 1}
+                        onSelect={(index) => setStep(index + 1)}
+                    />
                 </div>
 
-                {/* Step indicator: completed steps stay clickable so a value
-                    entered earlier can be corrected without losing the rest. */}
-                <ol
-                    className="flex flex-wrap gap-2"
-                    data-testid="agency-create-steps"
-                >
-                    {STEPS.map((entry, index) => {
-                        const number = index + 1;
-                        const active = number === step;
-                        const done = number < step;
-                        const available = number <= reached;
+                <div className="flex flex-wrap items-start gap-5">
+                    <div className="flex min-w-0 flex-[3_1_560px] flex-col gap-4">
+                        <section
+                            aria-labelledby="agency-step-title"
+                            className="rounded-xl border border-[#DBE3E5] bg-white p-6"
+                        >
+                            <h2
+                                id="agency-step-title"
+                                className="font-serif text-[22px] font-extrabold text-[#102A43]"
+                            >
+                                {current.title}
+                            </h2>
+                            <p className="mt-1 text-[15px] text-[#3E5466]">
+                                {current.description}
+                            </p>
 
-                        return (
-                            <li key={entry.title}>
-                                <button
-                                    type="button"
-                                    disabled={!available}
-                                    aria-current={active ? 'step' : undefined}
-                                    onClick={() => available && setStep(number)}
-                                    data-testid={`agency-step-${number}`}
-                                    className={[
-                                        'flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
-                                        'focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none',
-                                        active
-                                            ? 'border-[var(--teal)] bg-[var(--teal-light)] text-[var(--teal-ink)]'
-                                            : done
-                                              ? 'border-[var(--line)] bg-white text-[var(--navy)] hover:border-[var(--teal)]'
-                                              : 'border-[var(--line)] bg-white text-[var(--slate)]',
-                                        !available &&
-                                            'cursor-not-allowed opacity-60',
-                                    ].join(' ')}
-                                >
-                                    <span className="tabular-nums">
-                                        {number}
-                                    </span>
-                                    {entry.title}
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ol>
+                            {step === 1 && (
+                                <div className="mt-5 flex flex-col gap-5">
+                                    <div className="flex flex-col gap-2">
+                                        <span className={labelClass}>
+                                            Logo{' '}
+                                            <span className={optClass}>
+                                                (optional)
+                                            </span>
+                                        </span>
+                                        <div className="flex flex-wrap items-center gap-4 rounded-[10px] border-2 border-dashed border-[#C9D3D8] bg-[#F9FBFB] p-4">
+                                            {logoPreview ? (
+                                                <img
+                                                    src={logoPreview}
+                                                    alt="Logo preview"
+                                                    className="size-[88px] rounded-xl object-cover"
+                                                />
+                                            ) : (
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="flex size-[88px] shrink-0 items-center justify-center rounded-xl bg-[#183B56] font-serif text-[28px] font-extrabold text-[#F3B344]"
+                                                >
+                                                    {initials}
+                                                </span>
+                                            )}
+                                            <span className="min-w-0 flex-[1_1_220px]">
+                                                <b className="block text-base text-[#102A43]">
+                                                    Drop a logo here
+                                                </b>
+                                                <span className={hintClass}>
+                                                    Square PNG or JPG, at least
+                                                    256 px, up to 2 MB.
+                                                    <br />
+                                                    Until then, applicants see
+                                                    the initials.
+                                                </span>
+                                            </span>
+                                            <label className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-lg border border-[#C9D3D8] bg-white px-4 text-base font-semibold text-[#102A43] focus-within:outline-3 focus-within:outline-[#A9DDD8] hover:border-[#379F9A]">
+                                                <Upload
+                                                    className="size-[18px]"
+                                                    strokeWidth={1.8}
+                                                    aria-hidden="true"
+                                                />
+                                                Choose file
+                                                <input
+                                                    type="file"
+                                                    accept="image/png,image/jpeg"
+                                                    className="sr-only"
+                                                    onChange={(event) =>
+                                                        chooseLogo(
+                                                            event.target
+                                                                .files?.[0],
+                                                        )
+                                                    }
+                                                    data-testid="input-agency-logo"
+                                                />
+                                            </label>
+                                        </div>
+                                    </div>
 
-                <FormSection
-                    step={step}
-                    title={Current.title}
-                    description={Current.description}
-                    icon={Current.icon}
-                >
-                    {step === 1 && (
-                        <div className="grid gap-5 sm:grid-cols-2">
-                            <TextField
-                                id="agency-name"
-                                label="Agency name"
-                                required
-                                value={form.values.agencyName}
-                                onChange={updateName}
-                                error={errors.agencyName}
-                                data-testid="input-agency-name"
-                                className="sm:col-span-2"
-                            />
-                            <TextField
-                                id="agency-slug"
-                                label="Slug"
-                                required
-                                value={form.values.slug}
-                                onChange={(value) => {
-                                    setSlugEdited(true);
-                                    clearError('slug');
-                                    form.setValue('slug', kebab(value));
-                                }}
-                                error={errors.slug}
-                                hint="Used in the Agency’s public address."
-                                data-testid="input-agency-slug"
-                            />
-                            <div className="flex flex-col gap-2">
-                                <span className="text-sm font-medium text-[var(--navy)]">
-                                    Pathway
+                                    <Field
+                                        id="agency-name"
+                                        label="Agency name"
+                                        error={errors.agencyName}
+                                    >
+                                        <input
+                                            id="agency-name"
+                                            className={inputClass}
+                                            value={values.agencyName}
+                                            onChange={(event) =>
+                                                updateName(event.target.value)
+                                            }
+                                            placeholder="e.g. Pacific Crew Management"
+                                            aria-invalid={
+                                                errors.agencyName
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            data-testid="input-agency-name"
+                                        />
+                                    </Field>
+
+                                    <Field
+                                        id="agency-slug"
+                                        label="Slug"
+                                        hint="Filled from the name. Used in the Agency’s public link."
+                                        error={errors.slug}
+                                    >
+                                        <div className="flex h-[52px] overflow-hidden rounded-lg border border-[#C9D3D8] bg-white focus-within:border-[#379F9A] focus-within:outline-3 focus-within:outline-[#A9DDD8]">
+                                            <span className="flex items-center border-r border-[#DBE3E5] bg-[#F4F7F8] px-3 font-mono text-[13px] whitespace-nowrap text-[#5D7180]">
+                                                opapjobs.ph/agencies/
+                                            </span>
+                                            <input
+                                                id="agency-slug"
+                                                className="min-w-0 flex-1 px-3.5 font-mono text-[15px]! font-bold! text-[#17334B] outline-none"
+                                                value={values.slug}
+                                                onChange={(event) => {
+                                                    setSlugEdited(true);
+                                                    setField(
+                                                        'slug',
+                                                        event.target.value,
+                                                    );
+                                                }}
+                                                aria-invalid={
+                                                    errors.slug
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                data-testid="input-agency-slug"
+                                            />
+                                        </div>
+                                    </Field>
+
+                                    <fieldset className="flex flex-col gap-2">
+                                        <legend
+                                            className={cn(labelClass, 'mb-2')}
+                                        >
+                                            Pathway
+                                        </legend>
+                                        <div
+                                            className="flex flex-wrap gap-3"
+                                            data-testid="segmented-agency-pathway"
+                                        >
+                                            {PATHWAYS.map((option) => {
+                                                const selected =
+                                                    values.pathway ===
+                                                    option.value;
+                                                const Icon = option.icon;
+
+                                                return (
+                                                    <button
+                                                        key={option.value}
+                                                        type="button"
+                                                        aria-pressed={selected}
+                                                        onClick={() =>
+                                                            form.setValue(
+                                                                'pathway',
+                                                                option.value,
+                                                            )
+                                                        }
+                                                        className={cn(
+                                                            'flex flex-[1_1_200px] cursor-pointer items-start gap-3 rounded-[10px] border-2 p-4 text-left text-[#17334B]',
+                                                            selected
+                                                                ? 'border-[#379F9A] bg-[#EEF8F7]'
+                                                                : 'border-[#DBE3E5] bg-white hover:border-[#9FB4BC]',
+                                                        )}
+                                                    >
+                                                        <Icon
+                                                            className="mt-0.5 size-6 shrink-0 text-[#3E5466]"
+                                                            strokeWidth={1.6}
+                                                            aria-hidden="true"
+                                                        />
+                                                        <span className="flex-1">
+                                                            <b className="block text-base">
+                                                                {option.label}
+                                                            </b>
+                                                            <span
+                                                                className={
+                                                                    hintClass
+                                                                }
+                                                            >
+                                                                {option.hint}
+                                                            </span>
+                                                        </span>
+                                                        {selected && (
+                                                            <CircleCheck
+                                                                className="size-5 shrink-0 fill-[#379F9A] text-white"
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                        <span className="flex items-start gap-2 rounded-lg bg-[#FDF5E3] px-3 py-2.5 text-sm text-[#7A4E08]">
+                                            <TriangleAlert
+                                                className="mt-0.5 size-4 shrink-0"
+                                                strokeWidth={1.8}
+                                                aria-hidden="true"
+                                            />
+                                            Locked once the Agency has job
+                                            posts.
+                                        </span>
+                                    </fieldset>
+
+                                    <div className="grid gap-5 sm:grid-cols-2">
+                                        <Field
+                                            id="agency-licence"
+                                            label="DMW licence number"
+                                            hint="Must be unique."
+                                            error={errors.dmwLicenseNumber}
+                                        >
+                                            <input
+                                                id="agency-licence"
+                                                className={inputClass}
+                                                value={values.dmwLicenseNumber}
+                                                onChange={(event) =>
+                                                    setField(
+                                                        'dmwLicenseNumber',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                placeholder="e.g. DMW-123-LB-031526-R"
+                                                aria-invalid={
+                                                    errors.dmwLicenseNumber
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                data-testid="input-agency-licence"
+                                            />
+                                        </Field>
+                                        <Field
+                                            id="agency-city"
+                                            label="Headquarters city"
+                                            error={errors.headquartersCity}
+                                        >
+                                            <input
+                                                id="agency-city"
+                                                className={inputClass}
+                                                value={values.headquartersCity}
+                                                onChange={(event) =>
+                                                    setField(
+                                                        'headquartersCity',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                placeholder="e.g. Makati City"
+                                                aria-invalid={
+                                                    errors.headquartersCity
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                data-testid="input-agency-city"
+                                            />
+                                        </Field>
+                                        <Field
+                                            id="agency-established"
+                                            label="Year established"
+                                            optional
+                                            error={errors.yearEstablished}
+                                        >
+                                            <input
+                                                id="agency-established"
+                                                className={inputClass}
+                                                inputMode="numeric"
+                                                value={values.yearEstablished}
+                                                onChange={(event) =>
+                                                    setField(
+                                                        'yearEstablished',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                placeholder="e.g. 1998"
+                                                aria-invalid={
+                                                    errors.yearEstablished
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                data-testid="input-agency-established"
+                                            />
+                                        </Field>
+                                        <Field
+                                            id="agency-size"
+                                            label="Agency size"
+                                            optional
+                                            hint="Free text, as the Agency describes itself."
+                                        >
+                                            <input
+                                                id="agency-size"
+                                                className={inputClass}
+                                                value={values.agencySize}
+                                                onChange={(event) =>
+                                                    setField(
+                                                        'agencySize',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                placeholder="e.g. Medium agency"
+                                                data-testid="input-agency-size"
+                                            />
+                                        </Field>
+                                    </div>
+                                </div>
+                            )}
+
+                            {step === 2 && (
+                                <div className="mt-5 flex flex-col gap-5">
+                                    <p className={hintClass}>
+                                        All optional. Shown on the Agency’s
+                                        public page.
+                                    </p>
+                                    <div className="grid gap-5 sm:grid-cols-2">
+                                        <Field
+                                            id="agency-email"
+                                            label="Public email"
+                                            error={errors.publicEmail}
+                                        >
+                                            <input
+                                                id="agency-email"
+                                                type="email"
+                                                className={inputClass}
+                                                value={values.publicEmail}
+                                                onChange={(event) =>
+                                                    setField(
+                                                        'publicEmail',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                placeholder="e.g. hiring@agency.ph"
+                                                aria-invalid={
+                                                    errors.publicEmail
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                data-testid="input-agency-email"
+                                            />
+                                        </Field>
+                                        <div className="flex min-w-0 flex-col gap-2">
+                                            <span
+                                                id="agency-phone-label"
+                                                className={labelClass}
+                                            >
+                                                Public phone
+                                            </span>
+                                            <FlagPhoneField
+                                                value={values.publicPhone}
+                                                onChange={(value) =>
+                                                    setField(
+                                                        'publicPhone',
+                                                        value,
+                                                    )
+                                                }
+                                                labelledBy="agency-phone-label"
+                                                testIdPrefix="agency-phone"
+                                            />
+                                        </div>
+                                    </div>
+                                    <Field
+                                        id="agency-address"
+                                        label="Public address"
+                                    >
+                                        <input
+                                            id="agency-address"
+                                            className={inputClass}
+                                            value={values.publicAddress}
+                                            onChange={(event) =>
+                                                setField(
+                                                    'publicAddress',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder="e.g. 3F Pacific Tower, 1200 Roxas Blvd, Manila"
+                                            data-testid="input-agency-address"
+                                        />
+                                    </Field>
+                                    <Field
+                                        id="agency-website"
+                                        label="Website"
+                                        error={errors.websiteUrl}
+                                    >
+                                        <input
+                                            id="agency-website"
+                                            className={inputClass}
+                                            value={values.websiteUrl}
+                                            onChange={(event) =>
+                                                setField(
+                                                    'websiteUrl',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder="agency.ph"
+                                            aria-invalid={
+                                                errors.websiteUrl
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            data-testid="input-agency-website"
+                                        />
+                                    </Field>
+                                    <fieldset className="flex flex-col gap-2">
+                                        <legend
+                                            className={cn(labelClass, 'mb-2')}
+                                        >
+                                            Social pages
+                                        </legend>
+                                        <div className="grid gap-4 sm:grid-cols-3">
+                                            {SOCIALS.map((social) => (
+                                                <Field
+                                                    key={social.key}
+                                                    id={`agency-${social.testId}`}
+                                                    label={social.label}
+                                                    error={errors[social.key]}
+                                                >
+                                                    <input
+                                                        id={`agency-${social.testId}`}
+                                                        className={inputClass}
+                                                        value={
+                                                            values[social.key]
+                                                        }
+                                                        onChange={(event) =>
+                                                            setField(
+                                                                social.key,
+                                                                event.target
+                                                                    .value,
+                                                            )
+                                                        }
+                                                        placeholder={
+                                                            social.placeholder
+                                                        }
+                                                        aria-invalid={
+                                                            errors[social.key]
+                                                                ? true
+                                                                : undefined
+                                                        }
+                                                        data-testid={`input-agency-${social.testId}`}
+                                                    />
+                                                </Field>
+                                            ))}
+                                        </div>
+                                        <span className={hintClass}>
+                                            Full web address. Saved with
+                                            https:// if left off.
+                                        </span>
+                                    </fieldset>
+                                    <Field
+                                        id="agency-about"
+                                        label="About"
+                                        hint="Plain text. Applicants read this before they apply."
+                                        error={errors.about}
+                                    >
+                                        <textarea
+                                            id="agency-about"
+                                            rows={5}
+                                            className={cn(
+                                                inputClass,
+                                                'h-auto min-h-32 py-3',
+                                            )}
+                                            value={values.about}
+                                            onChange={(event) =>
+                                                setField(
+                                                    'about',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder="What the Agency does, where it places workers, how long it has run."
+                                            aria-invalid={
+                                                errors.about ? true : undefined
+                                            }
+                                            data-testid="input-agency-about"
+                                        />
+                                    </Field>
+                                </div>
+                            )}
+
+                            {step === 3 && (
+                                <div className="mt-5 flex flex-col gap-5">
+                                    <div className="grid gap-5 sm:grid-cols-2">
+                                        <Field
+                                            id="agency-admin-name"
+                                            label="Admin full name"
+                                            error={errors.adminName}
+                                        >
+                                            <input
+                                                id="agency-admin-name"
+                                                className={inputClass}
+                                                value={values.adminName}
+                                                onChange={(event) =>
+                                                    setField(
+                                                        'adminName',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={
+                                                    errors.adminName
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                data-testid="input-agency-admin-name"
+                                            />
+                                        </Field>
+                                        <Field
+                                            id="agency-admin-email"
+                                            label="Admin email"
+                                            hint="Gets the invite to set a password."
+                                            error={errors.adminEmail}
+                                        >
+                                            <input
+                                                id="agency-admin-email"
+                                                type="email"
+                                                className={inputClass}
+                                                value={values.adminEmail}
+                                                onChange={(event) =>
+                                                    setField(
+                                                        'adminEmail',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={
+                                                    errors.adminEmail
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                data-testid="input-agency-admin-email"
+                                            />
+                                        </Field>
+                                    </div>
+
+                                    <fieldset className="flex flex-col gap-3">
+                                        <legend className={labelClass}>
+                                            Seat plan
+                                        </legend>
+                                        <span className={hintClass}>
+                                            Pick the tier that fits the Agency’s
+                                            size, or set your own number. The
+                                            admin’s own seat isn’t counted.
+                                        </span>
+                                        <div
+                                            role="radiogroup"
+                                            aria-label="Seat plan"
+                                            className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3"
+                                        >
+                                            {SEAT_TIERS.map((tier) => {
+                                                const selected =
+                                                    seatTier === tier.id;
+
+                                                return (
+                                                    <button
+                                                        key={tier.id}
+                                                        type="button"
+                                                        role="radio"
+                                                        aria-checked={selected}
+                                                        onClick={() =>
+                                                            chooseTier(
+                                                                tier.seats,
+                                                            )
+                                                        }
+                                                        data-testid={`seat-tier-${tier.id}`}
+                                                        className={cn(
+                                                            'relative flex cursor-pointer flex-col items-start rounded-[10px] border-2 px-3.5 py-3 text-left text-[#17334B]',
+                                                            selected
+                                                                ? 'border-[#1F6F66] bg-[#EEF8F7]'
+                                                                : 'border-[#DBE3E5] bg-white hover:border-[#9FB4BC]',
+                                                        )}
+                                                    >
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className={cn(
+                                                                'absolute top-3 right-3 size-[18px] rounded-full border-2 bg-white',
+                                                                selected
+                                                                    ? 'border-[5px] border-[#1F6F66]'
+                                                                    : 'border-[#9FB4BC]',
+                                                            )}
+                                                        />
+                                                        <b className="text-[15px]">
+                                                            {tier.label}
+                                                        </b>
+                                                        <span className="font-serif text-2xl font-extrabold text-[#102A43]">
+                                                            {tier.seats === null
+                                                                ? 'Any'
+                                                                : `${tier.seats} seats`}
+                                                        </span>
+                                                        <span className="text-[13px] text-[#5D7180]">
+                                                            {tier.hint}
+                                                        </span>
+                                                        {tier.isDefault && (
+                                                            <span className="mt-1 rounded-full bg-[#FDF1DE] px-2 py-px text-[11px] font-bold tracking-[0.04em] text-[#8A5308]">
+                                                                DEFAULT
+                                                            </span>
+                                                        )}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                        {seatTier === 'custom' && (
+                                            <Field
+                                                id="agency-seats"
+                                                label="Staff seats"
+                                                error={errors.agencyUserLimit}
+                                            >
+                                                <input
+                                                    id="agency-seats"
+                                                    className={cn(
+                                                        inputClass,
+                                                        'max-w-48',
+                                                    )}
+                                                    inputMode="numeric"
+                                                    value={
+                                                        values.agencyUserLimit
+                                                    }
+                                                    onChange={(event) =>
+                                                        setField(
+                                                            'agencyUserLimit',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    aria-invalid={
+                                                        errors.agencyUserLimit
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                    data-testid="input-agency-seats"
+                                                />
+                                            </Field>
+                                        )}
+                                        <span className="flex items-center gap-2 text-[15px] text-[#3E5466]">
+                                            <Users
+                                                className="size-[18px] shrink-0 text-[#1F6F66]"
+                                                strokeWidth={1.8}
+                                                aria-hidden="true"
+                                            />
+                                            <span>
+                                                <b className="text-[#102A43]">
+                                                    {SEAT_TIERS.find(
+                                                        (tier) =>
+                                                            tier.id ===
+                                                            seatTier,
+                                                    )?.label ?? 'Custom'}
+                                                </b>{' '}
+                                                ·{' '}
+                                                {values.agencyUserLimit || '0'}{' '}
+                                                staff seats + 1 admin. You can
+                                                change the plan later from
+                                                Agency detail.
+                                            </span>
+                                        </span>
+                                    </fieldset>
+
+                                    <label className="flex cursor-pointer items-start gap-3.5 rounded-[10px] border border-[#F1D9A6] bg-[#FDF8EC] p-4">
+                                        <input
+                                            type="checkbox"
+                                            className="mt-1 size-[22px] shrink-0 accent-[#1F6F66]"
+                                            checked={values.licenceVerified}
+                                            onChange={(event) =>
+                                                form.setValue(
+                                                    'licenceVerified',
+                                                    event.target.checked,
+                                                )
+                                            }
+                                            data-testid="checkbox-agency-verified"
+                                        />
+                                        <span>
+                                            <b className="block text-base text-[#102A43]">
+                                                Licence verified
+                                            </b>
+                                            <span className={hintClass}>
+                                                Tick only after checking the
+                                                licence against DMW records.
+                                                Shows a Verified badge.
+                                            </span>
+                                        </span>
+                                    </label>
+
+                                    <div className="flex items-center gap-3.5 rounded-[10px] border border-[#DBE3E5] p-4">
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={values.activeOnCreate}
+                                            aria-labelledby="agency-active-label"
+                                            onClick={() =>
+                                                form.setValue(
+                                                    'activeOnCreate',
+                                                    !values.activeOnCreate,
+                                                )
+                                            }
+                                            data-testid="switch-agency-active"
+                                            className={cn(
+                                                'relative h-[30px] w-[52px] shrink-0 cursor-pointer rounded-full transition-colors',
+                                                values.activeOnCreate
+                                                    ? 'bg-[#379F9A]'
+                                                    : 'bg-[#C9D3D8]',
+                                            )}
+                                        >
+                                            <span
+                                                className={cn(
+                                                    'absolute top-[3px] size-6 rounded-full bg-white transition-[left]',
+                                                    values.activeOnCreate
+                                                        ? 'left-[25px]'
+                                                        : 'left-[3px]',
+                                                )}
+                                            />
+                                        </button>
+                                        <span>
+                                            <b
+                                                id="agency-active-label"
+                                                className="block text-base text-[#102A43]"
+                                            >
+                                                Active on create
+                                            </b>
+                                            <span className={hintClass}>
+                                                Off creates it suspended: staff
+                                                can’t sign in and its jobs stay
+                                                hidden.
+                                            </span>
+                                        </span>
+                                    </div>
+
+                                    <div className="rounded-[10px] border border-[#DBE3E5] bg-[#F9FBFB] px-[18px] py-3.5">
+                                        <b className="mb-1 block text-base text-[#102A43]">
+                                            Check before creating
+                                        </b>
+                                        <dl>
+                                            {summaryRows.map((row) => (
+                                                <div
+                                                    key={row.label}
+                                                    className="flex items-baseline gap-3 border-b border-[#EEF2F4] py-2.5 text-[15px] last:border-b-0"
+                                                >
+                                                    <dt className="w-[110px] shrink-0 text-[#5D7180]">
+                                                        {row.label}
+                                                    </dt>
+                                                    <dd className="flex-1 wrap-anywhere text-[#17334B]">
+                                                        {row.text ||
+                                                            'Nothing added'}
+                                                    </dd>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setStep(row.step)
+                                                        }
+                                                        className="cursor-pointer text-[15px]! font-semibold! text-[#1F6F66] underline hover:text-[#102A43]"
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                    </div>
+                                </div>
+                            )}
+                        </section>
+
+                        {STEPS.slice(step).map((entry, offset) => (
+                            <section
+                                key={entry.title}
+                                className="flex items-center gap-4 rounded-xl border border-[#DBE3E5] bg-white px-6 py-[18px]"
+                            >
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-[#C9D3D8] text-[15px] font-bold text-[#5D7180]">
+                                    {step + offset + 1}
                                 </span>
-                                <SegmentedControl<Pathway>
-                                    value={form.values.pathway}
-                                    onValueChange={(value) =>
-                                        form.setValue('pathway', value)
-                                    }
-                                    options={[
-                                        {
-                                            value: 'landbased',
-                                            label: 'Land-based',
-                                        },
-                                        {
-                                            value: 'seabased',
-                                            label: 'Sea-based',
-                                        },
-                                    ]}
-                                    aria-label="Pathway"
-                                    data-testid="segmented-agency-pathway"
-                                />
-                                <p className="text-xs text-[var(--slate)]">
-                                    Job posts can only use subcategories of this
-                                    pathway, and it cannot be changed later
-                                    while the Agency has job posts.
-                                </p>
+                                <span className="flex-1">
+                                    <b className="block font-serif text-[17px] text-[#102A43]">
+                                        {entry.title}
+                                    </b>
+                                    <span className="text-[15px] text-[#3E5466]">
+                                        {entry.summary}
+                                    </span>
+                                </span>
+                                <span className="text-sm font-semibold text-[#3E5466]">
+                                    {offset === 0
+                                        ? 'Next'
+                                        : `After ${STEPS[step + offset - 1].title}`}
+                                </span>
+                            </section>
+                        ))}
+                    </div>
+
+                    <aside className="sticky top-4 flex min-w-0 flex-[1_1_300px] flex-col gap-4">
+                        <section className="rounded-xl border border-[#DBE3E5] bg-white p-5">
+                            <span className="font-mono text-[11px] font-bold tracking-[0.1em] text-[#5D7180]">
+                                PREVIEW · WHAT APPLICANTS SEE
+                            </span>
+                            <div className="mt-3 rounded-[10px] border border-[#DBE3E5] p-4">
+                                <div className="flex items-center gap-3">
+                                    {logoPreview ? (
+                                        <img
+                                            src={logoPreview}
+                                            alt=""
+                                            className="size-[52px] rounded-[10px] object-cover"
+                                        />
+                                    ) : (
+                                        <span
+                                            aria-hidden="true"
+                                            className="flex size-[52px] shrink-0 items-center justify-center rounded-[10px] bg-[#183B56] font-serif text-lg font-extrabold text-[#F3B344]"
+                                        >
+                                            {initials}
+                                        </span>
+                                    )}
+                                    <span className="min-w-0">
+                                        <b className="block font-serif text-[17px] text-[#102A43]">
+                                            {values.agencyName.trim() ||
+                                                'Agency name'}
+                                        </b>
+                                        <span className="text-sm text-[#5D7180]">
+                                            {values.headquartersCity.trim() ||
+                                                'City not set'}
+                                        </span>
+                                    </span>
+                                </div>
+                                <div className="mt-3 flex flex-wrap gap-1.5">
+                                    <span className="rounded-[5px] bg-[#D9EEEB] px-2 py-0.5 text-[13px] font-semibold text-[#1F6F66]">
+                                        {values.pathway === 'landbased'
+                                            ? 'Landbased'
+                                            : 'Seabased'}
+                                    </span>
+                                    <span className="rounded-[5px] bg-[#EEF1F3] px-2 py-0.5 text-[13px] font-semibold text-[#3E5466]">
+                                        {values.licenceVerified
+                                            ? 'Verified'
+                                            : 'Licence pending'}
+                                    </span>
+                                </div>
+                                {(filled(values.publicEmail) || phoneSet) && (
+                                    <p className="mt-3 text-sm leading-[1.7] text-[#3E5466]">
+                                        {values.publicEmail.trim()}
+                                        {filled(values.publicEmail) &&
+                                            phoneSet && <br />}
+                                        {phoneSet && values.publicPhone.trim()}
+                                    </p>
+                                )}
+                                <div className="mt-3 flex justify-between border-t border-[#EEF2F4] pt-3 text-sm text-[#3E5466]">
+                                    <span>0 open jobs</span>
+                                    <span>No reviews yet</span>
+                                </div>
                             </div>
-                            <TextField
-                                id="agency-licence"
-                                label="DMW licence number"
-                                required
-                                value={form.values.dmwLicenseNumber}
-                                onChange={(value) => {
-                                    clearError('dmwLicenseNumber');
-                                    form.setValue('dmwLicenseNumber', value);
-                                }}
-                                error={errors.dmwLicenseNumber}
-                                data-testid="input-agency-licence"
-                            />
-                            <TextField
-                                id="agency-city"
-                                label="Headquarters city"
-                                required
-                                value={form.values.headquartersCity}
-                                onChange={(value) => {
-                                    clearError('headquartersCity');
-                                    form.setValue('headquartersCity', value);
-                                }}
-                                error={errors.headquartersCity}
-                                data-testid="input-agency-city"
-                            />
-                            <TextField
-                                id="agency-established"
-                                label="Year established"
-                                inputMode="numeric"
-                                value={form.values.yearEstablished}
-                                onChange={(value) => {
-                                    clearError('yearEstablished');
-                                    form.setValue('yearEstablished', value);
-                                }}
-                                error={errors.yearEstablished}
-                                data-testid="input-agency-established"
-                            />
-                            <TextField
-                                id="agency-size"
-                                label="Agency size"
-                                value={form.values.agencySize}
-                                onChange={(value) =>
-                                    form.setValue('agencySize', value)
-                                }
-                                hint="Free text — write it the way the Agency describes itself."
-                                data-testid="input-agency-size"
-                                className="sm:col-span-2"
-                            />
-                        </div>
-                    )}
+                        </section>
 
-                    {step === 2 && (
-                        <div className="grid gap-5 sm:grid-cols-2">
-                            <TextField
-                                id="agency-email"
-                                label="Public email"
-                                type="email"
-                                value={form.values.publicEmail}
-                                onChange={(value) => {
-                                    clearError('publicEmail');
-                                    form.setValue('publicEmail', value);
-                                }}
-                                error={errors.publicEmail}
-                                data-testid="input-agency-email"
-                            />
-                            <TextField
-                                id="agency-phone"
-                                label="Public phone"
-                                value={form.values.publicPhone}
-                                onChange={(value) =>
-                                    form.setValue('publicPhone', value)
-                                }
-                                data-testid="input-agency-phone"
-                            />
-                            <TextField
-                                id="agency-address"
-                                label="Public address"
-                                value={form.values.publicAddress}
-                                onChange={(value) =>
-                                    form.setValue('publicAddress', value)
-                                }
-                                data-testid="input-agency-address"
-                                className="sm:col-span-2"
-                            />
-                            <TextField
-                                id="agency-website"
-                                label="Website"
-                                value={form.values.websiteUrl}
-                                onChange={(value) => {
-                                    clearError('websiteUrl');
-                                    form.setValue('websiteUrl', value);
-                                }}
-                                error={errors.websiteUrl}
-                                data-testid="input-agency-website"
-                            />
-                            <TextField
-                                id="agency-facebook"
-                                label="Facebook"
-                                value={form.values.facebookUrl}
-                                onChange={(value) => {
-                                    clearError('facebookUrl');
-                                    form.setValue('facebookUrl', value);
-                                }}
-                                error={errors.facebookUrl}
-                                data-testid="input-agency-facebook"
-                            />
-                            <TextField
-                                id="agency-instagram"
-                                label="Instagram"
-                                value={form.values.instagramUrl}
-                                onChange={(value) => {
-                                    clearError('instagramUrl');
-                                    form.setValue('instagramUrl', value);
-                                }}
-                                error={errors.instagramUrl}
-                                data-testid="input-agency-instagram"
-                            />
-                            <TextField
-                                id="agency-x"
-                                label="X"
-                                value={form.values.xUrl}
-                                onChange={(value) => {
-                                    clearError('xUrl');
-                                    form.setValue('xUrl', value);
-                                }}
-                                error={errors.xUrl}
-                                data-testid="input-agency-x"
-                            />
-                            <TextAreaField
-                                id="agency-about"
-                                label="About"
-                                value={form.values.about}
-                                onChange={(value) => {
-                                    clearError('about');
-                                    form.setValue('about', value);
-                                }}
-                                error={errors.about}
-                                maxLength={20_000}
-                                hint="Plain text. This is what applicants read before they apply."
-                                data-testid="input-agency-about"
-                                className="sm:col-span-2"
-                            />
-                        </div>
-                    )}
+                        <section className="rounded-xl border border-[#DBE3E5] bg-white p-5">
+                            <div className="flex items-center justify-between">
+                                <h2 className="font-serif text-lg font-bold text-[#102A43]">
+                                    Step {step} checklist
+                                </h2>
+                                <b className="text-[15px] text-[#102A43]">
+                                    {step === 2
+                                        ? 'Optional'
+                                        : `${doneCount} / ${requiredItems.length}`}
+                                </b>
+                            </div>
+                            <div className="mt-3 h-1.5 rounded bg-[#EEF2F4]">
+                                <div
+                                    className="h-full rounded bg-[#379F9A]"
+                                    style={{
+                                        width: `${Math.round(progress * 100)}%`,
+                                    }}
+                                />
+                            </div>
+                            <ul className="mt-2">
+                                {items.map((item) => (
+                                    <li
+                                        key={item.label}
+                                        className="flex min-h-11 items-center gap-2.5 border-b border-[#EEF2F4] text-[15px] text-[#17334B]"
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            className={cn(
+                                                'flex size-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold',
+                                                item.done
+                                                    ? 'bg-[#E2F3EA] text-[#1F7A4D]'
+                                                    : 'border-2 border-[#C9D3D8]',
+                                            )}
+                                        >
+                                            {item.done ? '✓' : ''}
+                                        </span>
+                                        {item.label}
+                                        <span className="sr-only">
+                                            {item.done ? ' (done)' : ' (to do)'}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
 
-                    {step === 3 && (
-                        <div className="grid gap-5 sm:grid-cols-2">
-                            <TextField
-                                id="agency-seats"
-                                label="Staff seats"
-                                required
-                                inputMode="numeric"
-                                value={form.values.agencyUserLimit}
-                                onChange={(value) => {
-                                    clearError('agencyUserLimit');
-                                    form.setValue('agencyUserLimit', value);
-                                }}
-                                error={errors.agencyUserLimit}
-                                hint="How many staff accounts this Agency may hold. Its admin does not use a seat."
-                                data-testid="input-agency-seats"
-                            />
-                            <div />
-                            <TextField
-                                id="agency-admin-name"
-                                label="Admin name"
-                                required
-                                value={form.values.adminName}
-                                onChange={(value) => {
-                                    clearError('adminName');
-                                    form.setValue('adminName', value);
-                                }}
-                                error={errors.adminName}
-                                data-testid="input-agency-admin-name"
-                            />
-                            <TextField
-                                id="agency-admin-email"
-                                label="Admin email"
-                                required
-                                type="email"
-                                value={form.values.adminEmail}
-                                onChange={(value) => {
-                                    clearError('adminEmail');
-                                    form.setValue('adminEmail', value);
-                                }}
-                                error={errors.adminEmail}
-                                hint="The account is created with the Agency. An Agency has exactly one admin."
-                                data-testid="input-agency-admin-email"
-                            />
-                        </div>
-                    )}
-                </FormSection>
+                        <section className="flex min-h-[340px] flex-col rounded-xl border border-[#DBE3E5] bg-[#F4F7F8] p-5">
+                            <h2 className="font-serif text-lg font-bold text-[#102A43]">
+                                {current.tip.title}
+                            </h2>
+                            <ul className="mt-2 flex-1 list-disc pl-5 text-[15px] leading-[2] text-[#17334B]">
+                                {current.tip.items.map((line) => (
+                                    <li key={line}>{line}</li>
+                                ))}
+                            </ul>
+                            <p className="mt-4 border-t border-[#DBE3E5] pt-3 text-sm text-[#5D7180]">
+                                {current.tip.footer}
+                            </p>
+                        </section>
+                    </aside>
+                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() =>
-                            step === 1
-                                ? router.get(system.agencies().url)
-                                : goTo(step - 1)
-                        }
-                        data-testid="button-agency-create-back"
-                    >
-                        {step === 1 ? 'Cancel' : 'Back'}
-                    </Button>
-
-                    {step < 3 ? (
-                        <Button
-                            type="button"
-                            variant="primary"
-                            onClick={() => goTo(step + 1)}
-                            data-testid="button-agency-create-next"
-                        >
-                            Next
+                <div className="sticky bottom-0 z-10 -mx-[clamp(16px,2.4vw,32px)] flex flex-wrap items-center justify-between gap-3 border-t border-[#DBE3E5] bg-white px-[clamp(16px,2.4vw,32px)] py-3.5">
+                    <div className="flex items-center gap-2">
+                        <Button asChild variant="ghost" size="lg">
+                            <Link
+                                href={system.agencies()}
+                                data-testid="button-agency-create-cancel"
+                            >
+                                Cancel
+                            </Link>
                         </Button>
-                    ) : (
+                        {step > 1 && (
+                            <Button
+                                variant="secondary"
+                                size="lg"
+                                type="button"
+                                onClick={() => setStep(step - 1)}
+                                data-testid="button-agency-create-back"
+                            >
+                                <ChevronLeft
+                                    className="size-4"
+                                    strokeWidth={2}
+                                    aria-hidden="true"
+                                />
+                                Back
+                            </Button>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-4">
+                        <span className="text-[15px] text-[#5D7180]">
+                            {step < 3
+                                ? `Next: ${STEPS[step].title}`
+                                : 'Sends the admin invite'}
+                        </span>
                         <Button
-                            type="button"
                             variant="primary"
-                            onClick={submit}
-                            data-testid="button-agency-create-submit"
+                            size="lg"
+                            type="button"
+                            onClick={step < 3 ? () => goTo(step + 1) : submit}
+                            data-testid={
+                                step < 3
+                                    ? 'button-agency-create-next'
+                                    : 'button-agency-create-submit'
+                            }
                         >
-                            Add agency
+                            {step < 3 ? 'Continue' : 'Create agency'}
+                            <ChevronRight
+                                className="size-4"
+                                strokeWidth={2.2}
+                                aria-hidden="true"
+                            />
                         </Button>
-                    )}
+                    </div>
                 </div>
             </SystemPage>
         </>

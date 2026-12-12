@@ -81,6 +81,8 @@ export type DashboardApplicationDetail = {
         location: string | null;
         salary: string;
         salary_currency: string | null;
+        salary_min: string | null;
+        salary_max: string | null;
         category: string | null;
         sub_category: string | null;
         posting_type: 'joborder' | 'manpooling' | null;

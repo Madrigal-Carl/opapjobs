@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { Link } from '@inertiajs/react';
 import {
     SidebarGroup,
@@ -17,15 +16,11 @@ import type { NavItem } from '@/types';
  * CSS, and it also applies in the collapsed icon-only sidebar.
  */
 const navItemClasses =
-    'h-[42px] gap-3 rounded-[10px] px-4 text-[15px] font-medium text-white/60 transition-colors duration-150 motion-reduce:transition-none hover:bg-white/[0.06] hover:text-white focus-visible:ring-2 focus-visible:ring-[var(--amber)] focus-visible:outline-none data-[active=true]:border data-[active=true]:border-[var(--sidebar-active-border)] data-[active=true]:bg-[var(--sidebar-active)] data-[active=true]:font-semibold data-[active=true]:text-white data-[active=true]:[&_svg]:text-[var(--amber)] group-data-[collapsible=icon]:h-10! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:p-0! [&_svg]:size-[18px]';
+    'h-[46px] gap-3 rounded-lg border border-transparent px-4 text-[15px] font-semibold text-white transition-colors duration-150 motion-reduce:transition-none hover:bg-white/[0.06] hover:text-white focus-visible:ring-2 focus-visible:ring-[#F3B344] focus-visible:outline-none data-[active=true]:border-[#2E5072] data-[active=true]:bg-[#1C3E5E] data-[active=true]:font-bold data-[active=true]:text-white data-[active=true]:[&_svg]:text-[#F3B344] group-data-[collapsible=icon]:h-11! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&_svg]:size-[18px]';
 
-/**
- * Group label for the sidebar sections. Space Mono uppercase, matching the
- * existing "Platform" eyebrow. Hidden when the rail is collapsed to icons;
- * each item carries a tooltip so the icon-only state stays labelled.
- */
+/** Space Mono uppercase group label; hidden when the rail is collapsed to icons. */
 const groupLabelClasses =
-    'h-7 pl-4 font-mono text-[11px] font-bold tracking-[0.08em] text-white/55 uppercase group-data-[collapsible=icon]:hidden';
+    'h-auto px-4 pb-1.5 font-mono text-[10px] font-bold tracking-[0.12em] text-[#9FB3C4] uppercase group-data-[collapsible=icon]:hidden';
 
 type NavGroup = {
     label: string;
@@ -73,7 +68,7 @@ function NavItemRow({ item }: { item: NavItem }) {
                 tooltip={{ children: item.title }}
             >
                 <Link href={item.href} prefetch>
-                    {item.icon && <item.icon />}
+                    {item.icon && <item.icon strokeWidth={1.8} />}
                     <span className="group-data-[collapsible=icon]:hidden">
                         {item.title}
                     </span>
@@ -83,13 +78,23 @@ function NavItemRow({ item }: { item: NavItem }) {
     );
 }
 
-function NavGroupSection({ label, items }: NavGroup) {
+function NavGroupSection({
+    label,
+    items,
+    divider,
+}: NavGroup & { divider: boolean }) {
     return (
-        <SidebarGroup className="px-2 py-0">
+        <SidebarGroup className="gap-1 p-0">
+            {divider && (
+                <div
+                    aria-hidden="true"
+                    className="mx-2 mb-3 h-px bg-[#2A4A66]"
+                />
+            )}
             <SidebarGroupLabel className={groupLabelClasses}>
                 {label}
             </SidebarGroupLabel>
-            <SidebarMenu className="gap-1.5">
+            <SidebarMenu className="gap-1">
                 {items.map((item) => (
                     <NavItemRow key={item.title} item={item} />
                 ))}
@@ -99,21 +104,16 @@ function NavGroupSection({ label, items }: NavGroup) {
 }
 
 export function NavMain({ items }: { items: NavItem[] }) {
-    const groups = groupItems(items);
-
     return (
-        <>
-            {groups.map((group, index) => (
-                <Fragment key={group.label}>
-                    {index > 0 && (
-                        <div
-                            aria-hidden="true"
-                            className="mx-4 mt-4 border-t border-white/10"
-                        />
-                    )}
-                    <NavGroupSection label={group.label} items={group.items} />
-                </Fragment>
+        <nav aria-label="Dashboard" className="flex flex-col gap-4">
+            {groupItems(items).map((group, index) => (
+                <NavGroupSection
+                    key={group.label}
+                    label={group.label}
+                    items={group.items}
+                    divider={index > 0}
+                />
             ))}
-        </>
+        </nav>
     );
 }

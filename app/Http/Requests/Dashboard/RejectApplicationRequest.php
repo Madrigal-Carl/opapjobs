@@ -5,6 +5,7 @@ namespace App\Http\Requests\Dashboard;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
+/** The optional stage-history note sent when an application is moved on or marked not selected. */
 class RejectApplicationRequest extends FormRequest
 {
     public function authorize(): bool

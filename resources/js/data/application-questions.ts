@@ -10,19 +10,19 @@ export const YES_NO_OPTIONS = ['Yes', 'No'] as const;
 export const COVER_LETTER_CHIPS: CoverLetterChip[] = [
     {
         slug: 'certifications',
-        label: 'Mention your certifications',
+        label: 'Certifications',
         snippet:
             'I hold the certifications required for this role and can provide copies on request.',
     },
     {
         slug: 'availability',
-        label: 'Explain your availability',
+        label: 'Availability',
         snippet:
             'I am available to start as soon as my documentation is complete.',
     },
     {
         slug: 'experience',
-        label: 'Highlight relevant experience',
+        label: 'Experience',
         snippet:
             'My recent experience is directly relevant to the duties described in this role.',
     },

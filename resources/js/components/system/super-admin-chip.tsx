@@ -1,4 +1,3 @@
-import { ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -11,11 +10,10 @@ export function SuperAdminChip({ className }: { className?: string }) {
         <span
             data-testid="super-admin-chip"
             className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border border-[var(--teal)] bg-[var(--teal-light)] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.12em] text-[var(--teal-ink)] uppercase',
+                'inline-flex items-center gap-1.5 rounded-full border border-[#379F9A] bg-[#E6F4F2] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.12em] text-[#1F6F66] uppercase',
                 className,
             )}
         >
-            <ShieldCheck className="size-3" aria-hidden="true" />
             Super admin
         </span>
     );

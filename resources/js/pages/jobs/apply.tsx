@@ -1,31 +1,37 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
-    ArrowLeft,
-    ArrowRight,
-    Check,
-    CircleCheck,
     Bookmark,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    CircleCheck,
+    Info,
     ShieldCheck,
     Sparkles,
-    History,
     TriangleAlert,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
 import { JobNotFound } from '@/components/applicant/job-not-found';
 import { ApplicantScope } from '@/components/applicant/applicant-scope';
 import { focusApplyField } from '@/components/applicant/apply-field';
-import { ApplicationStepForm } from '@/components/applicant/apply-form';
+import {
+    ApplicationStepForm,
+    applyCardClass,
+    type CoverLetterMode,
+} from '@/components/applicant/apply-form';
 import { ApplyPageSkeleton } from '@/components/applicant/apply-page-skeleton';
 import { ReviewStep } from '@/components/applicant/apply-review';
 import {
     isProfileDocument,
     type SupportingDocument,
 } from '@/components/applicant/required-document-uploads';
-import {
-    ApplyRailRow,
-    MatchBlockList,
-} from '@/components/applicant/match-blocks';
-import { Button } from '@/components/ui/button';
 import { ResultDialog } from '@/components/system/result-dialog';
 import { useApplications } from '@/contexts/applications-context';
 import { useApplicantProfile } from '@/contexts/applicant-profile-context';
@@ -56,13 +62,22 @@ import {
     missingRequiredAnswers,
     type ApplicationAnswer,
     type ApplicationStep,
-    type MatchAnalysis,
+    type MatchCategory,
 } from '@/types/application-draft';
 import type { Job, JobQuestion } from '@/types/job';
 import type { PublicJobPostDetail } from '@/types/public-catalog';
+import { Button } from '@/components/ui/button';
+
+type DemoMatch = {
+    overall: number;
+    categories: MatchCategory[];
+    /** Label and value pairs, e.g. `['Education', '63%']`. */
+    strengths: [string, string][];
+    gaps: [string, string][];
+};
 
 /** shortcut: fixed demo guidance until live match assessment is connected. */
-const DEMO_MATCH: MatchAnalysis = {
+const DEMO_MATCH: DemoMatch = {
     overall: 31.2,
     categories: [
         { label: 'Education', score: 63.3 },
@@ -70,22 +85,25 @@ const DEMO_MATCH: MatchAnalysis = {
         { label: 'Skills', score: 0 },
         { label: 'Certifications', score: 25 },
         { label: 'Languages', score: 40 },
-        { label: 'Availability & Location', score: 30 },
-        { label: 'Career Trajectory', score: 30 },
+        { label: 'Availability & location', score: 30 },
+        { label: 'Career path', score: 30 },
     ],
     strengths: [
-        'Education matches at 63.3%',
-        'Languages matches at 40%',
-        '0 years of experience against a 2-year minimum',
+        ['Education', '63%'],
+        ['Languages', '40%'],
+        ['Experience', '0 of 2 yrs'],
     ],
     gaps: [
-        'Skills scores lowest at 0%',
-        'Certifications scores lowest at 25%',
-        'This listing asks for 2 years; your resume shows 0',
-        'The listing asks for a qualification above your highest',
+        ['Skills', '0%'],
+        ['Certifications', '25%'],
+        ['Experience needed', '2 yrs'],
+        ['Qualification', 'Higher level'],
     ],
-    tips: [],
 };
+
+/** The bar that closes each step card. */
+const actionBarClass =
+    'flex flex-col-reverse items-stretch gap-3 border-t border-[#E7ECEC] pt-6 md:flex-row md:items-center';
 
 type JobApplyProps = {
     jobId: string;
@@ -147,6 +165,8 @@ function JobApplyBody({
     const [submissionErrors, setSubmissionErrors] = useState<
         Record<string, string>
     >({});
+    const [coverMode, setCoverMode] = useState<CoverLetterMode>('write');
+    const [coverFile, setCoverFile] = useState<File | null>(null);
     const submitting = useRef(false);
     const hasLoadedDraft = useRef(false);
     const columnRef = useRef<HTMLDivElement>(null);
@@ -373,11 +393,6 @@ function JobApplyBody({
         );
     };
 
-    const requiredLeft =
-        step === 2
-            ? Number(!hasResume) + missingDocuments.length
-            : missingAnswers.length;
-
     const submit = () => {
         if (isClosed || submitting.current || submitted) {
             return;
@@ -403,7 +418,11 @@ function JobApplyBody({
                     ? null
                     : (draft.resumeId?.replace(/^doc-/, '') ?? null),
                 resume: resumeFile,
-                cover_letter: draft.coverLetter.trim() || null,
+                cover_letter:
+                    coverMode === 'write'
+                        ? draft.coverLetter.trim() || null
+                        : null,
+                cover_letter_file: coverMode === 'upload' ? coverFile : null,
                 documents: requiredDocuments.map((name) => {
                     const chosen = supportingFiles.get(name)!;
 
@@ -440,6 +459,7 @@ function JobApplyBody({
                     setSubmissionResult('success');
                     setResumeFile(null);
                     setSupportingFiles(new Map());
+                    setCoverFile(null);
                 },
                 onError: (errors) => {
                     setSubmissionErrors(errors);
@@ -450,7 +470,8 @@ function JobApplyBody({
                             key.startsWith('documents'),
                         ) ||
                         errors.resume_document_id ||
-                        errors.cover_letter
+                        errors.cover_letter ||
+                        errors.cover_letter_file
                     ) {
                         goToStep(2);
                     } else if (
@@ -498,9 +519,125 @@ function JobApplyBody({
         setSubmitted(false);
         setResumeFile(null);
         setSupportingFiles(new Map());
+        setCoverFile(null);
+        setCoverMode('write');
         setSubmissionErrors({});
         setStep(1);
     };
+
+    const coverFileName =
+        coverMode === 'upload' ? (coverFile?.name ?? '') : undefined;
+    const backStep = (
+        step === 4 && !hasQuestions ? 2 : step - 1
+    ) as ApplicationStep;
+    const answeredRequired = required.length - missingAnswers.length;
+    const railRows: RailRow[] = [
+        {
+            label: 'AI match',
+            at: 1,
+            done: step > 1 || submitted,
+            doneNote: 'Checked',
+            todoNote: 'Not checked',
+        },
+        {
+            label: 'Resume',
+            at: 2,
+            done: hasResume || submitted,
+            doneNote: 'Added',
+            todoNote: 'Needed',
+        },
+        ...requiredDocuments.map((name) => ({
+            label: name,
+            at: 2,
+            done: supportingFiles.has(name) || submitted,
+            doneNote: 'Added',
+            todoNote: 'Needed',
+        })),
+        ...(hasQuestions
+            ? [
+                  {
+                      label: 'Questions',
+                      at: 3,
+                      done:
+                          submitted ||
+                          (missingAnswers.length === 0 &&
+                              (step >= 3 || draft.furthestStep >= 3)),
+                      doneNote: required.length
+                          ? `${answeredRequired} of ${required.length} required`
+                          : 'Optional',
+                      todoNote: required.length
+                          ? `${missingAnswers.length} required`
+                          : 'Optional',
+                  },
+              ]
+            : []),
+        {
+            label: 'Review and send',
+            at: 4,
+            done: submitted,
+            doneNote: 'Sent',
+            todoNote: 'Last step',
+        },
+    ];
+
+    const actionBar = (
+        <footer className={actionBarClass}>
+            <Button
+                variant="outline"
+                size="xl"
+                type="button"
+                onClick={() => goToStep(backStep)}
+                data-testid="button-apply-back"
+                disabled={processing}
+            >
+                <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
+                Back
+            </Button>
+            <span className="max-md:hidden md:flex-1" />
+            {step === 4 ? (
+                <Button
+                    variant="primary"
+                    size="xl"
+                    className="disabled:bg-[#E7ECEC] disabled:text-[#5D7180] disabled:opacity-100"
+                    type="button"
+                    onClick={submit}
+                    disabled={
+                        isClosed ||
+                        processing ||
+                        !documentsReady ||
+                        missingAnswers.length > 0
+                    }
+                    data-testid="button-apply-submit"
+                >
+                    {processing ? 'Sending…' : 'Send application'}
+                    {!processing && (
+                        <ChevronRight
+                            size={20}
+                            strokeWidth={2.4}
+                            aria-hidden="true"
+                        />
+                    )}
+                </Button>
+            ) : (
+                <Button
+                    variant="primary"
+                    size="xl"
+                    className="disabled:bg-[#E7ECEC] disabled:text-[#5D7180] disabled:opacity-100"
+                    type="button"
+                    onClick={reviewApplication}
+                    disabled={isClosed || processing}
+                    data-testid={`button-apply-next-${step}`}
+                >
+                    Continue
+                    <ChevronRight
+                        size={20}
+                        strokeWidth={2.4}
+                        aria-hidden="true"
+                    />
+                </Button>
+            )}
+        </footer>
+    );
 
     return (
         <>
@@ -536,481 +673,671 @@ function JobApplyBody({
                 }}
             />
 
-            <section className="apply-body">
-                <div className="shell">
-                    <header className="apply-job-header">
-                        <div className="apply-logo-tile" aria-hidden="true">
-                            {getNameInitials(job.agency)}
-                        </div>
-                        <div>
-                            <p className="apply-header-eyebrow">Applying for</p>
-                            <h1>{job.title}</h1>
-                            <p className="apply-job-meta">
-                                {job.agency} · {job.location} · {job.salary}
-                            </p>
-                            <Link
-                                className="apply-text-action"
-                                href={jobsShow.url(job.id)}
+            <div className="mx-auto box-border flex max-w-[1104px] flex-col gap-6 px-[clamp(16px,4vw,32px)] pt-4 pb-[72px] text-[#17334B]">
+                <div className="flex flex-col gap-3">
+                    <Link
+                        href={jobsShow.url(job.id)}
+                        className="inline-flex min-h-11 items-center gap-1 self-start text-[15px] font-bold text-[#1F6F66] no-underline hover:text-[#102A43]"
+                    >
+                        <ChevronLeft
+                            size={18}
+                            strokeWidth={2.2}
+                            aria-hidden="true"
+                        />
+                        Back to job
+                    </Link>
+                    <section
+                        aria-label="Job and progress"
+                        className="flex flex-col gap-6 rounded-lg border border-[#DBE3E5] bg-white px-4 py-5 md:px-8 md:py-7"
+                    >
+                        <div className="flex items-center gap-4">
+                            <div
+                                aria-hidden="true"
+                                className="grid size-12 shrink-0 place-items-center rounded-lg bg-[#F3F7F5] font-serif text-xl font-extrabold text-[#102A43] md:size-16"
                             >
-                                View job description
-                            </Link>
-                        </div>
-                    </header>
-
-                    <ol
-                        className="apply-stepper"
-                        style={{
-                            gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))`,
-                        }}
-                        aria-label="Application steps"
-                    >
-                        {steps.map(({ id: number, label: name }, index) => {
-                            const isCurrent = number === step;
-                            const isDone = number < step;
-
-                            return (
-                                <li
-                                    key={name}
-                                    className={isDone ? 'is-done' : ''}
-                                >
-                                    <button
-                                        type="button"
-                                        className={[
-                                            'apply-progress-step',
-                                            isCurrent ? 'is-current' : '',
-                                            isDone ? 'is-done' : '',
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' ')}
-                                        disabled={
-                                            isCurrent ||
-                                            submitted ||
-                                            processing ||
-                                            number > reachableStep ||
-                                            (isClosed && number > step)
-                                        }
-                                        aria-label={`Step ${index + 1}: ${name}`}
-                                        aria-current={
-                                            isCurrent ? 'step' : undefined
-                                        }
-                                        onClick={() => {
-                                            if (number <= reachableStep) {
-                                                goToStep(number);
-                                            }
-                                        }}
-                                        data-testid={`apply-step-${number}`}
-                                    >
-                                        <span className="apply-progress-dot">
-                                            {isDone ? (
-                                                <Check
-                                                    size={12}
-                                                    aria-hidden="true"
-                                                />
-                                            ) : (
-                                                <span className="apply-progress-inner" />
-                                            )}
-                                        </span>
-                                        <span className="apply-progress-label">
-                                            {name}
-                                        </span>
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ol>
-                    <p className="apply-mobile-progress">
-                        Step {steps.findIndex(({ id }) => id === step) + 1} of{' '}
-                        {steps.length} · {APPLICATION_STEPS[step - 1]}
-                    </p>
-                    <p className="apply-autosave">
-                        <CircleCheck size={14} aria-hidden="true" /> Saved
-                        automatically on this device
-                    </p>
-                    <div
-                        className={
-                            step === 1 && !submitted
-                                ? 'apply-columns'
-                                : 'apply-form-column'
-                        }
-                    >
-                        <div ref={columnRef}>
-                            {isClosed && (
-                                <p
-                                    className="job-closed-notice"
-                                    role="status"
-                                    data-testid="status-apply-closed"
-                                >
-                                    <TriangleAlert
-                                        size={15}
-                                        aria-hidden="true"
-                                    />
-                                    This listing has closed and is no longer
-                                    accepting applications.
+                                {getNameInitials(job.agency)}
+                            </div>
+                            <div className="flex min-w-0 flex-col gap-1">
+                                <p className="m-0 text-[13px] font-bold tracking-[.08em] text-[#5D7180] uppercase">
+                                    Applying for
                                 </p>
-                            )}
-
-                            {restored && !submitted && step > 1 && (
-                                <p
-                                    className="apply-draft-notice"
-                                    role="status"
-                                    data-testid="status-apply-restored"
-                                >
-                                    <History size={15} aria-hidden="true" />
-                                    <span>
-                                        We kept the answers you had already
-                                        entered for this role. Nothing was sent.
+                                <h1 className="m-0 font-serif text-[22px] leading-[1.15] font-extrabold tracking-[-0.03em] text-[#102A43] md:text-[30px]">
+                                    {job.title}
+                                </h1>
+                                <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-[#5D7180]">
+                                    <span className="inline-flex items-center gap-1.5 font-bold text-[#1F6F66]">
+                                        {job.poeaLicenseNo && (
+                                            <CircleCheck
+                                                size={17}
+                                                aria-label="Verified"
+                                            />
+                                        )}
+                                        {job.agency}
                                     </span>
-                                    <button
-                                        type="button"
-                                        onClick={startOver}
-                                        disabled={processing}
-                                        data-testid="button-apply-start-over"
-                                    >
-                                        Start over
-                                    </button>
+                                    <span>{job.location}</span>
+                                    <span className="font-bold text-[#17334B]">
+                                        {job.salary}
+                                    </span>
                                 </p>
-                            )}
+                            </div>
+                        </div>
 
-                            {submitted ? (
-                                <SubmittedCard
-                                    job={job}
-                                    contact={profile.phone || profile.email}
-                                />
-                            ) : (
-                                <>
-                                    {Object.keys(submissionErrors).length >
-                                        0 && (
-                                        <div
-                                            className="apply-blocked-list"
-                                            role="alert"
-                                            data-testid="status-apply-submit-errors"
+                        <ol
+                            className="m-0 grid list-none gap-2 p-0 max-md:hidden"
+                            style={{
+                                gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))`,
+                            }}
+                            aria-label="Application steps"
+                        >
+                            {steps.map(({ id: number, label: name }, index) => {
+                                const isCurrent = number === step && !submitted;
+                                const isDone = number < step || submitted;
+
+                                return (
+                                    <li
+                                        key={name}
+                                        className="flex flex-col gap-2.5"
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            className={`h-1.5 rounded-full ${isDone ? 'bg-[#379F9A]' : isCurrent ? 'bg-[#F3B344]' : 'bg-[#E7ECEC]'}`}
+                                        />
+                                        <button
+                                            type="button"
+                                            className={`flex items-center gap-2.5 self-start rounded-md text-left text-[15px]! enabled:cursor-pointer enabled:hover:underline ${isCurrent ? 'font-bold! text-[#102A43]' : isDone ? 'font-medium! text-[#102A43]' : 'font-medium! text-[#5D7180]'}`}
+                                            disabled={
+                                                isCurrent ||
+                                                submitted ||
+                                                processing ||
+                                                number > reachableStep ||
+                                                (isClosed && number > step)
+                                            }
+                                            aria-label={`Step ${index + 1}: ${name}${isDone ? ', done' : ''}`}
+                                            aria-current={
+                                                isCurrent ? 'step' : undefined
+                                            }
+                                            onClick={() => {
+                                                if (number <= reachableStep) {
+                                                    goToStep(number);
+                                                }
+                                            }}
+                                            data-testid={`apply-step-${number}`}
                                         >
-                                            {Object.entries(
-                                                submissionErrors,
-                                            ).map(([field, message]) => (
-                                                <p key={field}>{message}</p>
-                                            ))}
-                                        </div>
-                                    )}
-                                    {step === 1 && (
-                                        <MatchStep
-                                            match={DEMO_MATCH}
-                                            agency={job.agency}
-                                        />
-                                    )}
+                                            <span
+                                                aria-hidden="true"
+                                                className={`box-border grid size-7 shrink-0 place-items-center rounded-full border-2 text-[13px] font-bold ${isDone ? 'border-[#379F9A] bg-[#379F9A] text-white' : isCurrent ? 'border-[#102A43] bg-[#102A43] text-white' : 'border-[#C9D3D6] bg-white text-[#5D7180]'}`}
+                                            >
+                                                {isDone ? (
+                                                    <Check
+                                                        size={14}
+                                                        strokeWidth={3}
+                                                    />
+                                                ) : (
+                                                    index + 1
+                                                )}
+                                            </span>
+                                            {name}
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ol>
 
-                                    {(step === 2 || step === 3) && (
-                                        <ApplicationStepForm
-                                            step={step}
-                                            agency={job.agency}
-                                            draft={draft}
-                                            questions={questions}
-                                            documents={profile.documents}
-                                            profileName={profile.name}
-                                            blocked={blocked}
-                                            outstanding={outstanding}
-                                            onPatch={patch}
-                                            onAnswer={answer}
-                                            onFileChange={setResumeFile}
-                                            requiredDocuments={
-                                                requiredDocuments
-                                            }
-                                            supportingFiles={supportingFiles}
-                                            onDocumentChange={changeDocument}
-                                        />
-                                    )}
+                        <div className="flex flex-col gap-2.5 md:hidden">
+                            <p className="m-0 flex items-baseline justify-between gap-3">
+                                <span className="text-[17px] font-bold text-[#102A43]">
+                                    {submitted
+                                        ? 'Sent'
+                                        : APPLICATION_STEPS[step - 1]}
+                                </span>
+                                <span className="text-sm text-[#5D7180]">
+                                    Step{' '}
+                                    {submitted
+                                        ? steps.length
+                                        : steps.findIndex(
+                                              ({ id }) => id === step,
+                                          ) + 1}{' '}
+                                    of {steps.length}
+                                </span>
+                            </p>
+                            <div
+                                aria-hidden="true"
+                                className="grid gap-1.5"
+                                style={{
+                                    gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))`,
+                                }}
+                            >
+                                {steps.map(({ id }) => (
+                                    <span
+                                        key={id}
+                                        className={`h-1.5 rounded-full ${id < step || submitted ? 'bg-[#379F9A]' : id === step ? 'bg-[#F3B344]' : 'bg-[#E7ECEC]'}`}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                </div>
 
-                                    {step === 4 && (
-                                        <ReviewStep
-                                            draft={draft}
-                                            questions={questions}
-                                            jobTitle={job.title}
-                                            agency={job.agency}
-                                            documents={profile.documents}
-                                            onEditSection={editSection}
-                                            requiredDocuments={
-                                                requiredDocuments
-                                            }
-                                            supportingFiles={supportingFiles}
-                                        />
-                                    )}
+                <div className="flex flex-wrap items-start gap-6">
+                    <div
+                        ref={columnRef}
+                        className="flex min-w-0 flex-[999_1_560px] flex-col gap-4"
+                    >
+                        {isClosed && (
+                            <p
+                                className="m-0 flex items-center gap-2.5 rounded-lg bg-[#FDF5E3] px-5 py-4 font-bold text-[#8A5A0A]"
+                                role="status"
+                                data-testid="status-apply-closed"
+                            >
+                                <TriangleAlert size={18} aria-hidden="true" />
+                                This job is closed. It no longer takes
+                                applications.
+                            </p>
+                        )}
 
-                                    {step !== 1 && (
-                                        <div className="apply-actions apply-actions-bar">
+                        {restored && !submitted && step > 1 && (
+                            <p
+                                className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#F3F7F5] px-5 py-3 text-[15px] text-[#17334B]"
+                                role="status"
+                                data-testid="status-apply-restored"
+                            >
+                                <Info
+                                    size={18}
+                                    className="shrink-0 text-[#1F6F66]"
+                                    aria-hidden="true"
+                                />
+                                <span className="flex-1">
+                                    We kept your answers. Nothing was sent.
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={startOver}
+                                    disabled={processing}
+                                    className="min-h-11 font-bold! text-[#1F6F66] hover:text-[#102A43]"
+                                    data-testid="button-apply-start-over"
+                                >
+                                    Start over
+                                </button>
+                            </p>
+                        )}
+
+                        {submitted ? (
+                            <SubmittedCard
+                                job={job}
+                                contact={profile.phone || profile.email}
+                            />
+                        ) : (
+                            <>
+                                {Object.keys(submissionErrors).length > 0 && (
+                                    <div
+                                        className="flex flex-col gap-1 rounded-lg bg-[#FCEDEC] px-5 py-4 font-bold text-[#8F2A2E]"
+                                        role="alert"
+                                        data-testid="status-apply-submit-errors"
+                                    >
+                                        {Object.entries(submissionErrors).map(
+                                            ([field, message]) => (
+                                                <p key={field} className="m-0">
+                                                    {message}
+                                                </p>
+                                            ),
+                                        )}
+                                    </div>
+                                )}
+                                {step === 1 && (
+                                    <MatchStep match={DEMO_MATCH}>
+                                        <footer className={actionBarClass}>
                                             <button
                                                 type="button"
-                                                className="apply-text-action"
+                                                aria-label="Save match"
+                                                aria-pressed={isSaved(job.id)}
                                                 onClick={() =>
-                                                    goToStep(
-                                                        (step === 4 &&
-                                                        !hasQuestions
-                                                            ? 2
-                                                            : step -
-                                                              1) as ApplicationStep,
-                                                    )
+                                                    toggleSaved(job.id)
                                                 }
-                                                data-testid="button-apply-back"
-                                                disabled={processing}
+                                                className="inline-flex h-14 items-center justify-center gap-2 rounded-lg border-2 border-[#183B56] bg-white px-6 text-[17px]! font-bold! text-[#183B56] hover:bg-[#F3F7F5] md:w-14 md:shrink-0 md:border-0 md:bg-transparent md:px-0"
+                                                data-testid="button-apply-save-match"
                                             >
-                                                <ArrowLeft
-                                                    size={15}
+                                                <Bookmark
+                                                    className="size-5 md:size-[26px]"
+                                                    fill={
+                                                        isSaved(job.id)
+                                                            ? 'currentColor'
+                                                            : 'none'
+                                                    }
                                                     aria-hidden="true"
-                                                />{' '}
-                                                Back
-                                            </button>
-
-                                            <span className="apply-actions-spacer" />
-
-                                            {(step === 2 || step === 3) && (
-                                                <span
-                                                    className="apply-actions-remaining"
-                                                    role="status"
-                                                    data-testid="status-apply-required-left"
-                                                >
-                                                    {requiredLeft === 0
-                                                        ? 'Ready to continue'
-                                                        : `${requiredLeft} required left`}
+                                                />
+                                                <span className="md:hidden">
+                                                    {isSaved(job.id)
+                                                        ? 'Match saved'
+                                                        : 'Save match'}
                                                 </span>
-                                            )}
+                                            </button>
+                                            <span className="max-md:hidden md:flex-1" />
+                                            <Button
+                                                variant="primary"
+                                                size="xl"
+                                                className="disabled:bg-[#E7ECEC] disabled:text-[#5D7180] disabled:opacity-100"
+                                                type="button"
+                                                onClick={startApplication}
+                                                disabled={isClosed}
+                                                data-testid="button-apply-next-1"
+                                            >
+                                                Start application
+                                                <ChevronRight
+                                                    size={20}
+                                                    strokeWidth={2.4}
+                                                    aria-hidden="true"
+                                                />
+                                            </Button>
+                                        </footer>
+                                    </MatchStep>
+                                )}
 
-                                            {(step === 2 || step === 3) && (
-                                                <Button
-                                                    type="button"
-                                                    onClick={reviewApplication}
-                                                    disabled={
-                                                        isClosed || processing
-                                                    }
-                                                    data-testid={`button-apply-next-${step}`}
-                                                >
-                                                    Continue{' '}
-                                                    <ArrowRight
-                                                        size={15}
-                                                        aria-hidden="true"
-                                                    />
-                                                </Button>
-                                            )}
+                                {(step === 2 || step === 3) && (
+                                    <ApplicationStepForm
+                                        step={step}
+                                        agency={job.agency}
+                                        draft={draft}
+                                        questions={questions}
+                                        documents={profile.documents}
+                                        blocked={blocked}
+                                        onPatch={patch}
+                                        onAnswer={answer}
+                                        onFileChange={setResumeFile}
+                                        requiredDocuments={requiredDocuments}
+                                        supportingFiles={supportingFiles}
+                                        onDocumentChange={changeDocument}
+                                        coverMode={coverMode}
+                                        onCoverModeChange={setCoverMode}
+                                        coverFile={coverFile}
+                                        onCoverFileChange={setCoverFile}
+                                    >
+                                        {actionBar}
+                                    </ApplicationStepForm>
+                                )}
 
-                                            {step === 4 && (
-                                                <Button
-                                                    type="button"
-                                                    onClick={submit}
-                                                    disabled={
-                                                        isClosed || processing
-                                                    }
-                                                    data-testid="button-apply-submit"
-                                                >
-                                                    {processing
-                                                        ? 'Submitting…'
-                                                        : 'Submit application'}{' '}
-                                                    {!processing && (
-                                                        <Check
-                                                            size={15}
-                                                            aria-hidden="true"
-                                                        />
-                                                    )}
-                                                </Button>
-                                            )}
-                                        </div>
-                                    )}
-                                </>
-                            )}
-                        </div>
-
-                        {step === 1 && !submitted && <MatchRail job={job} />}
+                                {step === 4 && (
+                                    <ReviewStep
+                                        draft={draft}
+                                        questions={questions}
+                                        documents={profile.documents}
+                                        onEditSection={editSection}
+                                        requiredDocuments={requiredDocuments}
+                                        supportingFiles={supportingFiles}
+                                        coverFileName={coverFileName}
+                                    >
+                                        {actionBar}
+                                    </ReviewStep>
+                                )}
+                            </>
+                        )}
                     </div>
-                    {step === 1 && !submitted && (
-                        <footer className="apply-match-actions">
-                            <div>
-                                <h3>Ready to proceed with your application?</h3>
-                                <p>
-                                    {hasQuestions
-                                        ? 'Choose your resume, then answer a few questions.'
-                                        : 'Choose your resume, then review your application.'}
-                                </p>
-                            </div>
-                            <div className="apply-match-buttons">
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    aria-pressed={isSaved(job.id)}
-                                    onClick={() => toggleSaved(job.id)}
-                                    data-testid="button-apply-save-match"
-                                >
-                                    <Bookmark
-                                        size={16}
-                                        fill={
-                                            isSaved(job.id)
-                                                ? 'currentColor'
-                                                : 'none'
-                                        }
-                                        aria-hidden="true"
-                                    />
-                                    {isSaved(job.id)
-                                        ? 'Match saved'
-                                        : 'Save match'}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    onClick={startApplication}
-                                    disabled={isClosed}
-                                    data-testid="button-apply-next-1"
-                                >
-                                    Continue to apply{' '}
-                                    <ArrowRight size={16} aria-hidden="true" />
-                                </Button>
-                            </div>
-                        </footer>
-                    )}
+
+                    <ApplyRail
+                        job={job}
+                        rows={railRows}
+                        step={submitted ? 5 : step}
+                    />
                 </div>
-            </section>
+            </div>
         </>
     );
 }
 
 function SubmittedCard({ job, contact }: { job: Job; contact: string }) {
+    const stages = ['Sent', 'Reviewed', 'Shortlisted', 'Interview', 'Endorsed'];
+
     return (
-        <div className="apply-card apply-success">
-            <CircleCheck
-                size={30}
-                className="text-[var(--teal)]"
+        <section
+            aria-labelledby="apply-sent-title"
+            className="apply-card box-border flex min-w-0 flex-col items-center gap-5 rounded-lg border border-[#DBE3E5] bg-white px-4 py-8 text-center md:px-8 md:py-12"
+        >
+            <span
                 aria-hidden="true"
-            />
-            <h2 tabIndex={-1}>Application submitted</h2>
-            <p className="apply-card-lede">
-                Your application for {job.title} with{' '}
-                <strong>{job.agency}</strong> has been submitted. The agency can
-                review it and contact you at {contact} about next steps.
-            </p>
-            <div className="apply-actions">
-                <Button asChild>
-                    <Link href={applications.url()}>Track it on My Jobs</Link>
+                className="grid size-[72px] place-items-center rounded-full bg-[#D9EEEB] text-[#1F6F66]"
+            >
+                <Check size={36} strokeWidth={2.6} />
+            </span>
+            <div className="flex flex-col gap-2">
+                <h2
+                    id="apply-sent-title"
+                    tabIndex={-1}
+                    className="m-0 font-serif text-[28px] font-extrabold tracking-[-0.03em] text-[#102A43] outline-none md:text-[34px]"
+                >
+                    Application sent
+                </h2>
+                <p className="m-0 text-[17px] text-[#17334B]">
+                    {job.agency} will review it and contact you at {contact}.
+                </p>
+            </div>
+            <div className="mx-auto mt-2 flex w-full max-w-[560px] flex-col gap-3 self-stretch text-left">
+                <p className="m-0 text-sm font-bold tracking-[.08em] text-[#5D7180] uppercase">
+                    What&apos;s next
+                </p>
+                <ol
+                    aria-label="Application progress: Sent"
+                    className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 md:grid-cols-5 md:gap-1.5"
+                >
+                    {stages.map((label, index) => (
+                        <li
+                            key={label}
+                            className="flex items-center gap-3 md:flex-col md:items-stretch md:gap-2"
+                        >
+                            <span
+                                aria-hidden="true"
+                                className={`h-1.5 w-10 shrink-0 rounded-full md:w-auto ${index === 0 ? 'bg-[#379F9A]' : 'bg-[#E7ECEC]'}`}
+                            />
+                            <span
+                                className={`text-base md:text-sm ${index === 0 ? 'font-bold text-[#102A43]' : 'font-medium text-[#5D7180]'}`}
+                            >
+                                {label}
+                            </span>
+                        </li>
+                    ))}
+                </ol>
+            </div>
+            <div className="mt-2 flex flex-col gap-3 self-stretch md:flex-row md:self-center">
+                <Button asChild variant="primary" size="xl">
+                    <Link href={applications.url()}>
+                        Track in My Jobs
+                        <ChevronRight
+                            size={20}
+                            strokeWidth={2.4}
+                            aria-hidden="true"
+                        />
+                    </Link>
                 </Button>
-                <Button asChild variant="secondary">
-                    <a href={jobsIndex.url()}>Browse more jobs</a>
+                <Button asChild variant="outline" size="xl">
+                    <a href={jobsIndex.url()}>Browse jobs</a>
                 </Button>
             </div>
-        </div>
+        </section>
     );
 }
 
 function MatchStep({
     match,
-    agency,
+    children,
 }: {
-    match: MatchAnalysis;
-    agency: string;
+    match: DemoMatch;
+    /** The step's action bar, closing the card. */
+    children?: ReactNode;
 }) {
     const meta = overallMatchMeta(match.overall);
-    const ringColor = `var(--${meta.tone})`;
+    const score = Math.round(match.overall);
     const met = match.categories.filter(
         (category) => category.score >= 70,
     ).length;
+    const tile = (
+        title: string,
+        items: [string, string][],
+        tone: 'strength' | 'gap',
+    ) => (
+        <section
+            className={`flex flex-col gap-3 rounded-lg p-5 ${tone === 'strength' ? 'bg-[#F3F7F5]' : 'bg-[#FDF5E3]'}`}
+        >
+            <h3 className="m-0 flex items-center gap-2 font-serif text-lg font-bold text-[#102A43]">
+                {tone === 'strength' ? (
+                    <CircleCheck
+                        size={20}
+                        strokeWidth={2.2}
+                        className="text-[#379F9A]"
+                        aria-hidden="true"
+                    />
+                ) : (
+                    <Info
+                        size={20}
+                        strokeWidth={2.2}
+                        className="text-[#A86A0C]"
+                        aria-hidden="true"
+                    />
+                )}
+                {title}
+            </h3>
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                {items.map(([label, value]) => (
+                    <li
+                        key={label}
+                        className="flex justify-between gap-3 text-base"
+                    >
+                        <span>{label}</span>
+                        <b className="whitespace-nowrap text-[#102A43]">
+                            {value}
+                        </b>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
 
     return (
-        <div className="apply-match-main">
-            <div className="apply-card match-overview">
-                <div className="match-header-chips">
-                    <span>
-                        <Sparkles size={14} aria-hidden="true" /> AI MATCH
-                        ANALYSIS
-                    </span>
-                    <span className={`match-eligibility is-${meta.tone}`}>
-                        {meta.label}
-                    </span>
+        <section aria-labelledby="match-title" className={applyCardClass}>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-5">
+                <div
+                    role="img"
+                    aria-label={`Match score ${score} percent`}
+                    className="grid size-[104px] shrink-0 place-items-center rounded-full md:size-32"
+                    style={{
+                        background: `conic-gradient(#379F9A ${match.overall * 3.6}deg, #E7ECEC 0deg)`,
+                    }}
+                    data-testid="match-overall-score"
+                >
+                    <div className="grid size-[84px] place-items-center rounded-full bg-white md:size-[104px]">
+                        <span className="font-serif text-[28px] font-extrabold tracking-[-0.03em] text-[#102A43] md:text-[34px]">
+                            {score}%
+                        </span>
+                    </div>
                 </div>
-
-                <div className="match-hero">
-                    <div
-                        className="match-score-ring"
-                        style={{
-                            background: `conic-gradient(${ringColor} ${match.overall * 3.6}deg, var(--surface-soft) 0deg)`,
-                        }}
-                        role="img"
-                        aria-label={`Overall match ${Math.round(match.overall)} out of 100`}
-                        data-testid="match-overall-score"
+                <div className="flex flex-[1_1_240px] flex-col gap-2">
+                    <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[#D9EEEB] px-3 py-1.5 text-[13px] font-bold text-[#1F6F66]">
+                        <Sparkles size={15} aria-hidden="true" />
+                        AI match
+                    </span>
+                    <h2
+                        id="match-title"
+                        tabIndex={-1}
+                        className="m-0 font-serif text-[26px] leading-[1.15] font-extrabold tracking-[-0.03em] text-[#102A43] outline-none md:text-[32px]"
                     >
-                        <div className="text-center">
-                            <span className="match-score-value">
-                                {Math.round(match.overall)}
-                            </span>
-                            <span className="match-score-suffix">%</span>
-                        </div>
-                    </div>
-                    <div>
-                        <h2 tabIndex={-1}>{meta.label}</h2>
-                        <p className="match-score-copy">
-                            Your profile meets {met} of{' '}
-                            {match.categories.length} criteria assessed for this
-                            role with {agency}.
-                        </p>
-                    </div>
+                        {meta.label}
+                    </h2>
+                    <p className="m-0 text-[17px] text-[#17334B]">
+                        {met} of {match.categories.length} requirements met
+                    </p>
+                    <p className="m-0 flex items-center gap-2 text-[15px] text-[#5D7180]">
+                        <Info
+                            size={17}
+                            className="shrink-0"
+                            aria-hidden="true"
+                        />
+                        Guidance only. The agency decides.
+                    </p>
                 </div>
-                <p className="match-disclaimer">
-                    Demo guidance only, not a live profile assessment or hiring
-                    decision. The agency reviews your application.
-                </p>
             </div>
 
             <section
-                className="match-assessment"
-                aria-labelledby="match-criteria-title"
+                aria-labelledby="match-breakdown-title"
+                className="flex flex-col gap-4 border-t border-[#E7ECEC] pt-7"
             >
-                <div className="match-section-heading">
-                    <h3 id="match-criteria-title">Core criteria assessment</h3>
-                    <span>
-                        {met} of {match.categories.length} criteria met
-                    </span>
-                </div>
+                <h3
+                    id="match-breakdown-title"
+                    className="m-0 font-serif text-[19px] font-bold text-[#102A43]"
+                >
+                    By requirement
+                </h3>
+                <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
+                    {match.categories.map((category) => {
+                        const value = Math.round(category.score);
+
+                        return (
+                            <li
+                                key={category.label}
+                                className="flex flex-col gap-2"
+                            >
+                                <span className="flex justify-between gap-3 text-base">
+                                    <span className="text-[#17334B]">
+                                        {category.label}
+                                    </span>
+                                    <b className="text-[#102A43]">{value}%</b>
+                                </span>
+                                <span
+                                    role="img"
+                                    aria-label={`${category.label} ${value} percent`}
+                                    className="block h-2 overflow-hidden rounded-full bg-[#E7ECEC]"
+                                >
+                                    <span
+                                        className={`block h-full rounded-full ${value >= 60 ? 'bg-[#379F9A]' : 'bg-[#F3B344]'}`}
+                                        style={{ width: `${value}%` }}
+                                    />
+                                </span>
+                            </li>
+                        );
+                    })}
+                </ul>
             </section>
 
-            <MatchBlockList
-                blocks={{
-                    strengths: match.strengths,
-                    gaps: match.gaps,
-                    tips: match.tips,
-                }}
-            />
-        </div>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
+                {tile('Strengths', match.strengths, 'strength')}
+                {tile('To prepare', match.gaps, 'gap')}
+            </div>
+            {children}
+        </section>
     );
 }
 
-function MatchRail({ job }: { job: Job }) {
+type RailRow = {
+    label: string;
+    /** The step this item belongs to. */
+    at: number;
+    done: boolean;
+    doneNote: string;
+    todoNote: string;
+};
+
+function ApplyRail({
+    job,
+    rows,
+    step,
+}: {
+    job: Job;
+    rows: RailRow[];
+    /** The current step, or 5 once sent. */
+    step: number;
+}) {
+    const facts = [
+        ['Salary', job.salary],
+        ['Location', job.location],
+        ...(job.contractDuration
+            ? [
+                  [
+                      'Contract',
+                      job.contractDuration === 'fixed'
+                          ? 'Fixed term'
+                          : job.contractDuration === 'seasonal'
+                            ? 'Seasonal'
+                            : 'Permanent',
+                  ],
+              ]
+            : []),
+        ['Slots', countLabel(job.quantity, 'position')],
+    ];
+
     return (
-        <aside className="apply-rail" aria-label="About this role">
-            <section className="apply-rail-card">
-                <h2>The role at a glance</h2>
-                <ApplyRailRow label="Agency" value={job.agency} />
-                <ApplyRailRow label="Open positions" value={job.quantity} />
-                <ApplyRailRow label="Advertised pay" value={job.salary} />
-                {job.contractDuration && (
-                    <ApplyRailRow
-                        label="Contract"
-                        value={
-                            job.contractDuration === 'fixed'
-                                ? 'Fixed term'
-                                : job.contractDuration === 'seasonal'
-                                  ? 'Seasonal'
-                                  : 'Permanent'
-                        }
-                    />
-                )}
-                <ApplyRailRow label="Location" value={job.location} />
-                {Boolean(job.benefits?.length) && (
-                    <div className="apply-benefits">
-                        {job.benefits?.map((benefit) => (
-                            <span key={benefit}>{benefit}</span>
-                        ))}
-                    </div>
-                )}
+        <aside
+            aria-label="Your application"
+            className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 max-md:hidden"
+        >
+            <section className="flex flex-col gap-4 rounded-lg border border-[#DBE3E5] bg-white p-6">
+                <h2 className="m-0 font-serif text-[19px] font-bold text-[#102A43]">
+                    Your application
+                </h2>
+                <ul className="m-0 flex list-none flex-col p-0">
+                    {rows.map((row, index) => {
+                        const current = row.at === step && !row.done;
+
+                        return (
+                            <li
+                                key={row.label}
+                                className={`flex items-center gap-3 py-3 ${index === 0 ? '' : 'border-t border-[#EEF1F1]'}`}
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    className={`box-border grid size-7 shrink-0 place-items-center rounded-full border-2 text-white ${row.done ? 'border-[#379F9A] bg-[#379F9A]' : current ? 'border-[#F3B344] bg-white' : 'border-[#C9D3D6] bg-white'}`}
+                                >
+                                    {row.done && (
+                                        <Check size={14} strokeWidth={3} />
+                                    )}
+                                </span>
+                                <span className="flex min-w-0 flex-1 flex-col">
+                                    <span
+                                        className={`text-[#102A43] ${current ? 'font-bold' : 'font-medium'}`}
+                                    >
+                                        {row.label}
+                                    </span>
+                                    <span
+                                        className={`text-sm ${current ? 'text-[#A86A0C]' : 'text-[#5D7180]'}`}
+                                    >
+                                        {row.done ? row.doneNote : row.todoNote}
+                                    </span>
+                                </span>
+                            </li>
+                        );
+                    })}
+                </ul>
+                <p className="m-0 flex items-center gap-2 text-sm text-[#5D7180]">
+                    <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                        <path d="m9 14 2 2 4-4" />
+                    </svg>
+                    Saved on this device
+                </p>
             </section>
+
+            <section className="flex flex-col gap-2 rounded-lg border border-[#DBE3E5] bg-white p-6">
+                <h2 className="m-0 mb-1 font-serif text-[19px] font-bold text-[#102A43]">
+                    The role
+                </h2>
+                <dl className="m-0 flex flex-col">
+                    {facts.map(([label, value]) => (
+                        <div
+                            key={label}
+                            className="flex justify-between gap-3 border-b border-[#EEF1F1] py-2.5 text-[15px] last:border-b-transparent"
+                        >
+                            <dt className="text-[#5D7180]">{label}</dt>
+                            <dd className="m-0 text-right font-bold text-[#102A43]">
+                                {value}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            </section>
+
             {job.poeaLicenseNo && (
-                <section className="apply-rail-card apply-verification">
-                    <ShieldCheck size={24} aria-hidden="true" />
-                    <h2>Verified agency</h2>
-                    <p>{job.agency}</p>
-                    <p>
-                        POEA license: <strong>{job.poeaLicenseNo}</strong>
-                    </p>
+                <section className="flex gap-3 rounded-lg bg-[#F3F7F5] px-6 py-5">
+                    <ShieldCheck
+                        size={24}
+                        className="mt-px shrink-0 text-[#1F6F66]"
+                        aria-hidden="true"
+                    />
+                    <div className="flex flex-col gap-0.5">
+                        <p className="m-0 font-bold text-[#102A43]">
+                            Verified agency
+                        </p>
+                        <p className="m-0 text-[15px] text-[#17334B]">
+                            {job.agency}
+                        </p>
+                        <p className="m-0 text-sm text-[#5D7180]">
+                            POEA license {job.poeaLicenseNo}
+                        </p>
+                    </div>
                 </section>
             )}
         </aside>

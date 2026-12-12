@@ -4,15 +4,14 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { SystemPage } from '@/components/system/system-page';
-import { ChangeBar } from '@/components/system/change-bar';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { TextAreaField, TextField } from '@/components/system/form-text-field';
 import { LockedField } from '@/components/system/locked-field';
 import { SystemPageHeader } from '@/components/system/system-page-header';
+import { SystemTabs } from '@/components/system/system-tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
     commitSystemChange,
     popAuditEntry,
@@ -382,6 +381,8 @@ function validateDraft(draft: ContentDraft): DraftErrors {
     if (draft.announcementEnabled && draft.announcementText.trim() === '') {
         errors.announcementText =
             'Enter the announcement text, or turn the announcement off.';
+    } else if (draft.announcementText.trim().length > 140) {
+        errors.announcementText = 'Keep the announcement to 140 characters.';
     }
     if (
         draft.announcementLink.trim() !== '' &&
@@ -526,40 +527,55 @@ function AnnouncementPane({ draft, setValue, errors }: PaneProps) {
     return (
         <Card data-testid="pane-announcement">
             <CardHeader>
-                <CardTitle className="text-base font-semibold text-[var(--navy)]">
+                <CardTitle className="text-[17px] font-semibold text-[#102A43]">
                     Announcement bar
                 </CardTitle>
+                <p className="text-xs text-[#5D7180]">
+                    A thin bar across the top of every public page. Keep it to
+                    one short line.
+                </p>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
-                <label className="flex items-center gap-2 text-sm font-medium text-[var(--navy)]">
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#DBE3E5] px-4 py-3.5">
                     <Checkbox
                         checked={draft.announcementEnabled}
                         onCheckedChange={(checked) =>
                             setValue('announcementEnabled', checked === true)
                         }
+                        className="mt-0.5 size-[18px]"
                         data-testid="checkbox-announcement-enabled"
                     />
-                    Show the announcement bar on the public site
+                    <span>
+                        <b className="block text-sm font-semibold text-[#17334B]">
+                            Show the announcement bar
+                        </b>
+                        <span className="text-xs text-[#5D7180]">
+                            {draft.announcementEnabled
+                                ? 'Turned on — it shows above every public page.'
+                                : 'Turned off — nothing shows on the site.'}
+                        </span>
+                    </span>
                 </label>
 
                 <TextField
                     id="announcement-text"
-                    label="Announcement text"
-                    required
+                    label="Message"
                     value={draft.announcementText}
                     onChange={(value) => setValue('announcementText', value)}
                     error={errors.announcementText ?? null}
-                    hint="One line — it sits above every page of the public site."
+                    placeholder="e.g. Office closed on Dec 25 — online applications stay open."
+                    hint="Up to 140 characters."
                     data-testid="input-announcement-text"
                 />
 
                 <TextField
                     id="announcement-link"
-                    label="Announcement link"
+                    label="Link (optional)"
                     value={draft.announcementLink}
                     onChange={(value) => setValue('announcementLink', value)}
                     error={errors.announcementLink ?? null}
-                    hint="Where the bar sends people — a path like /contact, or a full web address."
+                    placeholder="https://"
+                    hint="Where the bar goes when someone taps it."
                     data-testid="input-announcement-link"
                 />
             </CardContent>
@@ -1098,26 +1114,58 @@ function ContentForm({
 
     return (
         <>
-            <SegmentedControl<Area>
+            <SystemTabs
+                tabs={AREA_OPTIONS.map((option) => ({
+                    id: option.value,
+                    label: option.label,
+                }))}
                 value={area}
-                onValueChange={onAreaChange}
-                options={AREA_OPTIONS}
-                aria-label="Content section"
+                onChange={(next) => onAreaChange(next as Area)}
+                ariaLabel="Site content sections"
+                testIdPrefix="content"
+                className="self-start"
                 data-testid="segmented-area"
             />
 
-            {area === 'announcement' && <AnnouncementPane {...paneProps} />}
-            {area === 'home' && <HomePane {...paneProps} />}
-            {area === 'contact' && <ContactPane {...paneProps} />}
-            {area === 'footer' && <FooterPane {...paneProps} />}
+            <section className="flex max-w-[880px] flex-col overflow-hidden rounded-[10px] border border-[#DBE3E5] bg-white [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]+[data-slot=card]]:border-t [&_[data-slot=card]+[data-slot=card]]:border-[#E3E9EC]">
+                {area === 'announcement' && <AnnouncementPane {...paneProps} />}
+                {area === 'home' && <HomePane {...paneProps} />}
+                {area === 'contact' && <ContactPane {...paneProps} />}
+                {area === 'footer' && <FooterPane {...paneProps} />}
 
-            <ChangeBar
-                count={changes.length}
-                onDiscard={discard}
-                onSave={requestSave}
-                saveDisabled={hasErrors}
-                data-testid="change-bar-content"
-            />
+                <div
+                    className="mx-6 mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-[#E3E9EC] pt-4"
+                    data-testid="change-bar-content"
+                >
+                    {changes.length > 0 && (
+                        <span className="mr-auto text-sm text-[#5D7180]">
+                            {changes.length}{' '}
+                            {changes.length === 1
+                                ? 'unsaved change'
+                                : 'unsaved changes'}
+                        </span>
+                    )}
+                    <button
+                        type="button"
+                        onClick={discard}
+                        disabled={changes.length === 0}
+                        className="h-12 cursor-pointer px-[18px] text-[15px]! text-[#17334B] disabled:cursor-not-allowed disabled:opacity-50"
+                        data-testid="button-content-cancel"
+                    >
+                        Cancel
+                    </button>
+                    <Button
+                        variant="primary"
+                        size="lg"
+                        type="button"
+                        onClick={requestSave}
+                        disabled={hasErrors || changes.length === 0}
+                        data-testid="button-content-save"
+                    >
+                        Save changes
+                    </Button>
+                </div>
+            </section>
 
             <ConfirmDialog
                 open={confirming}
@@ -1157,7 +1205,7 @@ export default function ContentPage() {
             <SystemPage>
                 <SystemPageHeader
                     title="Site content"
-                    subtitle="The announcement bar, the homepage blocks, the contact desks and the footer the public site renders."
+                    subtitle="The words and links people see on the public site."
                     actions={
                         <Button
                             asChild

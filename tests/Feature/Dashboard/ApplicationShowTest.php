@@ -228,3 +228,19 @@ test('applications outside the viewer scope return not found', function () {
     $this->actingAs($user)->get(route('dashboard.applications.show', $application))->assertNotFound();
     $this->actingAs($user)->get(route('dashboard.applications.show', 999999))->assertNotFound();
 });
+
+test('previous and next link to the neighbouring visible applications, newest first', function () {
+    [$poster, $post] = applicationDetailContext();
+    $newest = Application::factory()->for($post)->create(['submitted_at' => '2026-10-03 09:00:00']);
+    $middle = Application::factory()->for($post)->create(['submitted_at' => '2026-10-02 09:00:00']);
+    $oldest = Application::factory()->for($post)->create(['submitted_at' => '2026-10-01 09:00:00']);
+    $foreignPoster = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
+    Application::factory()->for(JobPost::factory()->forPoster($foreignPoster))->create(['submitted_at' => '2026-10-02 12:00:00']);
+
+    $this->actingAs($poster)->get(route('dashboard.applications.show', $middle))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('neighbours', ['previous' => $newest->id, 'next' => $oldest->id]));
+    $this->actingAs($poster)->get(route('dashboard.applications.show', $newest))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('neighbours', ['previous' => null, 'next' => $middle->id]));
+});

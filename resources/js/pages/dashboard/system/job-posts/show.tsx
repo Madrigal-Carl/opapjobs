@@ -6,23 +6,31 @@ import {
     BriefcaseBusiness,
     Building2,
     CalendarClock,
-    Contact,
-    MessageSquareText,
+    ChevronRight,
+    ClipboardList,
+    ExternalLink,
+    FileText,
+    GraduationCap,
+    History,
+    Languages,
+    Layers,
+    MapPin,
     Pause,
     Pencil,
     Play,
+    Target,
+    UserRound,
     Users,
+    Zap,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
-import {
-    PathwayBadge,
-    StatusPill,
-    UrgentBadge,
-} from '@/components/dashboard/badges';
+import { StatusPill } from '@/components/dashboard/badges';
+
+import { DetailCard, DetailFact } from '@/components/dashboard/detail-card';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
+import { FormattedText } from '@/components/formatted-text';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { SystemPage } from '@/components/system/system-page';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
@@ -32,11 +40,7 @@ import {
 } from '@/components/system/entity-sheet';
 import { TextAreaField, TextField } from '@/components/system/form-text-field';
 import { LockedField } from '@/components/system/locked-field';
-import { SuperAdminChip } from '@/components/system/super-admin-chip';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
-import { SystemTabs } from '@/components/system/system-tabs';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
     AGENCY_STATUS_LABELS,
@@ -46,14 +50,12 @@ import {
     reopeningNeedsNewDate,
     subcategoryPathway,
     todayIso,
-    type AgencyDisplayStatus,
 } from '@/data/system/selectors';
 import {
     commitSystemChange,
     popAuditEntry,
     updateSystemState,
     useSystemState,
-    type SystemState,
 } from '@/data/system/store';
 import {
     APPLICATION_STAGE_LABELS,
@@ -63,13 +65,23 @@ import {
     type EducationLevel,
     type GenderRequirement,
     type JobPostRecord,
-    type QuestionAnswerType,
     type RecruitmentType,
 } from '@/data/system/types';
 import type { JobPostDisplayStatus } from '@/types/job-post';
 import { formatJobPostSalary } from '@/lib/job-post-salary';
+import { cn } from '@/lib/utils';
+import { show as publicJob } from '@/routes/jobs';
 import * as system from '@/routes/dashboard/system';
+import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
+import {
+    PageHeaderMeta,
+    PageHeaderTile,
+} from '@/components/dashboard/page-header';
+import { SystemPageHeader } from '@/components/system/system-page-header';
+import { postCategoryLabel } from '@/data/system/helpers';
+import { getNameInitials } from '@/lib/name-initials';
+import { Button } from '@/components/ui/button';
 
 /**
  * One job post, in full (§8.2 of `docs/database.md`).
@@ -97,20 +109,6 @@ const POST_TONE: Record<JobPostDisplayStatus, StatusPillTone> = {
     archived: 'neutral',
 };
 
-const AGENCY_TONE: Record<AgencyDisplayStatus, StatusPillTone> = {
-    active: 'success',
-    suspended: 'warning',
-    archived: 'neutral',
-};
-
-const STAGE_TONE: Record<ApplicationStage, StatusPillTone> = {
-    applied: 'info',
-    reviewed: 'teal',
-    interview: 'warning',
-    hired: 'success',
-    pending: 'neutral',
-};
-
 /** Stored enums render as words; these are the console's labels (§6.1). */
 const CONTRACT_LABELS: Record<ContractType, string> = {
     permanent: 'Permanent',
@@ -136,24 +134,68 @@ const RECRUITMENT_LABELS: Record<RecruitmentType, string> = {
     manpooling: 'Manpower pooling',
 };
 
-const ANSWER_TYPE_LABELS: Record<QuestionAnswerType, string> = {
-    yesno: 'Yes / no',
-    short: 'Short text',
-    paragraph: 'Paragraph',
-    selection: 'Selection',
-    number: 'Number',
+/** Square stage tag colours from the canvas. */
+const STAGE_TAG: Record<ApplicationStage, string> = {
+    applied: 'bg-[#EEF1F3] text-[#3E5466]',
+    reviewed: 'bg-[#D9EEEB] text-[#1F6F66]',
+    interview: 'bg-[#ECE8FA] text-[#5B45B8]',
+    hired: 'bg-[#E2F3EA] text-[#1F7A4D]',
+    pending: 'bg-[#FDF5E3] text-[#A86A0C]',
 };
 
-const TABS = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'requirements', label: 'Requirements' },
-    { id: 'applications', label: 'Applications' },
-    { id: 'agency', label: 'Agency' },
-] as const;
+function shortDate(value: string): string {
+    return new Date(
+        value.length === 10 ? `${value}T00:00:00` : value,
+    ).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+    });
+}
 
-type TabId = (typeof TABS)[number]['id'];
+function timeOfDay(value: string): string {
+    return new Date(value).toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+}
 
-/** The confirm dialog renders from whichever verb is in flight. */
+function auditValue(value: string | number | boolean | null): string {
+    if (value === null || value === '') {
+        return '—';
+    }
+
+    if (typeof value === 'boolean') {
+        return value ? 'Yes' : 'No';
+    }
+
+    return String(value);
+}
+
+/** "Marked urgent" for a flag switched on, otherwise "<Field> updated" / the action. */
+function changeTitle(
+    action: string,
+    change: { field: string; to: string | number | boolean | null } | undefined,
+): string {
+    if (change && typeof change.to === 'boolean') {
+        return change.to
+            ? `Marked ${change.field.toLowerCase()}`
+            : `${change.field} removed`;
+    }
+
+    const titles: Record<string, string> = {
+        close: 'Job post closed',
+        reopen: 'Job post reopened',
+        archive: 'Job post archived',
+        restore: 'Job post restored',
+    };
+
+    if (titles[action]) {
+        return titles[action];
+    }
+
+    return change ? `${change.field} updated` : sentence(action);
+}
+
 type PendingAction = 'close' | 'reopen' | 'archive' | 'restore';
 
 type JobPostShowProps = {
@@ -190,8 +232,6 @@ function formatDate(value: string): string {
 function sentence(value: string): string {
     return value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
 }
-
-const numberFormat = new Intl.NumberFormat('en-US');
 
 /**
  * Whole days from today to a closing date. Positive means still ahead;
@@ -267,30 +307,6 @@ function salaryFor(post: JobPostRecord): {
                 ? null
                 : String(post.monthlySalaryMax),
     });
-}
-
-/**
- * Category path for a job post, e.g. "Construction / Welder".
- *
- * Built from the two lookup tables rather than stored on the post, so a
- * renamed category shows its current name here instead of a stale copy.
- */
-function postCategoryLabel(state: SystemState, post: JobPostRecord): string {
-    const subcategory = state.subcategories.find(
-        (entry) => entry.id === post.jobSubcategoryId,
-    );
-
-    if (!subcategory) {
-        return 'Unfiled';
-    }
-
-    const category = state.categories.find(
-        (entry) => entry.id === subcategory.jobCategoryId,
-    );
-
-    return category
-        ? `${category.categoryName} / ${subcategory.subcategoryName}`
-        : subcategory.subcategoryName;
 }
 
 function toDraft(post: JobPostRecord): EditDraft {
@@ -416,47 +432,8 @@ const EDIT_FIELDS: { key: keyof EditDraft; label: string }[] = [
     { key: 'applicationInstructions', label: 'Application instructions' },
 ];
 
-function DetailRow({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--line)] py-3 last:border-b-0">
-            <dt className="w-40 shrink-0 text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                {label}
-            </dt>
-            <dd className="min-w-0 flex-1 text-sm break-words text-[var(--navy)]">
-                {children}
-            </dd>
-        </div>
-    );
-}
-
-function SectionTabs({
-    value,
-    onChange,
-}: {
-    value: TabId;
-    onChange: (next: TabId) => void;
-}) {
-    return (
-        <SystemTabs
-            tabs={TABS}
-            value={value}
-            onChange={(next) => onChange(next as TabId)}
-            ariaLabel="Job post sections"
-            testIdPrefix="job-post"
-            data-testid="job-post-tabs"
-        />
-    );
-}
-
 export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
     const state = useSystemState();
-    const [tab, setTab] = useState<TabId>('overview');
     const [editOpen, setEditOpen] = useState(false);
     const [draft, setDraft] = useState<EditDraft | null>(null);
     const [errors, setErrors] = useState<EditErrors>({});
@@ -474,20 +451,6 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                 ? state.applications.filter(
                       (application) => application.jobPostId === record.id,
                   )
-                : [],
-        [state, record],
-    );
-
-    const questions = useMemo(
-        () =>
-            record
-                ? state.jobPostQuestions
-                      .filter(
-                          (question) =>
-                              question.jobPostId === record.id &&
-                              question.deletedAt === null,
-                      )
-                      .sort((a, b) => a.sortOrder - b.sortOrder)
                 : [],
         [state, record],
     );
@@ -512,17 +475,13 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
             <>
                 <Head title="Job post" />
                 <SystemPage>
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <h1 className="font-serif text-[32px] leading-tight font-bold tracking-[-0.02em] text-[var(--navy-deep)]">
-                            Job post not found
-                        </h1>
-                        <SuperAdminChip />
-                    </div>
+                    <SystemPageHeader title="Job post not found" />
                     <DashboardEmptyState
                         icon={BriefcaseBusiness}
                         title="That job post is no longer in the console"
                         message="Demo data resets whenever the page reloads, so a link opened later will not resolve."
                         onReset={() => router.get(system.jobPosts().url)}
+                        resetLabel="Back to job posts"
                     />
                 </SystemPage>
             </>
@@ -878,6 +837,141 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
         };
     }
 
+    const liveApplications = applications.filter(
+        (application) => application.applicantArchivedAt === null,
+    );
+    const archivedApplications = applications.filter(
+        (application) => application.applicantArchivedAt !== null,
+    );
+    const interviewCount = applications.filter(
+        (application) => application.stage === 'interview',
+    ).length;
+    const hiredCount = applications.filter(
+        (application) => application.stage === 'hired',
+    ).length;
+    const stillOpen = Math.max(
+        0,
+        record.vacantPositions - interviewCount - hiredCount,
+    );
+    const daysLeft =
+        record.closingDate === null
+            ? 0
+            : Math.max(0, daysUntil(record.closingDate));
+    const windowPct = (() => {
+        if (record.closingDate === null) {
+            return 0;
+        }
+
+        if (displayStatus !== 'active') {
+            return 100;
+        }
+
+        const start = new Date(record.createdAt).getTime();
+        const end = new Date(`${record.closingDate}T23:59:59`).getTime();
+
+        return Math.min(
+            100,
+            Math.max(
+                0,
+                ((Date.now() - start) / Math.max(1, end - start)) * 100,
+            ),
+        );
+    })();
+    const facts = [
+        {
+            icon: Layers,
+            label: 'Category',
+            value: postCategoryLabel(state, record).replace(' / ', ' · '),
+        },
+        {
+            icon: FileText,
+            label: 'Contract',
+            value: CONTRACT_LABELS[record.contractType],
+        },
+        {
+            icon: ClipboardList,
+            label: 'Recruitment',
+            value: RECRUITMENT_LABELS[record.recruitmentType],
+        },
+        { icon: History, label: 'Experience', value: experienceLabel(record) },
+        {
+            icon: GraduationCap,
+            label: 'Education',
+            value:
+                record.educationLevel === null
+                    ? 'Not required'
+                    : EDUCATION_LABELS[record.educationLevel],
+        },
+        {
+            icon: Languages,
+            label: 'Languages',
+            value:
+                record.languages.length === 0
+                    ? 'Not required'
+                    : record.languages
+                          .map(
+                              (entry) =>
+                                  `${sentence(entry.language)} (${entry.proficiency.toLowerCase()})`,
+                          )
+                          .join(', '),
+        },
+        {
+            icon: UserRound,
+            label: 'Gender',
+            value: GENDER_LABELS[record.genderRequirement],
+        },
+        {
+            icon: Banknote,
+            label: 'Salary',
+            value:
+                salary.period === 'mo'
+                    ? `${salary.amount} / month`
+                    : salary.amount,
+        },
+    ];
+    const changeLog = [
+        ...state.audit
+            .filter(
+                (entry) =>
+                    entry.subjectType === 'job_post' &&
+                    String(entry.subjectId) === String(record.id) &&
+                    entry.action !== 'create',
+            )
+            .map((entry) => {
+                const actor = state.accounts.find(
+                    (account) => account.id === entry.actorUserId,
+                );
+                const change = entry.changes[0];
+
+                return {
+                    id: entry.id,
+                    createdAt: entry.createdAt,
+                    time: timeOfDay(entry.createdAt),
+                    title: changeTitle(entry.action, change),
+                    note: [
+                        change
+                            ? `${change.field}: ${auditValue(change.from)} → ${auditValue(change.to)}`
+                            : '',
+                        actor?.name ?? '',
+                    ]
+                        .filter(Boolean)
+                        .join(' · '),
+                };
+            }),
+        {
+            id: 'created',
+            createdAt: record.createdAt,
+            time: '',
+            title: 'Job post created',
+            note: [poster?.name, agency?.agencyName.split(' ')[0]]
+                .filter(Boolean)
+                .join(' · '),
+        },
+    ].sort(
+        (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
     const copy = pendingCopy();
 
     /** Nothing to save until a field actually differs from the record. */
@@ -892,56 +986,102 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
             <Head title={record.jobTitle} />
 
             <SystemPage>
-                <div className="rounded-lg border border-[var(--line)] bg-white p-4 shadow-sm md:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-3">
-                                <h1 className="font-serif text-[32px] leading-tight font-bold tracking-[-0.02em] text-[var(--navy-deep)]">
-                                    {record.jobTitle}
-                                </h1>
-                                {pathway !== null && (
-                                    <PathwayBadge pathway={pathway} />
-                                )}
-                                {record.isUrgent && <UrgentBadge />}
-                                <StatusPill
-                                    tone={POST_TONE[displayStatus]}
-                                    dot
-                                    data-testid="status-job-post"
-                                >
-                                    {DISPLAY_STATUS_LABELS[displayStatus]}
-                                </StatusPill>
-                            </div>
-                            <p className="mt-1 text-sm text-[var(--slate)]">
+                <SystemPageHeader
+                    leading={
+                        <PageHeaderTile>
+                            <Zap className="size-8" strokeWidth={1.8} />
+                        </PageHeaderTile>
+                    }
+                    title={record.jobTitle}
+                    badges={
+                        <>
+                            <StatusPill
+                                tone={POST_TONE[displayStatus]}
+                                dot
+                                data-testid="status-job-post"
+                            >
+                                {DISPLAY_STATUS_LABELS[displayStatus]}
+                            </StatusPill>
+                            {record.isUrgent && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FCEDEC] px-2.5 py-[3px] text-xs font-bold text-[#C4373C]">
+                                    <Zap
+                                        className="size-3"
+                                        strokeWidth={2.2}
+                                        aria-hidden="true"
+                                    />
+                                    Urgent
+                                </span>
+                            )}
+                            {pathway !== null && (
+                                <span className="rounded-full bg-[#EEF1F3] px-2.5 py-[3px] text-xs font-bold text-[#3E5466]">
+                                    {pathway === 'landbased'
+                                        ? 'Landbased'
+                                        : 'Seabased'}
+                                </span>
+                            )}
+                        </>
+                    }
+                    meta={
+                        <>
+                            <PageHeaderMeta icon={Building2}>
                                 {agency ? (
                                     <Link
-                                        href={agencyShow({ agency: agency.id })}
-                                        className="text-[var(--teal-ink)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+                                        href={agencyShow({
+                                            agency: agency.id,
+                                        })}
+                                        className="font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
                                     >
                                         {agency.agencyName}
                                     </Link>
                                 ) : (
                                     'Agency not found'
-                                )}{' '}
-                                · {record.workLocation} ·{' '}
-                                {CONTRACT_LABELS[record.contractType]}
-                            </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                            <SuperAdminChip />
+                                )}
+                            </PageHeaderMeta>
+                            <PageHeaderMeta icon={MapPin}>
+                                {record.workLocation}
+                            </PageHeaderMeta>
+                            <PageHeaderMeta icon={CalendarClock}>
+                                Posted {formatDate(record.createdAt)}
+                                {poster ? ` by ${poster.name}` : ''}
+                            </PageHeaderMeta>
+                        </>
+                    }
+                    actions={
+                        <>
+                            {displayStatus === 'active' && (
+                                <Button asChild variant="secondary" size="md">
+                                    <a
+                                        href={publicJob(record.id).url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <ExternalLink
+                                            className="size-4"
+                                            strokeWidth={2}
+                                            aria-hidden="true"
+                                        />
+                                        Public post
+                                    </a>
+                                </Button>
+                            )}
                             <Button
-                                type="button"
                                 variant="secondary"
-                                className="h-10 rounded-lg px-5 text-sm font-semibold"
+                                size="md"
+                                type="button"
                                 onClick={openEdit}
                                 data-testid="button-job-post-edit"
                             >
-                                <Pencil className="size-4" aria-hidden="true" />
+                                <Pencil
+                                    className="size-4"
+                                    strokeWidth={2}
+                                    aria-hidden="true"
+                                />
                                 Edit job post
                             </Button>
                             <SystemRowMenu
                                 label="Job post actions"
                                 testId="job-post-menu"
+                                triggerClassName="size-11 rounded-md border border-[#DBE3E5] bg-white text-[#102A43]"
                                 actions={
                                     displayStatus === 'archived'
                                         ? [
@@ -989,39 +1129,44 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                           ]
                                 }
                             />
-                        </div>
-                    </div>
-                </div>
+                        </>
+                    }
+                />
 
                 <KpiGrid>
                     <KpiCard
-                        label="Vacant positions"
+                        label="Vacancies"
                         value={record.vacantPositions}
-                        caption="Seats open on this job post"
-                        icon={BriefcaseBusiness}
+                        caption={
+                            hiredCount === 0
+                                ? 'None filled yet'
+                                : `${hiredCount} filled`
+                        }
+                        icon={Target}
                         tone="teal"
                         data-testid="kpi-job-post-vacancies"
                     />
                     <KpiCard
-                        label="Applicants"
+                        label="Applications"
                         value={applications.length}
-                        caption={
-                            applications.length === 0
-                                ? 'No applications yet'
-                                : 'Across this job post'
-                        }
+                        caption={`${interviewCount} in interview · ${archivedApplications.length} archived`}
                         icon={Users}
                         tone="violet"
                         data-testid="kpi-job-post-applicants"
                     />
                     <KpiCard
-                        label="Closing date"
+                        label={displayStatus === 'active' ? 'Closes' : 'Closed'}
                         value={
                             record.closingDate === null
                                 ? 'None'
-                                : formatDate(record.closingDate)
+                                : shortDate(record.closingDate)
                         }
-                        caption={closingCountdown(record)}
+                        caption={
+                            displayStatus === 'active' &&
+                            record.closingDate !== null
+                                ? `In ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`
+                                : closingCountdown(record)
+                        }
                         icon={CalendarClock}
                         tone="amber"
                         data-testid="kpi-job-post-closing"
@@ -1040,366 +1185,197 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                     />
                 </KpiGrid>
 
-                <SectionTabs value={tab} onChange={setTab} />
-
-                {tab === 'overview' && (
-                    <div
-                        role="tabpanel"
-                        aria-label="Overview"
-                        className="grid gap-5 lg:grid-cols-2"
-                    >
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2 text-base font-semibold text-[var(--navy)]">
-                                    <BriefcaseBusiness
-                                        className="size-4 text-[var(--slate)]"
-                                        aria-hidden="true"
+                <div className="flex flex-wrap items-start gap-5">
+                    <div className="flex min-w-0 flex-[2_1_560px] flex-col gap-5">
+                        <DetailCard
+                            title="About the job"
+                            icon={
+                                <BriefcaseBusiness
+                                    className="size-[18px] text-[#1F6F66]"
+                                    strokeWidth={1.8}
+                                    aria-hidden="true"
+                                />
+                            }
+                        >
+                            <div className="flex flex-col gap-[18px] p-5">
+                                {record.jobDescription && (
+                                    <FormattedText
+                                        value={record.jobDescription}
+                                        className="text-[15px] leading-[1.65] text-[#17334B]"
                                     />
-                                    The job post
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <dl>
-                                    <DetailRow label="Category">
-                                        {postCategoryLabel(state, record)}
-                                    </DetailRow>
-                                    <DetailRow label="Work location">
-                                        {record.workLocation}
-                                    </DetailRow>
-                                    <DetailRow label="Contract">
-                                        {CONTRACT_LABELS[record.contractType]}
-                                    </DetailRow>
-                                    <DetailRow label="Recruitment">
-                                        {
-                                            RECRUITMENT_LABELS[
-                                                record.recruitmentType
-                                            ]
-                                        }
-                                    </DetailRow>
-                                    <DetailRow label="Vacant positions">
-                                        <span className="tabular-nums">
-                                            {record.vacantPositions}
-                                        </span>
-                                    </DetailRow>
-                                    <DetailRow label="Salary">
-                                        {salary.amount}
-                                        {salary.period === 'mo'
-                                            ? ' per month'
-                                            : ''}
-                                    </DetailRow>
-                                    <DetailRow label="Experience">
-                                        {experienceLabel(record)}
-                                    </DetailRow>
-                                    <DetailRow label="Education">
-                                        {
-                                            EDUCATION_LABELS[
-                                                record.educationLevel
-                                            ]
-                                        }
-                                    </DetailRow>
-                                    <DetailRow label="Gender">
-                                        {
-                                            GENDER_LABELS[
-                                                record.genderRequirement
-                                            ]
-                                        }
-                                    </DetailRow>
-                                    <DetailRow label="Languages">
-                                        {record.languages.length === 0
-                                            ? '—'
-                                            : record.languages
-                                                  .map(
-                                                      (entry) =>
-                                                          `${sentence(entry.language)} (${sentence(entry.proficiency)})`,
-                                                  )
-                                                  .join(', ')}
-                                    </DetailRow>
-                                    <DetailRow label="Closing date">
-                                        {record.closingDate === null ? (
-                                            'No closing date — this post never expires'
-                                        ) : (
-                                            <span className="inline-flex flex-wrap items-center gap-2">
-                                                <span className="tabular-nums">
-                                                    {formatDate(
-                                                        record.closingDate,
-                                                    )}
-                                                </span>
-                                                {displayStatus ===
-                                                    'expired' && (
-                                                    <StatusPill
-                                                        tone="warning"
-                                                        size="sm"
-                                                    >
-                                                        Date passed
-                                                    </StatusPill>
-                                                )}
-                                                {displayStatus === 'closed' && (
-                                                    <StatusPill
-                                                        tone="neutral"
-                                                        size="sm"
-                                                    >
-                                                        Closed by staff
-                                                    </StatusPill>
-                                                )}
-                                                {displayStatus ===
-                                                    'archived' && (
-                                                    <StatusPill
-                                                        tone="neutral"
-                                                        size="sm"
-                                                    >
-                                                        Archived
-                                                    </StatusPill>
-                                                )}
-                                            </span>
-                                        )}
-                                    </DetailRow>
-                                    <DetailRow label="Posted">
-                                        {formatDate(record.createdAt)} by{' '}
-                                        {poster?.name ?? 'Unknown account'}
-                                    </DetailRow>
-                                </dl>
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2 text-base font-semibold text-[var(--navy)]">
-                                    <Contact
-                                        className="size-4 text-[var(--slate)]"
-                                        aria-hidden="true"
-                                    />
-                                    Contact
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <dl>
-                                    <DetailRow label="Contact person">
-                                        {record.contactPersonName ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Email">
-                                        {record.contactEmail ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Phone">
-                                        {record.contactPhone ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Posted by">
-                                        {poster?.email ?? 'Unknown account'}
-                                    </DetailRow>
-                                </dl>
-                            </CardContent>
-                        </Card>
-
-                        <div className="lg:col-span-2">
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2 text-base font-semibold text-[var(--navy)]">
-                                        <MessageSquareText
-                                            className="size-4 text-[var(--slate)]"
-                                            aria-hidden="true"
-                                        />
-                                        Job description
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-sm leading-relaxed whitespace-pre-line text-[var(--navy)]">
-                                        {record.jobDescription}
-                                    </p>
-                                </CardContent>
-                            </Card>
-                        </div>
-                    </div>
-                )}
-
-                {tab === 'requirements' && (
-                    <div
-                        role="tabpanel"
-                        aria-label="Requirements"
-                        className="flex flex-col gap-5"
-                    >
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-base font-semibold text-[var(--navy)]">
-                                    Screening questions
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                {questions.length === 0 ? (
-                                    <DashboardEmptyState
-                                        icon={MessageSquareText}
-                                        title="No screening questions"
-                                        message="Screening questions for this job post will be listed here."
-                                    />
-                                ) : (
-                                    <>
-                                        <ul className="divide-y divide-[var(--line)]">
-                                            {questions.map((question) => (
-                                                <li
-                                                    key={question.id}
-                                                    className="flex flex-wrap items-start justify-between gap-3 py-3"
-                                                    data-testid={`job-post-question-${question.id}`}
-                                                >
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm font-medium text-[var(--navy)]">
-                                                            {
-                                                                question.questionText
-                                                            }
-                                                        </p>
-                                                        <p className="text-xs text-[var(--slate)]">
-                                                            {
-                                                                ANSWER_TYPE_LABELS[
-                                                                    question
-                                                                        .answerType
-                                                                ]
-                                                            }{' '}
-                                                            ·{' '}
-                                                            {question.isRequired
-                                                                ? 'Required'
-                                                                : 'Optional'}
-                                                            {question.expectedAnswer !==
-                                                                null &&
-                                                                ` · expected “${question.expectedAnswer}”`}
-                                                            {question.answerType ===
-                                                                'selection' &&
-                                                                ` · Choices: ${question.options?.join(', ') ?? ''}`}
-                                                        </p>
-                                                    </div>
-                                                    <StatusPill
-                                                        tone={
-                                                            question.answerCount >
-                                                            0
-                                                                ? 'teal'
-                                                                : 'neutral'
-                                                        }
-                                                        size="sm"
-                                                    >
-                                                        {question.answerCount ===
-                                                        0
-                                                            ? 'No answers yet'
-                                                            : `${question.answerCount} ${question.answerCount === 1 ? 'answer' : 'answers'}`}
-                                                    </StatusPill>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                        <p className="mt-3 text-xs text-[var(--slate)]">
-                                            A question that already has answers
-                                            is archived and replaced, never
-                                            edited in place (§8.4).
-                                        </p>
-                                    </>
                                 )}
-                            </CardContent>
-                        </Card>
+                                <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2.5">
+                                    {facts.map((fact) => (
+                                        <DetailFact
+                                            key={fact.label}
+                                            icon={
+                                                <fact.icon
+                                                    className="size-[17px]"
+                                                    strokeWidth={1.8}
+                                                />
+                                            }
+                                            label={fact.label}
+                                            value={fact.value}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        </DetailCard>
 
-                        <div className="grid gap-5 lg:grid-cols-2">
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="text-base font-semibold text-[var(--navy)]">
-                                        Other requirements
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-sm leading-relaxed whitespace-pre-line text-[var(--navy)]">
-                                        {record.otherRequirements ??
-                                            'None recorded.'}
-                                    </p>
-                                </CardContent>
-                            </Card>
-
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="text-base font-semibold text-[var(--navy)]">
-                                        Application instructions
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-sm leading-relaxed whitespace-pre-line text-[var(--navy)]">
-                                        {record.applicationInstructions ??
-                                            'None recorded.'}
-                                    </p>
-                                </CardContent>
-                            </Card>
-                        </div>
-                    </div>
-                )}
-
-                {tab === 'applications' && (
-                    <div role="tabpanel" aria-label="Applications">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base font-semibold text-[var(--navy)]">
-                                    <span>
-                                        Applications ({applications.length})
-                                    </span>
-                                    <Link
-                                        href={system.applications()}
-                                        className="text-sm font-medium text-[var(--teal-ink)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
-                                    >
-                                        Open in Applications
-                                    </Link>
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                {applications.length === 0 ? (
-                                    <DashboardEmptyState
-                                        icon={Users}
-                                        title="No applications yet"
-                                        message="Applications to this job post will be listed here."
+                        <DetailCard
+                            title="Applications"
+                            icon={
+                                <Users
+                                    className="size-[18px] text-[#1F6F66]"
+                                    strokeWidth={1.8}
+                                    aria-hidden="true"
+                                />
+                            }
+                            className="overflow-hidden"
+                            aside={
+                                <Link
+                                    href={system.applications()}
+                                    className="inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
+                                >
+                                    All applications
+                                    <ChevronRight
+                                        className="size-4"
+                                        strokeWidth={2}
+                                        aria-hidden="true"
                                     />
-                                ) : (
-                                    <ul className="divide-y divide-[var(--line)]">
-                                        {applications.map((application) => {
+                                </Link>
+                            }
+                        >
+                            <div className="flex flex-wrap items-center gap-4 border-b border-[#EEF2F4] px-5 py-3.5">
+                                <span className="text-[13px] text-[#5D7180]">
+                                    Hiring progress
+                                </span>
+                                <div
+                                    role="img"
+                                    aria-label={`${record.vacantPositions} vacancies: ${interviewCount} in interview, ${stillOpen} still open`}
+                                    className="flex h-3 flex-[1_1_240px] gap-[3px] overflow-hidden rounded"
+                                >
+                                    {interviewCount > 0 && (
+                                        <span
+                                            className="bg-[#6B4FC8]"
+                                            style={{ flex: interviewCount }}
+                                        />
+                                    )}
+                                    {hiredCount > 0 && (
+                                        <span
+                                            className="bg-[#1F7A4D]"
+                                            style={{ flex: hiredCount }}
+                                        />
+                                    )}
+                                    {stillOpen > 0 && (
+                                        <span
+                                            className="bg-[#E3E9EC]"
+                                            style={{ flex: stillOpen }}
+                                        />
+                                    )}
+                                </div>
+                                <span className="flex flex-wrap gap-3.5 text-[13px] text-[#3E5466]">
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <span className="size-2.5 rounded-[3px] bg-[#6B4FC8]" />
+                                        In interview{' '}
+                                        <b className="text-[#102A43]">
+                                            {interviewCount}
+                                        </b>
+                                    </span>
+                                    {hiredCount > 0 && (
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <span className="size-2.5 rounded-[3px] bg-[#1F7A4D]" />
+                                            Hired{' '}
+                                            <b className="text-[#102A43]">
+                                                {hiredCount}
+                                            </b>
+                                        </span>
+                                    )}
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <span className="size-2.5 rounded-[3px] bg-[#E3E9EC] shadow-[inset_0_0_0_1px_#C9D3D8]" />
+                                        Still open{' '}
+                                        <b className="text-[#102A43]">
+                                            {stillOpen}
+                                        </b>
+                                    </span>
+                                </span>
+                            </div>
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[600px] border-separate border-spacing-0 text-sm [&_td]:h-[77px] [&_td]:border-b [&_td]:border-[#DBE3E5] [&_td]:px-3 [&_td]:py-2 [&_td:last-child]:pr-5 [&_tbody_th]:border-b [&_tbody_th]:border-[#DBE3E5] [&_tbody_th]:px-3 [&_tbody_th]:py-2 [&_tbody_th]:pl-5 [&_tbody_th]:text-left [&_tbody_th]:font-normal [&_tbody_tr:last-child>*]:border-b-0 [&_thead_th]:border-b [&_thead_th]:border-[#DBE3E5] [&_thead_th]:bg-[#F4F7F8] [&_thead_th]:px-3 [&_thead_th]:py-2.5 [&_thead_th]:text-left [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:tracking-[0.08em] [&_thead_th]:whitespace-nowrap [&_thead_th]:text-[#3E5466] [&_thead_th]:uppercase [&_thead_th:first-child]:pl-5 [&_thead_th:last-child]:pr-5">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className="w-[38%]">
+                                                Applicant
+                                            </th>
+                                            <th scope="col" className="w-[17%]">
+                                                Applied
+                                            </th>
+                                            <th scope="col" className="w-[17%]">
+                                                Stage
+                                            </th>
+                                            <th scope="col" className="w-[17%]">
+                                                Can start
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                className="w-[11%] text-right!"
+                                            >
+                                                Action
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {liveApplications.map((application) => {
                                             const applicant =
                                                 state.accounts.find(
                                                     (account) =>
                                                         account.id ===
                                                         application.applicantUserId,
                                                 );
+                                            const name =
+                                                applicant?.name ??
+                                                `Applicant #${application.applicantUserId}`;
 
                                             return (
-                                                <li
+                                                <tr
                                                     key={application.id}
-                                                    className="flex flex-wrap items-center justify-between gap-3 py-3"
                                                     data-testid={`job-post-application-${application.id}`}
                                                 >
-                                                    <div className="min-w-0">
-                                                        <p className="truncate text-sm font-medium text-[var(--navy)]">
-                                                            {applicant?.name ??
-                                                                `Applicant #${application.applicantUserId}`}
-                                                        </p>
-                                                        <p className="text-xs text-[var(--slate)]">
-                                                            {applicant?.email ??
-                                                                'No account on file'}{' '}
-                                                            · submitted{' '}
-                                                            {formatDate(
-                                                                application.submittedAt,
-                                                            )}
-                                                            {application.availability !==
-                                                                null &&
-                                                                ` · ${AVAILABILITY_LABELS[application.availability]}`}
-                                                            {application.expectedMonthlySalary !==
-                                                                null &&
-                                                                ` · expects ${record.salaryCurrency ?? ''} ${numberFormat.format(application.expectedMonthlySalary)}`}
-                                                        </p>
-                                                    </div>
-                                                    <div className="flex shrink-0 items-center gap-2">
-                                                        {application.applicantArchivedAt !==
-                                                            null && (
-                                                            <StatusPill
-                                                                tone="neutral"
-                                                                size="sm"
+                                                    <th scope="row">
+                                                        <div className="flex items-center gap-2.5">
+                                                            <span
+                                                                aria-hidden="true"
+                                                                className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-[#D9EEEB] text-xs font-bold text-[#1F6F66]"
                                                             >
-                                                                Applicant
-                                                                archived
-                                                            </StatusPill>
+                                                                {getNameInitials(
+                                                                    name,
+                                                                )}
+                                                            </span>
+                                                            <span className="min-w-0">
+                                                                <b className="block font-semibold text-[#102A43]">
+                                                                    {name}
+                                                                </b>
+                                                                <span className="text-xs text-[#5D7180]">
+                                                                    {applicant?.email ??
+                                                                        'No account on file'}
+                                                                </span>
+                                                            </span>
+                                                        </div>
+                                                    </th>
+                                                    <td>
+                                                        {formatDate(
+                                                            application.submittedAt,
                                                         )}
-                                                        <StatusPill
-                                                            tone={
-                                                                STAGE_TONE[
+                                                    </td>
+                                                    <td>
+                                                        <span
+                                                            className={cn(
+                                                                'rounded-[5px] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap',
+                                                                STAGE_TAG[
                                                                     application
                                                                         .stage
-                                                                ]
-                                                            }
-                                                            dot
+                                                                ],
+                                                            )}
                                                         >
                                                             {
                                                                 APPLICATION_STAGE_LABELS[
@@ -1407,104 +1383,368 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                                                         .stage
                                                                 ]
                                                             }
-                                                        </StatusPill>
-                                                    </div>
-                                                </li>
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        {application.availability ===
+                                                        null ? (
+                                                            <span className="text-[#5D7180]">
+                                                                Not given
+                                                            </span>
+                                                        ) : (
+                                                            AVAILABILITY_LABELS[
+                                                                application
+                                                                    .availability
+                                                            ]
+                                                        )}
+                                                    </td>
+                                                    <td className="text-right">
+                                                        <Link
+                                                            href={applicantShow(
+                                                                {
+                                                                    applicant:
+                                                                        application.applicantUserId,
+                                                                },
+                                                            )}
+                                                            className="font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
+                                                        >
+                                                            View
+                                                        </Link>
+                                                    </td>
+                                                </tr>
                                             );
                                         })}
-                                    </ul>
-                                )}
-                            </CardContent>
-                        </Card>
+                                        {liveApplications.length === 0 && (
+                                            <tr>
+                                                <td
+                                                    colSpan={5}
+                                                    className="pl-5! text-[#5D7180]"
+                                                >
+                                                    No applications yet.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {archivedApplications.length > 0 && (
+                                <p className="border-t border-[#DBE3E5] bg-[#F9FBFB] px-5 py-3 text-[13px] text-[#5D7180]">
+                                    {archivedApplications.length} more{' '}
+                                    {archivedApplications.length === 1
+                                        ? 'application is'
+                                        : 'applications are'}{' '}
+                                    archived and hidden.
+                                </p>
+                            )}
+                        </DetailCard>
                     </div>
-                )}
 
-                {tab === 'agency' && (
-                    <div role="tabpanel" aria-label="Agency">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base font-semibold text-[var(--navy)]">
-                                    <span className="flex items-center gap-2">
-                                        <Building2
-                                            className="size-4 text-[var(--slate)]"
+                    <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-5">
+                        <DetailCard
+                            title="Posting window"
+                            aside={
+                                <span
+                                    className={cn(
+                                        'rounded-full px-2.5 py-[3px] text-xs font-bold',
+                                        displayStatus === 'active'
+                                            ? 'bg-[#FDF1DE] text-[#8A5308]'
+                                            : 'bg-[#EEF1F3] text-[#3E5466]',
+                                    )}
+                                >
+                                    {displayStatus === 'active' &&
+                                    record.closingDate !== null
+                                        ? `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`
+                                        : DISPLAY_STATUS_LABELS[displayStatus]}
+                                </span>
+                            }
+                        >
+                            <div className="flex flex-col gap-2.5 px-5 pt-[18px] pb-5">
+                                <div
+                                    role="img"
+                                    aria-label={`Posted ${shortDate(record.createdAt)}${record.closingDate ? `, closes ${shortDate(record.closingDate)}` : ''}`}
+                                    className="relative h-2.5 rounded-[5px] bg-[#E3E9EC]"
+                                >
+                                    <span
+                                        className="absolute inset-y-0 left-0 rounded-[5px]"
+                                        style={{
+                                            width: `${windowPct}%`,
+                                            background:
+                                                displayStatus === 'active'
+                                                    ? '#379F9A'
+                                                    : '#9AA8B3',
+                                        }}
+                                    />
+                                    {displayStatus === 'active' && (
+                                        <span
+                                            className="absolute top-1/2 size-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[#183B56] bg-white"
+                                            style={{ left: `${windowPct}%` }}
+                                        />
+                                    )}
+                                </div>
+                                <div className="flex justify-between text-[13px] text-[#5D7180]">
+                                    <span>
+                                        <b className="block text-[#17334B]">
+                                            {shortDate(record.createdAt)}
+                                        </b>
+                                        Posted
+                                    </span>
+                                    {displayStatus === 'active' && (
+                                        <span className="text-center">
+                                            <b className="block text-[#17334B]">
+                                                {shortDate(todayIso())}
+                                            </b>
+                                            Today
+                                        </span>
+                                    )}
+                                    <span className="text-right">
+                                        <b className="block text-[#17334B]">
+                                            {record.closingDate
+                                                ? shortDate(record.closingDate)
+                                                : 'No date'}
+                                        </b>
+                                        {displayStatus === 'active'
+                                            ? 'Closes'
+                                            : 'Closed'}
+                                    </span>
+                                </div>
+                            </div>
+                        </DetailCard>
+
+                        <DetailCard
+                            title="Agency and contact"
+                            aside={
+                                agency && (
+                                    <Link
+                                        href={agencyShow({ agency: agency.id })}
+                                        className="inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
+                                    >
+                                        Agency
+                                        <ChevronRight
+                                            className="size-4"
+                                            strokeWidth={2}
                                             aria-hidden="true"
                                         />
-                                        Agency
+                                    </Link>
+                                )
+                            }
+                        >
+                            {agency && (
+                                <div className="flex items-center gap-3 border-b border-[#EEF2F4] px-5 py-4">
+                                    <span
+                                        aria-hidden="true"
+                                        className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#EEF1F3] text-sm font-bold text-[#183B56]"
+                                    >
+                                        {getNameInitials(agency.agencyName)}
                                     </span>
-                                    {agency && (
-                                        <Link
-                                            href={agencyShow({
-                                                agency: agency.id,
-                                            })}
-                                            className="text-sm font-medium text-[var(--teal-ink)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
-                                        >
-                                            Open in Agencies
-                                        </Link>
-                                    )}
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                {agency ? (
-                                    <dl>
-                                        <DetailRow label="Agency name">
-                                            <Link
-                                                href={agencyShow({
-                                                    agency: agency.id,
-                                                })}
-                                                className="text-[var(--teal-ink)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
-                                            >
-                                                {agency.agencyName}
-                                            </Link>
-                                        </DetailRow>
-                                        <DetailRow label="Pathway">
-                                            {pathway !== null && (
-                                                <PathwayBadge
-                                                    pathway={pathway}
-                                                />
-                                            )}
-                                        </DetailRow>
-                                        <DetailRow label="DMW licence">
-                                            <span className="tabular-nums">
-                                                {agency.dmwLicenseNumber}
+                                    <span className="min-w-0">
+                                        <b className="block text-[15px] font-semibold text-[#102A43]">
+                                            {agency.agencyName}
+                                        </b>
+                                        <span className="text-[13px] text-[#5D7180]">
+                                            {agency.headquartersCity} ·{' '}
+                                            {agency.pathway === 'landbased'
+                                                ? 'Landbased'
+                                                : 'Seabased'}{' '}
+                                            ·{' '}
+                                            {
+                                                AGENCY_STATUS_LABELS[
+                                                    agencyDisplayStatus(agency)
+                                                ]
+                                            }
+                                        </span>
+                                    </span>
+                                </div>
+                            )}
+                            <div className="px-5 pt-4 pb-5">
+                                <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2.5 text-sm [&_dd]:min-w-0 [&_dd]:break-words [&_dd]:text-[#17334B] [&_dt]:text-[#5D7180]">
+                                    <dt>Contact</dt>
+                                    <dd>
+                                        {record.contactPersonName ?? (
+                                            <span className="text-[#5D7180]">
+                                                Not given
                                             </span>
-                                        </DetailRow>
-                                        <DetailRow label="City">
-                                            {agency.headquartersCity}
-                                        </DetailRow>
-                                        <DetailRow label="Status">
-                                            <StatusPill
-                                                tone={
-                                                    AGENCY_TONE[
-                                                        agencyDisplayStatus(
-                                                            agency,
-                                                        )
-                                                    ]
-                                                }
-                                                dot
+                                        )}
+                                    </dd>
+                                    <dt>Email</dt>
+                                    <dd>
+                                        {record.contactEmail ? (
+                                            <a
+                                                href={`mailto:${record.contactEmail}`}
+                                                className="text-[#102A43]! underline! hover:text-[#1F6F66]!"
                                             >
-                                                {
-                                                    AGENCY_STATUS_LABELS[
-                                                        agencyDisplayStatus(
-                                                            agency,
-                                                        )
-                                                    ]
-                                                }
-                                            </StatusPill>
-                                        </DetailRow>
-                                        <DetailRow label="Added">
-                                            {formatDate(agency.createdAt)}
-                                        </DetailRow>
-                                    </dl>
+                                                {record.contactEmail}
+                                            </a>
+                                        ) : (
+                                            <span className="text-[#5D7180]">
+                                                Not given
+                                            </span>
+                                        )}
+                                    </dd>
+                                    <dt>Phone</dt>
+                                    <dd>
+                                        {record.contactPhone ?? (
+                                            <span className="text-[#5D7180]">
+                                                Not given
+                                            </span>
+                                        )}
+                                    </dd>
+                                    <dt>Posted by</dt>
+                                    <dd>
+                                        {poster?.name ?? '—'}
+                                        {poster && (
+                                            <>
+                                                <br />
+                                                <span className="text-xs text-[#5D7180]">
+                                                    {poster.email}
+                                                </span>
+                                            </>
+                                        )}
+                                    </dd>
+                                </dl>
+                            </div>
+                        </DetailCard>
+
+                        <DetailCard
+                            title="Recent changes"
+                            aside={
+                                <Link
+                                    href={system.auditLog()}
+                                    className="inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
+                                >
+                                    Audit log
+                                    <ChevronRight
+                                        className="size-4"
+                                        strokeWidth={2}
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            }
+                        >
+                            <ol className="px-5 pt-1.5 pb-3.5 text-sm">
+                                {changeLog.map((entry) => (
+                                    <li
+                                        key={entry.id}
+                                        className="grid grid-cols-[64px_1fr] gap-3 border-b border-[#EEF2F4] py-2.5 last:border-b-0"
+                                    >
+                                        <span className="text-xs leading-[1.4] text-[#5D7180]">
+                                            {shortDate(entry.createdAt)}
+                                            {entry.time && (
+                                                <>
+                                                    <br />
+                                                    {entry.time}
+                                                </>
+                                            )}
+                                        </span>
+                                        <span>
+                                            <b className="font-semibold">
+                                                {entry.title}
+                                            </b>
+                                            {entry.note && (
+                                                <>
+                                                    <br />
+                                                    <span className="text-[13px] text-[#5D7180]">
+                                                        {entry.note}
+                                                    </span>
+                                                </>
+                                            )}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ol>
+                        </DetailCard>
+
+                        <section className="min-w-0 rounded-[10px] border border-[#F0C9CB] bg-white">
+                            <h2 className="border-b border-[#F3DADB] px-5 py-4 font-serif text-[17px] font-bold text-[#B0303A]">
+                                Moderation
+                            </h2>
+                            <div className="flex flex-col px-5 pt-1.5 pb-3.5 text-sm">
+                                {displayStatus === 'archived' ? (
+                                    <div className="flex items-center gap-3 py-2.5">
+                                        <span className="min-w-0 flex-1">
+                                            <b className="font-semibold">
+                                                Restore job post
+                                            </b>
+                                            <br />
+                                            <span className="text-[13px] text-[#5D7180]">
+                                                Shows it again where it was
+                                                listed.
+                                            </span>
+                                        </span>
+                                        <Button
+                                            variant="secondary"
+                                            size="md"
+                                            type="button"
+                                            onClick={() =>
+                                                requestAction('restore')
+                                            }
+                                        >
+                                            Restore
+                                        </Button>
+                                    </div>
                                 ) : (
-                                    <p className="text-sm text-[var(--slate)]">
-                                        The Agency this job post belongs to is
-                                        no longer in the console.
-                                    </p>
+                                    <>
+                                        <div className="flex items-center gap-3 border-b border-[#EEF2F4] py-2.5">
+                                            <span className="min-w-0 flex-1">
+                                                <b className="font-semibold">
+                                                    {record.status === 'closed'
+                                                        ? 'Reopen job post'
+                                                        : 'Close job post'}
+                                                </b>
+                                                <br />
+                                                <span className="text-[13px] text-[#5D7180]">
+                                                    {record.status === 'closed'
+                                                        ? 'Takes applications again.'
+                                                        : 'Stops new applications now.'}
+                                                </span>
+                                            </span>
+                                            <Button
+                                                variant="secondary"
+                                                size="md"
+                                                type="button"
+                                                onClick={() =>
+                                                    requestAction(
+                                                        record.status ===
+                                                            'closed'
+                                                            ? 'reopen'
+                                                            : 'close',
+                                                    )
+                                                }
+                                                data-testid="button-job-post-close"
+                                            >
+                                                {record.status === 'closed'
+                                                    ? 'Reopen'
+                                                    : 'Close'}
+                                            </Button>
+                                        </div>
+                                        <div className="flex items-center gap-3 pt-2.5">
+                                            <span className="min-w-0 flex-1">
+                                                <b className="font-semibold">
+                                                    Archive job post
+                                                </b>
+                                                <br />
+                                                <span className="text-[13px] text-[#5D7180]">
+                                                    Hides it everywhere. It can
+                                                    be restored.
+                                                </span>
+                                            </span>
+                                            <Button
+                                                variant="secondary"
+                                                size="md"
+                                                type="button"
+                                                onClick={() =>
+                                                    requestAction('archive')
+                                                }
+                                                data-testid="button-job-post-archive"
+                                            >
+                                                Archive
+                                            </Button>
+                                        </div>
+                                    </>
                                 )}
-                            </CardContent>
-                        </Card>
-                    </div>
-                )}
+                            </div>
+                        </section>
+                    </aside>
+                </div>
             </SystemPage>
 
             {draft && (

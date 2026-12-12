@@ -157,9 +157,9 @@ class ViewController extends Controller
         return Inertia::render('contact');
     }
 
-    public function dashboardCandidates(): Response
+    public function dashboardApplicants(): Response
     {
-        return Inertia::render('dashboard/candidates');
+        return Inertia::render('dashboard/applicants');
     }
 
     /**

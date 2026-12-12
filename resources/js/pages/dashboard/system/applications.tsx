@@ -67,6 +67,8 @@ import * as system from '@/routes/dashboard/system';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
 import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import { show as jobPostShow } from '@/routes/dashboard/system/job-posts';
+import { DetailRow } from '@/components/system/detail-row';
+import { plural } from '@/lib/format';
 
 /**
  * Applications (§4.6).
@@ -163,10 +165,6 @@ const stampFormat = new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
 });
-
-function plural(count: number, noun: string): string {
-    return `${count} ${count === 1 ? noun : `${noun}s`}`;
-}
 
 /** Archived is stored on the record; everything else reads as active. */
 function applicationDisplayStatus(
@@ -265,26 +263,6 @@ function patchApplication(
             entry.id === id ? { ...entry, ...patch } : entry,
         ),
     });
-}
-
-/** One label/value line inside a sheet. */
-function DetailRow({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                {label}
-            </dt>
-            <dd className="min-w-0 text-right text-sm text-[var(--navy)]">
-                {children}
-            </dd>
-        </div>
-    );
 }
 
 /** Space Mono eyebrow for a section inside a sheet. */
@@ -1426,13 +1404,13 @@ export default function SystemApplications() {
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-application-search"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[2_1_300px]"
                             >
                                 <DataTableSearch
                                     id="filter-application-search"
                                     value={q}
                                     onChange={setQ}
-                                    placeholder="Search applicant or job post..."
+                                    placeholder="Search applicant or job post…"
                                     className="w-full"
                                     data-testid="input-search-applications"
                                 />

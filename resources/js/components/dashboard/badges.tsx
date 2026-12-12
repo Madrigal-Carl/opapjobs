@@ -5,7 +5,6 @@ import { STATUS_LABELS, type EffectiveStatus } from '@/data/job-attributes';
 import type { AccountStatus } from '@/types/account';
 import type { Pathway } from '@/types/agency';
 import type { ApplicationStage } from '@/types/application';
-import type { Availability } from '@/types/applicant';
 import {
     INTERVIEW_STATUS_LABELS,
     type InterviewStatusValue,
@@ -32,42 +31,36 @@ const pillToneClasses: Record<
     { container: string; dot: string }
 > = {
     success: {
-        container:
-            'border-transparent bg-[var(--success-soft)] text-[var(--success-ink)]',
-        dot: 'bg-[var(--success)]',
+        container: 'border-transparent bg-[#E2F3EA] text-[#1F7A4D]',
+        dot: 'bg-[#1F8A5B]',
     },
     neutral: {
-        container:
-            'border-transparent bg-[var(--neutral-soft)] text-[var(--neutral-ink)]',
-        dot: 'bg-[var(--neutral-dot)]',
+        container: 'border-transparent bg-[#EEF1F3] text-[#3E5466]',
+        dot: 'bg-[#9AA8B3]',
     },
     warning: {
-        container: 'border-transparent bg-[var(--amber)]/20 text-[var(--navy)]',
-        dot: 'bg-[var(--amber)]',
+        container: 'border-transparent bg-[#FDF5E3] text-[#A86A0C]',
+        dot: 'bg-[#E5A32B]',
     },
     danger: {
-        container:
-            'border-transparent bg-[var(--danger-soft)] text-[var(--danger)]',
-        dot: 'bg-[var(--danger)]',
+        container: 'border-transparent bg-[#FCEDEC] text-[#C4373C]',
+        dot: 'bg-[#C4373C]',
     },
     info: {
-        container:
-            'border-transparent bg-[var(--surface-soft)] text-[var(--navy)]',
-        dot: 'bg-[var(--teal)]',
+        container: 'border-transparent bg-[#E6EBF0] text-[#183B56]',
+        dot: 'bg-[#379F9A]',
     },
     teal: {
-        container:
-            'border-transparent bg-[var(--teal-light)] text-[var(--teal-ink)]',
-        dot: 'bg-[var(--teal)]',
+        container: 'border-transparent bg-[#D9EEEB] text-[#1F6F66]',
+        dot: 'bg-[#379F9A]',
     },
     navy: {
-        container: 'border-transparent bg-[var(--navy)]/10 text-[var(--navy)]',
-        dot: 'bg-[var(--navy)]',
+        container: 'border-transparent bg-[#E6EBF0] text-[#183B56]',
+        dot: 'bg-[#183B56]',
     },
     indigo: {
-        container:
-            'border-transparent bg-[var(--indigo-soft)] text-[var(--navy)]',
-        dot: 'bg-[var(--navy)]/40',
+        container: 'border-transparent bg-[#E3E8F7] text-[#3B4A8F]',
+        dot: 'bg-[#3B4A8F]',
     },
 };
 
@@ -96,8 +89,10 @@ export function StatusPill({
         <Badge
             variant="outline"
             className={cn(
-                'gap-1.5 font-semibold whitespace-nowrap',
-                size === 'sm' ? 'h-5 px-2 text-[11px]' : 'h-6 px-2.5 text-xs',
+                'h-auto gap-1.5 rounded-[5px] font-semibold whitespace-nowrap',
+                size === 'sm'
+                    ? 'px-2 py-0.5 text-[11px]'
+                    : 'px-2.5 py-[3px] text-xs',
                 pillToneClasses[tone].container,
                 className,
             )}
@@ -126,54 +121,47 @@ export function StatusPill({
  * only signal.
  */
 const stageClasses: Record<ApplicationStage, string> = {
-    Reviewed: 'border-transparent bg-[var(--teal)]/15 text-[var(--navy)]',
-    Shortlisted: 'border-transparent bg-[var(--navy)]/5 text-[var(--navy)]',
-    'For Interview':
-        'border-transparent bg-[var(--navy)]/15 text-[var(--navy)]',
-    Endorsed: 'border-transparent bg-[var(--teal)] text-white',
-    'Not Selected':
-        'border-transparent bg-[var(--danger-soft)] text-[var(--danger)]',
-    Pending: 'border-transparent bg-[var(--amber)]/20 text-[var(--navy)]',
+    Pending: 'border-transparent bg-[#FDF5E3] text-[#A86A0C]',
+    Reviewed: 'border-transparent bg-[#D9EEEB] text-[#1F6F66]',
+    Shortlisted: 'border-transparent bg-[#EEF1F3] text-[#3E5466]',
+    'For Interview': 'border-transparent bg-[#E6EBF0] text-[#183B56]',
+    Endorsed: 'border-transparent bg-[#2B8580] text-white',
+    'Not Selected': 'border-transparent bg-[#FCEDEC] text-[#C4373C]',
 };
 
 export function StageBadge({ stage }: { stage: ApplicationStage }) {
     return (
-        <Badge variant="outline" className={stageClasses[stage]}>
+        <Badge
+            variant="outline"
+            className={cn(
+                'h-auto rounded-[5px] px-2.5 py-[3px] text-xs font-semibold',
+                stageClasses[stage],
+            )}
+        >
             {stage}
         </Badge>
     );
 }
 
-export function PathwayBadge({ pathway }: { pathway: Pathway }) {
-    return (
-        <Badge
-            variant="outline"
-            className={
-                pathway === 'landbased'
-                    ? 'border-transparent bg-[var(--navy)]/5 text-[var(--navy)]'
-                    : 'border-transparent bg-[var(--teal)]/15 text-[var(--navy)]'
-            }
-        >
-            {pathway === 'landbased' ? 'Landbased' : 'Seabased'}
-        </Badge>
-    );
-}
-
-export function AvailabilityBadge({
-    availability,
+export function PathwayBadge({
+    pathway,
+    className,
 }: {
-    availability: Availability;
+    pathway: Pathway;
+    className?: string;
 }) {
     return (
         <Badge
             variant="outline"
-            className={
-                availability === 'Available now'
-                    ? 'border-transparent bg-[var(--teal)]/15 text-[var(--navy)]'
-                    : 'border-transparent bg-[var(--navy)]/5 text-[var(--navy)]'
-            }
+            className={cn(
+                'h-auto rounded-[5px] px-2 py-[3px] text-xs font-semibold',
+                pathway === 'landbased'
+                    ? 'border-transparent bg-[#EEF1F3] text-[#3E5466]'
+                    : 'border-transparent bg-[#D9EEEB] text-[#1F6F66]',
+                className,
+            )}
         >
-            {availability}
+            {pathway === 'landbased' ? 'Landbased' : 'Seabased'}
         </Badge>
     );
 }
@@ -182,11 +170,12 @@ export function AccountStatusBadge({ status }: { status: AccountStatus }) {
     return (
         <Badge
             variant="outline"
-            className={
+            className={cn(
+                'h-auto rounded-[5px] px-2.5 py-[3px] text-xs font-semibold',
                 status === 'Active'
-                    ? 'border-transparent bg-[var(--teal)]/15 text-[var(--navy)]'
-                    : 'border-transparent bg-destructive/10 text-destructive'
-            }
+                    ? 'border-transparent bg-[#E2F3EA] text-[#1F7A4D]'
+                    : 'border-transparent bg-[#FCEDEC] text-[#C4373C]',
+            )}
         >
             {status}
         </Badge>
@@ -201,7 +190,7 @@ const statusTone: Record<
     published: 'success',
     expired: 'warning',
     closed: 'danger',
-    archived: 'neutral',
+    archived: 'warning',
 };
 
 export function JobPostStatusBadge({

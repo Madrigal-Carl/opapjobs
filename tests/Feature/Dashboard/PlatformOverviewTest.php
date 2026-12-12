@@ -6,123 +6,97 @@ use App\Models\Application;
 use App\Models\ApplicationStageHistory;
 use App\Models\JobPost;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('the platform overview reports real totals scoped to the admin agency', function () {
+afterEach(fn () => Carbon::setTestNow());
+
+test('the overview reports real numbers scoped to the admin agency', function () {
+    Carbon::setTestNow('2026-06-20 12:00:00');
+
     $agency = Agency::factory()->create();
     $admin = User::factory()->admin()->forAgency($agency)->create();
 
-    $nurse = JobPost::factory()->forPoster($admin)->create(['job_title' => 'Registered Nurse']);
+    $nurse = JobPost::factory()->forPoster($admin)->create(['job_title' => 'Registered Nurse — Riyadh, Saudi Arabia', 'work_location' => 'Riyadh, Saudi Arabia', 'vacant_positions' => 3]);
     $chef = JobPost::factory()->forPoster($admin)->create(['job_title' => 'Sous Chef']);
-    JobPost::factory()->forPoster($admin)->archived()->create(['job_title' => 'Retired Welder']);
 
-    $pending = Application::factory()->for($nurse)->count(3)->create([
-        'submitted_at' => '2026-06-12 09:00:00',
-    ]);
-    Application::factory()->for($chef)->endorsed()->create([
-        'submitted_at' => '2026-06-20 09:00:00',
-    ]);
-    Application::factory()->for($chef)->notSelected()->create([
-        'submitted_at' => '2026-06-20 09:00:00',
-    ]);
+    $pending = Application::factory()->for($nurse)->count(3)->create(['submitted_at' => '2026-06-12 09:00:00']);
+    Application::factory()->for($nurse)->endorsed()->create(['submitted_at' => '2026-06-15 09:00:00']);
+    Application::factory()->for($chef)->notSelected()->create(['submitted_at' => '2026-06-18 09:00:00']);
 
-    // Stage movement is dated from the history table, not from the day
-    // the application arrived — this one lands on its own day.
+    // A rejected application still counts up to the furthest stage it reached.
     ApplicationStageHistory::create([
-        'application_id' => $pending->first()->id,
+        'application_id' => Application::query()->where('stage', ApplicationStage::NotSelected)->value('id'),
         'from_stage' => ApplicationStage::Pending,
-        'to_stage' => ApplicationStage::Reviewed,
+        'to_stage' => ApplicationStage::Shortlisted,
         'changed_by_user_id' => $admin->id,
-        'created_at' => '2026-06-13 10:00:00',
+        'created_at' => '2026-06-19 10:00:00',
     ]);
+
+    // Another agency's application never reaches this overview.
+    Application::factory()->create(['submitted_at' => '2026-06-19 09:00:00']);
 
     $this->actingAs($admin)
-        ->get(route('dashboard.overview'))
+        ->get(route('dashboard.overview', ['period' => 7]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard/overview/platform')
-            ->where('platformOverview.summary', [
-                'total_jobs' => 3,
-                'active_jobs' => 2,
-                'total_applications' => 5,
-                'stage_counts' => [
-                    'Pending' => 3,
-                    'Reviewed' => 0,
-                    'Shortlisted' => 0,
-                    'For Interview' => 0,
-                    'Endorsed' => 1,
-                    'Not Selected' => 1,
-                ],
-                'conversion_rate' => 20,
+            ->where('overview.is_admin', true)
+            ->where('overview.period', 7)
+            ->where('overview.kpis.new_applications', 3)
+            ->has('overview.trend', 7)
+            ->where('overview.funnel', [
+                'applied' => 2,
+                'reviewed' => 2,
+                'shortlisted' => 2,
+                'interviewed' => 1,
+                'endorsed' => 1,
             ])
-            ->where('platformOverview.range', [
-                'start' => '2026-06-12',
-                'end' => '2026-06-20',
-            ])
-            ->where('platformOverview.top_jobs', [
-                ['id' => $nurse->id, 'title' => 'Registered Nurse', 'applicants' => 3],
-                ['id' => $chef->id, 'title' => 'Sous Chef', 'applicants' => 2],
-            ])
-            ->where('platformOverview.days', [
-                ['date' => '2026-06-12', 'applications' => 3, 'reviewed' => 0, 'interview' => 0, 'hired' => 0],
-                ['date' => '2026-06-13', 'applications' => 0, 'reviewed' => 1, 'interview' => 0, 'hired' => 0],
-                ['date' => '2026-06-20', 'applications' => 2, 'reviewed' => 0, 'interview' => 0, 'hired' => 0],
-            ])
+            ->has('overview.queue', 3)
+            ->where('overview.queue.0.id', $pending->first()->id)
+            ->where('overview.queue.0.job', 'Registered Nurse')
+            ->where('overview.queue.0.place', 'Riyadh')
+            ->has('overview.open_jobs', 2)
+            ->has('overview.team.members', 1)
+            ->where('overview.rating.total', 0)
         );
 });
 
-test('another agency job posts and applications never reach the platform overview', function () {
-    $admin = User::factory()->admin()->forAgency(Agency::factory()->create())->create();
-
-    JobPost::factory()->forPoster($admin)->count(2)->create();
-    Application::factory()->count(4)->create();
-
-    $this->actingAs($admin)
+test('agency staff get the overview without team or rating', function () {
+    $this->actingAs(User::factory()->agency()->create())
         ->get(route('dashboard.overview'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('platformOverview.summary.total_jobs', 2)
-            ->where('platformOverview.summary.total_applications', 0)
-            ->where('platformOverview.top_jobs', [])
-            ->where('platformOverview.range', null)
-        );
+            ->component('dashboard/overview/hiring')
+            ->where('overview.is_admin', false)
+            ->where('overview.team', null)
+            ->where('overview.rating', null));
 });
 
-test('an overview with no submissions yet reports zeros and a null range', function () {
-    $admin = User::factory()->admin()->forAgency(Agency::factory()->create())->create();
-    JobPost::factory()->forPoster($admin)->create();
-
-    $this->actingAs($admin)
-        ->get(route('dashboard.overview'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('platformOverview.summary', [
-                'total_jobs' => 1,
-                'active_jobs' => 1,
-                'total_applications' => 0,
-                'stage_counts' => [
-                    'Pending' => 0,
-                    'Reviewed' => 0,
-                    'Shortlisted' => 0,
-                    'For Interview' => 0,
-                    'Endorsed' => 0,
-                    'Not Selected' => 0,
-                ],
-                'conversion_rate' => 0,
-            ])
-            ->where('platformOverview.days', [])
-            ->where('platformOverview.range', null)
-        );
+test('an unknown period falls back to 30 days', function () {
+    $this->actingAs(User::factory()->admin()->forAgency(Agency::factory()->create())->create())
+        ->get(route('dashboard.overview', ['period' => 12]))
+        ->assertInertia(fn (Assert $page) => $page->where('overview.period', 30)->has('overview.trend', 30));
 });
 
-test('the hiring and system overviews keep their reference data', function (string $role, string $component) {
-    $this->actingAs(User::factory()->{$role}()->create())
+test('the superadmin platform overview counts every agency, user, post and application', function () {
+    $agency = Agency::factory()->create(['verified_at' => now()]);
+    Agency::factory()->create(['suspended_at' => now(), 'verified_at' => null]);
+    $poster = User::factory()->agency()->forAgency($agency)->create();
+    $post = JobPost::factory()->forPoster($poster)->create();
+    Application::factory()->for($post)->pending()->create();
+    Application::factory()->for($post)->endorsed()->create();
+
+    $this->actingAs(User::factory()->superadmin()->create())
         ->get(route('dashboard.overview'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component($component)
-            ->missing('platformOverview'));
-})->with([
-    'hiring' => ['agency', 'dashboard/overview/hiring'],
-    'system' => ['superadmin', 'dashboard/overview/system'],
-]);
+            ->component('dashboard/overview/system')
+            ->where('overview.agencies', ['total' => 2, 'active' => 1, 'suspended' => 1])
+            ->where('overview.job_posts.total', 1)
+            ->where('overview.applications.total', 2)
+            ->where('overview.applications.hired', 1)
+            ->where('overview.applications.stages.pending', 1)
+            ->where('overview.attention.unverified_agencies', 1)
+            ->has('overview.agency_rows', 2));
+});

@@ -5,14 +5,13 @@ import {
     CalendarCheck,
     Eye,
     Pencil,
-    Route as RouteIcon,
+    SlidersHorizontal,
     SearchX,
     Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
-import { PathwayBadge, StatusPill } from '@/components/dashboard/badges';
+import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
@@ -28,28 +27,14 @@ import {
 } from '@/components/dashboard/data-table';
 import { BulkBar } from '@/components/system/bulk-bar';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
-import {
-    EntitySheet,
-    SheetSaveActions,
-} from '@/components/system/entity-sheet';
-import { TextAreaField, TextField } from '@/components/system/form-text-field';
 import { SystemPageHeader } from '@/components/system/system-page-header';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { useFormChanges } from '@/hooks/use-form-changes';
+import { Select } from '@/components/ui/select';
 import { useRowSelection } from '@/hooks/use-row-selection';
 import {
     commitSystemChange,
-    popAuditEntry,
     updateSystemState,
     useSystemState,
     type SystemState,
@@ -63,6 +48,9 @@ import {
 import * as system from '@/routes/dashboard/system';
 import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import type { Pathway } from '@/types/agency';
+import { ApplicantEditSheet } from '@/components/system/applicant-edit-sheet';
+import { plural } from '@/lib/format';
+import { offerUndo, pathwayLabel } from '@/data/system/helpers';
 
 /**
  * Applicants, all candidates in one list (§9.1).
@@ -143,14 +131,6 @@ const SORT_OPTIONS = [
     { value: 'applications', label: 'Most applications' },
 ];
 
-function pathwayLabel(pathway: Pathway): string {
-    return pathway === 'landbased' ? 'Land-based' : 'Sea-based';
-}
-
-function plural(count: number, noun: string): string {
-    return `${count} ${count === 1 ? noun : `${noun}s`}`;
-}
-
 function applicantStatus(
     profile: ApplicantProfileRecord,
     account: UserRecord | null,
@@ -204,20 +184,6 @@ function skillsLine(state: SystemState, userId: number): string {
         .join(' · ');
 }
 
-/** Success toast with a six-second Undo that also drops the audit row. */
-function offerUndo(message: string, revert: () => void): void {
-    toast.success(message, {
-        duration: 6000,
-        action: {
-            label: 'Undo',
-            onClick: () => {
-                revert();
-                popAuditEntry();
-            },
-        },
-    });
-}
-
 type PendingAction =
     | { kind: 'archive' | 'restore'; row: ApplicantRow }
     | { kind: 'bulk-archive'; rows: ApplicantRow[] };
@@ -269,325 +235,11 @@ function mutateArchive(account: UserRecord, verb: 'archive' | 'restore'): void {
     );
 }
 
-type ApplicantDraft = {
-    headline: string;
-    phoneNumber: string;
-    currentLocation: string;
-    professionalSummary: string;
-    availability: Availability | 'none';
-    preferredPathway: Pathway | 'none';
-};
-
-type ApplicantErrors = Partial<Record<keyof ApplicantDraft, string>>;
-
-function toDraft(profile: ApplicantProfileRecord): ApplicantDraft {
-    return {
-        headline: profile.headline ?? '',
-        phoneNumber: profile.phoneNumber ?? '',
-        currentLocation: profile.currentLocation ?? '',
-        professionalSummary: profile.professionalSummary ?? '',
-        availability: profile.availability ?? 'none',
-        preferredPathway: profile.preferredPathway ?? 'none',
-    };
-}
-
-function validateDraft(draft: ApplicantDraft): ApplicantErrors {
-    const errors: ApplicantErrors = {};
-
-    if (draft.headline.trim() === '') {
-        errors.headline = 'Enter a headline.';
-    }
-
-    if (draft.headline.trim().length > 160) {
-        errors.headline = 'Keep the headline under 160 characters.';
-    }
-
-    if (
-        draft.phoneNumber.trim() !== '' &&
-        draft.phoneNumber.replace(/\D/g, '').length < 7
-    ) {
-        errors.phoneNumber =
-            'Enter at least 7 digits, or leave the phone empty.';
-    }
-
-    if (draft.professionalSummary.length > 2_000) {
-        errors.professionalSummary = 'Keep the summary under 2,000 characters.';
-    }
-
-    return errors;
-}
-
-/** Pairs the editable fields with their labels for the audit diff. */
-const EDIT_FIELDS: { key: keyof ApplicantDraft; label: string }[] = [
-    { key: 'headline', label: 'Headline' },
-    { key: 'phoneNumber', label: 'Phone' },
-    { key: 'currentLocation', label: 'Location' },
-    { key: 'professionalSummary', label: 'Summary' },
-    { key: 'availability', label: 'Availability' },
-    { key: 'preferredPathway', label: 'Preferred pathway' },
-];
-
-/** Readable before/after values for the audit diff. */
-function auditValue(
-    key: keyof ApplicantDraft,
-    value: ApplicantDraft[keyof ApplicantDraft],
-): string | null {
-    if (value === 'none') {
-        return null;
-    }
-
-    if (key === 'availability' && value !== 'all') {
-        return AVAILABILITY_LABELS[value as Availability];
-    }
-
-    if (key === 'preferredPathway' && value !== 'all') {
-        return pathwayLabel(value as Pathway);
-    }
-
-    const text = String(value).trim();
-
-    return text === '' ? null : text;
-}
-
 /**
  * Create/edit sheet for one applicant, with dirty tracking and inline
  * errors. Mounted only while open and keyed by user id, so the form hook
  * always starts from the record's current values.
  */
-function ApplicantEditSheet({
-    profile,
-    subjectLabel,
-    onClose,
-}: {
-    profile: ApplicantProfileRecord;
-    subjectLabel: string;
-    onClose: () => void;
-}) {
-    const form = useFormChanges<ApplicantDraft>(toDraft(profile));
-    const [errors, setErrors] = useState<ApplicantErrors>({});
-
-    const clearError = (key: keyof ApplicantErrors) => {
-        setErrors((current) =>
-            current[key] === undefined
-                ? current
-                : { ...current, [key]: undefined },
-        );
-    };
-
-    function save() {
-        const found = validateDraft(form.values);
-
-        setErrors(found);
-
-        if (Object.keys(found).length > 0) {
-            return;
-        }
-
-        const original = toDraft(profile);
-
-        const changes = EDIT_FIELDS.filter(
-            (field) => form.values[field.key] !== original[field.key],
-        ).map((field) => ({
-            field: field.label,
-            from: auditValue(field.key, original[field.key]),
-            to: auditValue(field.key, form.values[field.key]),
-        }));
-
-        if (changes.length === 0) {
-            onClose();
-            return;
-        }
-
-        const headline = form.values.headline.trim() || null;
-        const phoneNumber = form.values.phoneNumber.trim() || null;
-        const currentLocation = form.values.currentLocation.trim() || null;
-        const professionalSummary =
-            form.values.professionalSummary.trim() || null;
-        const availability =
-            form.values.availability === 'none'
-                ? null
-                : form.values.availability;
-        const preferredPathway =
-            form.values.preferredPathway === 'none'
-                ? null
-                : form.values.preferredPathway;
-
-        commitSystemChange({
-            action: 'update',
-            subjectType: 'applicant',
-            subjectId: profile.userId,
-            subjectLabel,
-            changes,
-            apply: (current) => ({
-                ...current,
-                applicantProfiles: current.applicantProfiles.map((entry) =>
-                    entry.userId === profile.userId
-                        ? {
-                              ...entry,
-                              headline,
-                              phoneNumber,
-                              currentLocation,
-                              professionalSummary,
-                              availability,
-                              preferredPathway,
-                          }
-                        : entry,
-                ),
-            }),
-        });
-
-        offerUndo(`Changes to “${subjectLabel}” saved.`, () => {
-            updateSystemState((current) => ({
-                ...current,
-                applicantProfiles: current.applicantProfiles.map((entry) =>
-                    entry.userId === profile.userId
-                        ? {
-                              ...entry,
-                              headline: profile.headline,
-                              phoneNumber: profile.phoneNumber,
-                              currentLocation: profile.currentLocation,
-                              professionalSummary: profile.professionalSummary,
-                              availability: profile.availability,
-                              preferredPathway: profile.preferredPathway,
-                          }
-                        : entry,
-                ),
-            }));
-        });
-
-        onClose();
-    }
-
-    return (
-        <EntitySheet
-            open
-            onOpenChange={(open) => {
-                if (!open) {
-                    onClose();
-                }
-            }}
-            title="Edit applicant"
-            description="What Agencies see on the candidate directory, and how to reach the applicant."
-            data-testid="sheet-applicant-edit"
-            footer={
-                <SheetSaveActions
-                    onCancel={onClose}
-                    onSave={save}
-                    saveLabel="Save changes"
-                    saveDisabled={!form.isDirty}
-                    data-testid="sheet-save-applicant"
-                />
-            }
-        >
-            <TextField
-                id="edit-applicant-headline"
-                label="Headline"
-                required
-                value={form.values.headline}
-                onChange={(value) => {
-                    form.setValue('headline', value);
-                    clearError('headline');
-                }}
-                error={errors.headline}
-                data-testid="input-edit-applicant-headline"
-            />
-            <div className="grid gap-5 sm:grid-cols-2">
-                <TextField
-                    id="edit-applicant-phone"
-                    label="Phone"
-                    type="tel"
-                    value={form.values.phoneNumber}
-                    onChange={(value) => {
-                        form.setValue('phoneNumber', value);
-                        clearError('phoneNumber');
-                    }}
-                    error={errors.phoneNumber}
-                />
-                <TextField
-                    id="edit-applicant-location"
-                    label="Current location"
-                    value={form.values.currentLocation}
-                    onChange={(value) => {
-                        form.setValue('currentLocation', value);
-                        clearError('currentLocation');
-                    }}
-                />
-            </div>
-            <TextAreaField
-                id="edit-applicant-summary"
-                label="Professional summary"
-                value={form.values.professionalSummary}
-                onChange={(value) => {
-                    form.setValue('professionalSummary', value);
-                    clearError('professionalSummary');
-                }}
-                error={errors.professionalSummary}
-                maxLength={2_000}
-                hint="Plain text."
-            />
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="edit-applicant-availability">
-                    Availability
-                </Label>
-                <Select
-                    value={form.values.availability}
-                    onValueChange={(next) =>
-                        form.setValue(
-                            'availability',
-                            next as ApplicantDraft['availability'],
-                        )
-                    }
-                >
-                    <SelectTrigger
-                        id="edit-applicant-availability"
-                        data-testid="select-edit-applicant-availability"
-                    >
-                        <SelectValue placeholder="Any availability" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {AVAILABILITY_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="edit-applicant-pathway">
-                    Preferred pathway
-                </Label>
-                <Select
-                    value={form.values.preferredPathway}
-                    onValueChange={(next) =>
-                        form.setValue(
-                            'preferredPathway',
-                            next as ApplicantDraft['preferredPathway'],
-                        )
-                    }
-                >
-                    <SelectTrigger
-                        id="edit-applicant-pathway"
-                        data-testid="select-edit-applicant-pathway"
-                    >
-                        <SelectValue placeholder="No preference" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {PATHWAY_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                <p className="text-xs text-[var(--slate)]">
-                    Used to file the applicant under Land-based or Sea-based job
-                    posts.
-                </p>
-            </div>
-        </EntitySheet>
-    );
-}
 
 export default function SystemApplicants() {
     const state = useSystemState();
@@ -598,6 +250,12 @@ export default function SystemApplicants() {
     const [availability, setAvailability] = useState<AvailabilityFilter>('all');
     const [status, setStatus] = useState<StatusFilter>('all');
     const [sort, setSort] = useState<SortKey>('name');
+    const [moreFilters, setMoreFilters] = useState(false);
+    const extraFilterCount = [
+        pathway !== 'all',
+        availability !== 'all',
+        sort !== 'name',
+    ].filter(Boolean).length;
     const [page, setPage] = useState(1);
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [editId, setEditId] = useState<number | null>(null);
@@ -696,12 +354,6 @@ export default function SystemApplicants() {
             }).length,
             availableNow: live.filter(
                 (profile) => profile.availability === 'immediately',
-            ).length,
-            landbased: live.filter(
-                (profile) => profile.preferredPathway === 'landbased',
-            ).length,
-            seabased: live.filter(
-                (profile) => profile.preferredPathway === 'seabased',
             ).length,
             archived: state.applicantProfiles.length - live.length,
         };
@@ -810,7 +462,7 @@ export default function SystemApplicants() {
             return {
                 title: `Archive ${targets.length} applicants?`,
                 description:
-                    'They leave the candidate directory straight away.',
+                    'They leave the applicant directory straight away.',
                 consequences: [
                     plural(apps, 'application') +
                         ' stay attached to their job posts.',
@@ -831,7 +483,7 @@ export default function SystemApplicants() {
         if (kind === 'archive') {
             return {
                 title: 'Archive this applicant?',
-                description: `“${name}” disappears from the candidate directory straight away.`,
+                description: `“${name}” disappears from the applicant directory straight away.`,
                 consequences: [
                     plural(apps, 'application') +
                         ' stay attached to their job posts and keep the stage they already have.',
@@ -846,7 +498,7 @@ export default function SystemApplicants() {
 
         return {
             title: 'Restore this applicant?',
-            description: `“${name}” returns to the candidate directory and every picker.`,
+            description: `“${name}” returns to the applicant directory and every picker.`,
             consequences: [
                 plural(apps, 'application') + ' need no change of their own.',
                 `Their ${docs} documents become visible again.`,
@@ -951,19 +603,6 @@ export default function SystemApplicants() {
             ),
         },
         {
-            key: 'pathway',
-            header: 'Pathway',
-            width: '130px',
-            cell: (row) =>
-                row.profile.preferredPathway === null ? (
-                    <span className="text-xs text-[var(--slate)]">
-                        No preference
-                    </span>
-                ) : (
-                    <PathwayBadge pathway={row.profile.preferredPathway} />
-                ),
-        },
-        {
             key: 'profile',
             header: 'Skills / headline',
             cell: (row) => {
@@ -1025,7 +664,7 @@ export default function SystemApplicants() {
             <SystemPage>
                 <SystemPageHeader
                     title="Applicants"
-                    subtitle="Every candidate on the platform, with their pathway, availability and applications."
+                    subtitle="Every candidate on the platform, with their skills, availability and applications."
                     data-testid="header-applicants"
                 />
 
@@ -1045,14 +684,6 @@ export default function SystemApplicants() {
                         icon={CalendarCheck}
                         tone="teal"
                         data-testid="kpi-applicants-available"
-                    />
-                    <KpiCard
-                        label="Pathway split"
-                        value={`${stats.landbased} / ${stats.seabased}`}
-                        caption="Land-based / Sea-based"
-                        icon={RouteIcon}
-                        tone="violet"
-                        data-testid="kpi-applicants-pathways"
                     />
                     <KpiCard
                         label="Archived"
@@ -1161,41 +792,15 @@ export default function SystemApplicants() {
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-applicant-search"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[2_1_300px]"
                             >
                                 <DataTableSearch
                                     id="filter-applicant-search"
                                     value={q}
                                     onChange={setQ}
-                                    placeholder="Search applicants by name, email or headline..."
+                                    placeholder="Search applicants by name, email or skill"
                                     className="w-full"
                                     data-testid="input-search-applicants"
-                                />
-                            </DataTableField>
-                            <DataTableField
-                                label="Pathway"
-                                htmlFor="filter-applicant-pathway"
-                            >
-                                <DataTableSelect<PathwayFilter>
-                                    id="filter-applicant-pathway"
-                                    value={pathway}
-                                    onValueChange={setPathway}
-                                    options={PATHWAY_OPTIONS}
-                                    ariaLabel="Filter by pathway"
-                                    data-testid="select-applicant-pathway"
-                                />
-                            </DataTableField>
-                            <DataTableField
-                                label="Availability"
-                                htmlFor="filter-applicant-availability"
-                            >
-                                <DataTableSelect<AvailabilityFilter>
-                                    id="filter-applicant-availability"
-                                    value={availability}
-                                    onValueChange={setAvailability}
-                                    options={AVAILABILITY_OPTIONS}
-                                    ariaLabel="Filter by availability"
-                                    data-testid="select-applicant-availability"
                                 />
                             </DataTableField>
                             <DataTableField
@@ -1211,23 +816,78 @@ export default function SystemApplicants() {
                                     data-testid="select-applicant-status"
                                 />
                             </DataTableField>
-                            <DataTableField
-                                label="Sort by"
-                                htmlFor="filter-applicant-sort"
+                            <Button
+                                variant="secondary"
+                                size="md"
+                                className="self-end"
+                                type="button"
+                                aria-expanded={moreFilters}
+                                aria-controls="applicants-more-filters"
+                                onClick={() => setMoreFilters((open) => !open)}
+                                data-testid="button-more-filters"
                             >
-                                <DataTableSelect<SortKey>
-                                    id="filter-applicant-sort"
-                                    value={sort}
-                                    onValueChange={setSort}
-                                    options={SORT_OPTIONS}
-                                    ariaLabel="Sort applicants"
-                                    data-testid="select-applicant-sort"
+                                <SlidersHorizontal
+                                    className="size-4"
+                                    strokeWidth={2}
+                                    aria-hidden="true"
                                 />
-                            </DataTableField>
+                                More filters
+                                {extraFilterCount > 0 && (
+                                    <span className="rounded-full bg-[#EEF2F4] px-2 text-[13px] font-semibold">
+                                        {extraFilterCount}
+                                    </span>
+                                )}
+                            </Button>
                             <DataTableRefreshButton
                                 onClick={resetFilters}
                                 data-testid="button-refresh-applicants"
                             />
+                            {moreFilters && (
+                                <div
+                                    id="applicants-more-filters"
+                                    className="flex basis-full flex-wrap items-end gap-3"
+                                >
+                                    <DataTableField
+                                        label="Pathway"
+                                        htmlFor="filter-applicant-pathway"
+                                    >
+                                        <DataTableSelect<PathwayFilter>
+                                            id="filter-applicant-pathway"
+                                            value={pathway}
+                                            onValueChange={setPathway}
+                                            options={PATHWAY_OPTIONS}
+                                            ariaLabel="Filter by pathway"
+                                            data-testid="select-applicant-pathway"
+                                        />
+                                    </DataTableField>
+                                    <DataTableField
+                                        label="Availability"
+                                        htmlFor="filter-applicant-availability"
+                                    >
+                                        <DataTableSelect<AvailabilityFilter>
+                                            id="filter-applicant-availability"
+                                            value={availability}
+                                            onValueChange={setAvailability}
+                                            options={AVAILABILITY_OPTIONS}
+                                            ariaLabel="Filter by availability"
+                                            data-testid="select-applicant-availability"
+                                        />
+                                    </DataTableField>
+                                    <DataTableField
+                                        label="Sort by"
+                                        htmlFor="filter-applicant-sort"
+                                    >
+                                        <DataTableSelect<SortKey>
+                                            id="filter-applicant-sort"
+                                            value={sort}
+                                            onValueChange={setSort}
+                                            options={SORT_OPTIONS}
+                                            ariaLabel="Sort applicants"
+                                            data-testid="select-applicant-sort"
+                                        />
+                                    </DataTableField>
+                                </div>
+                            )}
                         </DataTableToolbar>
                     }
                     pagination={{

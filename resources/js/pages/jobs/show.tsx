@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, Check, Info, ShieldCheck } from 'lucide-react';
+import { Check, ChevronLeft, Info, ShieldCheck } from 'lucide-react';
 import { JobDetailPanel } from '@/components/applicant/job-detail-panel';
 import { JobListingCard } from '@/components/site/job-listing-card';
 import { ApplicantScope } from '@/components/applicant/applicant-scope';
@@ -76,74 +76,92 @@ function JobShowContent({
             </Head>
 
             <section className="job-detail-page-section">
-                <div className="shell">
+                <div className="mx-auto flex max-w-[1104px] flex-col gap-6 px-[clamp(16px,4vw,32px)]">
                     <a
-                        className="job-detail-back-link"
+                        className="inline-flex min-h-11 items-center gap-1 self-start text-[13px] font-bold text-[#1F6F66] hover:text-[#102A43]"
                         href={jobsIndex.url()}
                         data-testid="link-job-back"
                     >
-                        <ArrowLeft size={15} aria-hidden="true" /> Back to
+                        <ChevronLeft size={16} aria-hidden="true" /> Back to
                         verified jobs
                     </a>
 
-                    <div className="job-detail-page-content">
-                        <JobDetailPanel
-                            job={job}
-                            isSaved={isSaved(job.id)}
-                            onToggleSaved={() => toggleSaved(job.id)}
-                            applyHref={applyHref}
-                            isApplied={applied}
-                            isClosed={isClosed}
-                            listedBy={
-                                <ListedBy
-                                    agency={agency}
-                                    contact={job.contact}
-                                />
-                            }
-                        />
+                    <JobDetailPanel
+                        job={job}
+                        isSaved={isSaved(job.id)}
+                        onToggleSaved={() => toggleSaved(job.id)}
+                        applyHref={applyHref}
+                        isApplied={applied}
+                        isClosed={isClosed}
+                        listedBy={
+                            <ListedBy agency={agency} contact={job.contact} />
+                        }
+                        notice={
+                            <>
+                                {isClosed && (
+                                    <p
+                                        className="m-0 flex items-start gap-2.5 rounded-lg bg-[#ECEEF2] px-[18px] py-4 text-[15px] text-[#4B5B6B]"
+                                        role="status"
+                                        data-testid="status-job-closed"
+                                    >
+                                        <Info
+                                            size={18}
+                                            className="mt-0.5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        This job post has closed and is no
+                                        longer accepting applications. Your
+                                        application stays in your My Jobs list.
+                                    </p>
+                                )}
 
-                        {isClosed && (
-                            <p
-                                className="job-closed-notice"
-                                role="status"
-                                data-testid="status-job-closed"
-                            >
-                                <Info size={15} aria-hidden="true" />
-                                This job post has closed and is no longer
-                                accepting applications. Your application stays
-                                in your My Jobs list.
-                            </p>
-                        )}
+                                {!isClosed && applied && (
+                                    <p
+                                        className="m-0 flex items-start gap-2.5 rounded-lg bg-[#D9EEEB] px-[18px] py-4 text-[15px] text-[#1F6F66]"
+                                        role="status"
+                                        data-testid="status-job-applied"
+                                    >
+                                        <Check
+                                            size={18}
+                                            className="mt-0.5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <span>
+                                            You have already applied to this
+                                            role. Track it from{' '}
+                                            <Link
+                                                className="font-bold underline"
+                                                href={applications.url()}
+                                            >
+                                                My Jobs
+                                            </Link>
+                                            .
+                                        </span>
+                                    </p>
+                                )}
 
-                        {!isClosed && applied && (
-                            <p
-                                className="job-applied-notice"
-                                role="status"
-                                data-testid="status-job-applied"
-                            >
-                                <Check size={15} aria-hidden="true" />
-                                You have already applied to this role. Track it
-                                from{' '}
-                                <Link href={applications.url()}>My Jobs</Link>.
-                            </p>
-                        )}
-
-                        {job.employerHidden && (
-                            <p
-                                className="job-manpooling-note"
-                                data-testid="job-manpooling-note"
-                            >
-                                <ShieldCheck size={15} aria-hidden="true" />
-                                <span>
-                                    This is a manpooling vacancy. The hiring
-                                    company is not named here — you apply and
-                                    are placed through{' '}
-                                    <strong>{job.agency}</strong>, the
-                                    accredited agency that posted it.
-                                </span>
-                            </p>
-                        )}
-                    </div>
+                                {job.employerHidden && (
+                                    <p
+                                        className="m-0 flex items-start gap-2.5 rounded-lg bg-[#FDF5E3] px-[18px] py-4 text-[15px] text-[#17334B]"
+                                        data-testid="job-manpooling-note"
+                                    >
+                                        <ShieldCheck
+                                            size={18}
+                                            className="mt-0.5 shrink-0 text-[#A86A0C]"
+                                            aria-hidden="true"
+                                        />
+                                        <span>
+                                            This is a manpooling vacancy. The
+                                            hiring company is not named here —
+                                            you apply and are placed through{' '}
+                                            <strong>{job.agency}</strong>, the
+                                            accredited agency that posted it.
+                                        </span>
+                                    </p>
+                                )}
+                            </>
+                        }
+                    />
                 </div>
             </section>
 

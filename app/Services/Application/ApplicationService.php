@@ -57,7 +57,17 @@ class ApplicationService
         return $this->applications->findVisibleOrFail($user, $id);
     }
 
-    public function proceed(User $user, int $id, string $ipAddress): ApplicationStage
+    /**
+     * The applications either side of this one in the default (newest first) list.
+     *
+     * @return array{previous: int|null, next: int|null}
+     */
+    public function neighbours(User $user, Application $application): array
+    {
+        return $this->applications->neighbourIds($user, $application);
+    }
+
+    public function proceed(User $user, int $id, string $ipAddress, ?string $note = null): ApplicationStage
     {
         $application = $this->applications->findVisibleForUpdate($user, $id);
         $next = $application->stage->next();
@@ -71,7 +81,7 @@ class ApplicationService
             throw IllegalApplicationTransitionException::interviewRequired();
         }
 
-        return $this->transition($application, $user, $next, null, $ipAddress);
+        return $this->transition($application, $user, $next, $note, $ipAddress);
     }
 
     /**

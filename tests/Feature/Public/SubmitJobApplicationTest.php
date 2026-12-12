@@ -61,6 +61,27 @@ test('a job without screening questions accepts an application without answers',
     expect(Application::sole()->cover_letter)->toBeNull();
 });
 
+test('an uploaded cover letter file is sent with the application but kept off the profile', function () {
+    Storage::fake('local');
+    $user = User::factory()->applicant()->create();
+    $post = PublicCatalog::post(PublicCatalog::agency());
+
+    $this->actingAs($user)->post("/job/{$post->id}/apply", [
+        'resume_document_id' => submissionResume($user)->id,
+        'cover_letter_file' => UploadedFile::fake()->create('letter.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+    ])->assertRedirect(route('jobs.apply', $post->id))->assertSessionHasNoErrors();
+
+    $document = Application::sole()->supportingDocuments->sole();
+    expect($document->original_file_name)->toBe('letter.docx');
+    expect($document->pivot->requirement_name)->toBe('Cover letter');
+    Storage::disk('local')->assertExists($document->storage_path);
+
+    $this->post("/job/{$post->id}/apply", [
+        'resume_document_id' => $user->documents()->first()->id,
+        'cover_letter_file' => UploadedFile::fake()->create('letter.html', 10, 'text/html'),
+    ])->assertSessionHasErrors('cover_letter_file');
+});
+
 test('required PDFs are saved with their requirement names and are available only on that application', function () {
     Storage::fake('local');
     $user = User::factory()->applicant()->create();

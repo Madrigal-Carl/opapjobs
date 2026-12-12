@@ -18,10 +18,10 @@ type DataTablePaginationProps = {
 };
 
 const controlClasses =
-    'flex size-8 items-center justify-center rounded-md border border-[var(--line)] bg-white text-sm font-medium text-[var(--navy)] transition-colors hover:bg-[var(--surface-soft)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none disabled:pointer-events-none disabled:text-[var(--neutral-dot)]';
+    'flex size-9 items-center justify-center rounded-md border border-[#DBE3E5] bg-white text-[15px] text-[#17334B] transition-colors hover:bg-[#F4F7F8] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none disabled:pointer-events-none disabled:text-[#9AA8B3]';
 
 const activeClasses =
-    'border-[var(--navy-deep)] bg-[var(--navy-deep)] text-white hover:bg-[var(--navy-deep)]';
+    'border-[#102A43] bg-[#102A43] font-semibold text-white hover:bg-[#102A43]';
 
 /**
  * Centered pagination strip for a dashboard table card: 32x32 buttons
@@ -58,7 +58,7 @@ export function DataTablePagination({
         const classes = cn(
             controlClasses,
             options.active && activeClasses,
-            options.disabled && 'opacity-60',
+            options.disabled && 'text-[#9AA8B3]',
         );
 
         if (getPageHref && !options.disabled) {
@@ -98,7 +98,7 @@ export function DataTablePagination({
     return (
         <nav
             className={cn(
-                'flex items-center justify-center gap-1.5 px-5 py-4',
+                'flex items-center justify-center gap-1.5 px-4 py-3.5',
                 className,
             )}
             aria-label={label}
@@ -108,7 +108,11 @@ export function DataTablePagination({
                 'prev',
                 'Previous page',
                 `${testIdPrefix}-prev`,
-                <ChevronLeft className="size-4" aria-hidden="true" />,
+                <ChevronLeft
+                    className="size-3.5"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                />,
                 { disabled: isFirst },
             )}
             {items.map((item, index) =>
@@ -136,7 +140,11 @@ export function DataTablePagination({
                 'next',
                 'Next page',
                 `${testIdPrefix}-next`,
-                <ChevronRight className="size-4" aria-hidden="true" />,
+                <ChevronRight
+                    className="size-3.5"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                />,
                 { disabled: isLast },
             )}
         </nav>

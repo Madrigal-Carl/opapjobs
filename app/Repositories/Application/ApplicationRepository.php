@@ -20,6 +20,24 @@ class ApplicationRepository
         return Application::query()->visibleTo($user)->with($this->detailRelations())->findOrFail($id);
     }
 
+    /**
+     * The applications either side of this one in the default (newest first) list.
+     *
+     * @return array{previous: int|null, next: int|null}
+     */
+    public function neighbourIds(User $user, Application $application): array
+    {
+        $newer = fn (Builder $query) => $query->where('submitted_at', '>', $application->submitted_at)
+            ->orWhere(fn (Builder $query) => $query->where('submitted_at', $application->submitted_at)->where('id', '>', $application->id));
+        $older = fn (Builder $query) => $query->where('submitted_at', '<', $application->submitted_at)
+            ->orWhere(fn (Builder $query) => $query->where('submitted_at', $application->submitted_at)->where('id', '<', $application->id));
+
+        return [
+            'previous' => Application::query()->visibleTo($user)->where($newer)->orderBy('submitted_at')->orderBy('id')->value('id'),
+            'next' => Application::query()->visibleTo($user)->where($older)->orderByDesc('submitted_at')->orderByDesc('id')->value('id'),
+        ];
+    }
+
     public function findVisibleForUpdate(User $user, int $id): Application
     {
         return Application::query()->visibleTo($user)->lockForUpdate()->findOrFail($id);

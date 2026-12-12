@@ -20,7 +20,7 @@ export function parseFormattedText(value: string): TextBlock[] {
             ? 'ul'
             : /^\s*\d+\. /.test(line)
               ? 'ol'
-              : line.startsWith('# ') || /^\*\*.+:\*\*$/.test(line.trim())
+              : /^#{1,3} /.test(line) || /^\*\*.+:\*\*$/.test(line.trim())
                 ? 'heading'
                 : 'paragraph';
         const text =
@@ -28,7 +28,7 @@ export function parseFormattedText(value: string): TextBlock[] {
                 ? line.replace(/^\s*[•-] /, '')
                 : type === 'ol'
                   ? line.replace(/^\s*\d+\. /, '')
-                  : line.replace(/^# /, '');
+                  : line.replace(/^#{1,3} /, '');
 
         if (!current || current.type !== type || type === 'heading') {
             current = { type, lines: [] };

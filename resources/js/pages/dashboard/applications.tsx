@@ -84,10 +84,10 @@ const applicationColumns: Column<DashboardApplicationRow>[] = [
     {
         key: 'applicant',
         header: 'Applicant name',
-        width: '24%',
+        width: '19%',
         cell: ({ applicant_name }) => (
             <span
-                className="block max-w-[20rem] truncate font-bold text-[var(--navy-deep)]"
+                className="block max-w-[20rem] truncate font-bold text-[#102A43]"
                 title={applicant_name}
             >
                 {applicant_name}
@@ -97,10 +97,10 @@ const applicationColumns: Column<DashboardApplicationRow>[] = [
     {
         key: 'job',
         header: 'Applied for',
-        width: '24%',
+        width: '31%',
         cell: ({ job_title, employer_name }) => (
             <span
-                className="block max-w-[20rem] truncate text-[var(--navy-deep)]"
+                className="block text-[#17334B]"
                 title={
                     employer_name
                         ? `${job_title} — ${employer_name}`
@@ -117,7 +117,7 @@ const applicationColumns: Column<DashboardApplicationRow>[] = [
         width: '14%',
         cell: ({ job_order_number }) => (
             <span
-                className="block max-w-[10rem] truncate text-[var(--navy-deep)]"
+                className="block max-w-[10rem] truncate text-[#17334B]"
                 title={job_order_number ?? undefined}
             >
                 {job_order_number ?? '—'}
@@ -127,16 +127,16 @@ const applicationColumns: Column<DashboardApplicationRow>[] = [
     {
         key: 'stage',
         header: 'Stage',
-        width: '16%',
+        width: '14%',
         cell: ({ stage }) => (
             <StageBadge stage={APPLICATION_STAGE_LABELS[stage]} />
         ),
     },
     {
         key: 'applied',
-        header: 'Applied by',
+        header: 'Applied on',
         width: '16%',
-        className: 'whitespace-nowrap text-[var(--slate)]',
+        className: 'whitespace-nowrap text-[#5D7180]',
         cell: ({ submitted_at }) => appliedDate.format(new Date(submitted_at)),
     },
 ];
@@ -166,10 +166,14 @@ function ApplicationRowMenu({
                     <Button
                         variant="ghost"
                         size="icon"
+                        className="size-9 text-[#5D7180]"
                         aria-label={`Actions for ${row.applicant_name}`}
                         data-testid={`button-application-actions-${row.id}`}
                     >
-                        <MoreHorizontal className="size-4" aria-hidden="true" />
+                        <MoreHorizontal
+                            className="size-[18px]"
+                            aria-hidden="true"
+                        />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -261,7 +265,7 @@ export default function DashboardApplications({
     return (
         <>
             <Head title="Applications" />
-            <DashboardPage className="md:px-8">
+            <DashboardPage>
                 <PageHeader
                     title="Applications"
                     subtitle="Keep promising applicants informed at every step."
@@ -317,7 +321,7 @@ export default function DashboardApplications({
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-search"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[3_1_300px]"
                             >
                                 <DataTableSearch
                                     id="filter-search"
@@ -325,7 +329,7 @@ export default function DashboardApplications({
                                     onChange={(value) =>
                                         table.setFilter('q', value)
                                     }
-                                    placeholder="Search by applicant name, job title or job order no..."
+                                    placeholder="Search by applicant name, job title or job order no…"
                                     className="w-full"
                                     data-testid="input-search-applications"
                                 />
