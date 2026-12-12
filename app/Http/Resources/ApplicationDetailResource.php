@@ -44,6 +44,9 @@ class ApplicationDetailResource extends JsonResource
                 'headline' => $profile?->headline,
                 'location' => $profile?->current_location,
                 'pathway' => $profile?->preferred_pathway?->value,
+                // Same rule as the Applicants directory (ApplicantDirectoryRepository::visible).
+                'profile_visible' => ! $this->applicant->trashed() && $this->applicant->suspended_at === null
+                    && $profile?->is_visible_to_agencies === true,
             ],
             'job' => [
                 'id' => $post->id,

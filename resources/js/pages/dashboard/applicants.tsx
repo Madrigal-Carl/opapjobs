@@ -1,7 +1,8 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     Bookmark,
     CalendarCheck,
+    Eye,
     Route,
     SearchX,
     ShieldCheck,
@@ -9,8 +10,7 @@ import {
     UserSearch,
     Users,
 } from 'lucide-react';
-import { useState } from 'react';
-import { toast } from 'sonner';
+import { useMemo } from 'react';
 import {
     DataTable,
     DataTableField,
@@ -24,141 +24,167 @@ import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
-import {
-    APPLICANTS_PER_PAGE,
-    AVAILABILITY_OPTIONS,
-    getApplicantPage,
-    getApplicantSummary,
-} from '@/data/selectors';
+import { AVAILABILITY_LABELS, type Availability } from '@/data/system/types';
+import { useServerTable } from '@/hooks/use-server-table';
+import { formatMonths } from '@/lib/format';
+import { setApplicantSaved } from '@/lib/saved-applicants';
 import { cn } from '@/lib/utils';
 import { applicants } from '@/routes/dashboard';
-import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
+import { show as applicantShow } from '@/routes/dashboard/applicants';
+import type { Paginated } from '@/types/pagination';
 
 type SortValue = 'experience' | 'name' | 'saved';
-type Applicant = ReturnType<typeof getApplicantPage>['items'][number];
+
+type ApplicantRow = {
+    id: number;
+    name: string;
+    initials: string;
+    headline: string | null;
+    location: string | null;
+    pathway: 'landbased' | 'seabased' | null;
+    availability: Availability | null;
+    experience_months: number;
+    skills: string[];
+    is_saved: boolean;
+};
+
+type Filters = {
+    q: string | null;
+    availability: string | null;
+    sort: SortValue;
+};
+
+const DEFAULT_FILTERS: Filters = {
+    q: null,
+    availability: null,
+    sort: 'experience',
+};
+const TABLE_PROPS = ['applicants', 'filters'];
 
 const tag =
     'rounded-[5px] bg-[#EEF1F3] px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-[#3E5466]';
 
-export default function DashboardApplicants() {
-    const [keyword, setKeyword] = useUrlState('q', '');
-    const [availability, setAvailability] = useUrlState('availability', 'all');
-    const [sort, setSort] = useUrlState<SortValue>('sort', 'experience');
-    const [page, setPage] = useUrlState('page', 1);
-    const [saved, setSaved] = useState<number[]>([]);
+/** Square icon button used for the row actions (view, save). */
+const rowAction =
+    'flex size-12 cursor-pointer items-center justify-center rounded-md border border-[#DBE3E5] bg-white text-[#3E5466] hover:border-[var(--teal)]';
 
-    useResetPageOnChange([keyword, availability, sort], setPage);
+function AvailabilityPill({ value }: { value: Availability | null }) {
+    if (value === null) {
+        return <span className="text-sm text-[#5D7180]">Not set</span>;
+    }
 
-    const query = {
-        q: keyword,
-        savedIds: saved,
-        availability,
-        sort,
-    };
-    const results = getApplicantPage({
-        ...query,
-        page,
-        perPage: APPLICANTS_PER_PAGE,
-    });
-    const summary = getApplicantSummary(query);
-    const availableNow = getApplicantSummary({
-        ...query,
-        availability: 'Available now',
-    }).total;
-    const isFiltered = keyword.trim() !== '' || availability !== 'all';
+    const now = value === 'immediately';
 
-    const resetFilters = () => {
-        setKeyword('');
-        setAvailability('all');
-        setSort('experience');
-        setPage(1);
-    };
+    return (
+        <span
+            className={cn(
+                'inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap',
+                now
+                    ? 'bg-[#E2F3EA] text-[#1F7A4D]'
+                    : 'bg-[#FDF5E3] text-[#A86A0C]',
+            )}
+        >
+            <span
+                className={cn(
+                    'size-1.5 rounded-full',
+                    now ? 'bg-[#1F8A5B]' : 'bg-[#E5A32B]',
+                )}
+            />
+            {now ? 'Available now' : AVAILABILITY_LABELS[value]}
+        </span>
+    );
+}
 
-    const toggleSave = (id: number, name: string) => {
-        setSaved((current) =>
-            current.includes(id)
-                ? current.filter((item) => item !== id)
-                : [...current, id],
-        );
-        toast.success(
-            saved.includes(id)
-                ? `${name} removed from saved applicants.`
-                : `${name} saved.`,
-        );
-    };
-
-    const columns: Column<Applicant>[] = [
-        {
-            key: 'applicant',
-            header: 'Applicant',
-            width: '17%',
-            cell: (applicant) => (
-                <>
-                    <span className="text-[15px] text-[#102A43]">
-                        {applicant.name}
-                    </span>
+const columns: Column<ApplicantRow>[] = [
+    {
+        key: 'applicant',
+        header: 'Applicant',
+        width: '17%',
+        cell: (applicant) => (
+            <>
+                <span className="text-[15px] text-[#102A43]">
+                    {applicant.name}
+                </span>
+                {applicant.location && (
                     <span className="block text-xs text-[#5D7180]">
                         {applicant.location}
                     </span>
-                </>
-            ),
-        },
-        {
-            key: 'specialty',
-            header: 'Specialty',
-            width: '18%',
-            className: 'text-[15px]',
-            cell: (applicant) => applicant.role,
-        },
-        {
-            key: 'experience',
-            header: 'Experience',
-            width: '9%',
-            className: 'text-[15px]',
-            cell: (applicant) => applicant.experience,
-        },
-        {
-            key: 'skills',
-            header: 'Skills',
-            width: '28%',
-            cell: (applicant) => (
-                <div className="flex flex-wrap gap-1">
-                    {applicant.skills.map((skill) => (
-                        <span key={skill} className={tag}>
-                            {skill}
-                        </span>
-                    ))}
-                </div>
-            ),
-        },
-        {
-            key: 'availability',
-            header: 'Availability',
-            width: '14%',
-            cell: ({ availability: value }) => {
-                const now = value === 'Available now';
-
-                return (
-                    <span
-                        className={cn(
-                            'inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap',
-                            now
-                                ? 'bg-[#E2F3EA] text-[#1F7A4D]'
-                                : 'bg-[#FDF5E3] text-[#A86A0C]',
-                        )}
-                    >
-                        <span
-                            className={cn(
-                                'size-1.5 rounded-full',
-                                now ? 'bg-[#1F8A5B]' : 'bg-[#E5A32B]',
-                            )}
-                        />
-                        {now ? value : value.replace('Available in', 'In')}
+                )}
+            </>
+        ),
+    },
+    {
+        key: 'specialty',
+        header: 'Specialty',
+        width: '18%',
+        className: 'text-[15px]',
+        cell: (applicant) => applicant.headline ?? '—',
+    },
+    {
+        key: 'experience',
+        header: 'Experience',
+        width: '12%',
+        className: 'text-[15px]',
+        cell: (applicant) => formatMonths(applicant.experience_months),
+    },
+    {
+        key: 'skills',
+        header: 'Skills',
+        width: '25%',
+        cell: (applicant) => (
+            <div className="flex flex-wrap gap-1">
+                {applicant.skills.map((skill) => (
+                    <span key={skill} className={tag}>
+                        {skill}
                     </span>
-                );
-            },
-        },
-    ];
+                ))}
+            </div>
+        ),
+    },
+    {
+        key: 'availability',
+        header: 'Availability',
+        width: '14%',
+        cell: ({ availability }) => <AvailabilityPill value={availability} />,
+    },
+];
+
+export default function DashboardApplicants({
+    applicants: rows,
+    filters,
+    kpis,
+}: {
+    applicants: Paginated<ApplicantRow>;
+    filters: Partial<Filters>;
+    kpis?: {
+        profiles: number;
+        available_now: number;
+        landbased: number;
+        seabased: number;
+        saved: number;
+    };
+}) {
+    // Stable identity: the table re-syncs whenever this object changes.
+    const serverFilters = useMemo<Filters>(
+        () => ({
+            q: filters.q ?? null,
+            availability: filters.availability ?? null,
+            sort: filters.sort ?? 'experience',
+        }),
+        [filters],
+    );
+
+    const table = useServerTable<Filters>({
+        url: applicants().url,
+        filters: serverFilters,
+        page: rows.meta?.current_page ?? 1,
+        defaults: DEFAULT_FILTERS,
+        only: TABLE_PROPS,
+    });
+
+    const isFiltered =
+        Boolean((table.values.q ?? '').trim()) ||
+        table.values.availability !== null;
 
     return (
         <>
@@ -183,7 +209,8 @@ export default function DashboardApplicants() {
                     <KpiCard
                         variant="panel"
                         label="Profiles"
-                        value={summary.total}
+                        value={kpis?.profiles ?? 0}
+                        loading={!kpis}
                         caption="Visible to Agencies"
                         icon={Users}
                         tone="blue"
@@ -191,7 +218,8 @@ export default function DashboardApplicants() {
                     <KpiCard
                         variant="panel"
                         label="Available now"
-                        value={availableNow}
+                        value={kpis?.available_now ?? 0}
+                        loading={!kpis}
                         caption="Can start immediately"
                         icon={CalendarCheck}
                         tone="teal"
@@ -199,7 +227,8 @@ export default function DashboardApplicants() {
                     <KpiCard
                         variant="panel"
                         label="Pathway split"
-                        value={`${summary.landbased} / ${summary.seabased}`}
+                        value={`${kpis?.landbased ?? 0} / ${kpis?.seabased ?? 0}`}
+                        loading={!kpis}
                         caption="Land-based / Sea-based"
                         icon={Route}
                         tone="purple"
@@ -207,7 +236,8 @@ export default function DashboardApplicants() {
                     <KpiCard
                         variant="panel"
                         label="Saved"
-                        value={saved.length}
+                        value={kpis?.saved ?? 0}
+                        loading={!kpis}
                         caption="Your shortlist"
                         icon={Star}
                         tone="amber"
@@ -218,40 +248,60 @@ export default function DashboardApplicants() {
                     tableClassName="min-w-[960px]"
                     data-testid="table-applicants"
                     columns={columns}
-                    data={results.items}
+                    data={rows.data}
+                    loading={table.loading}
                     getRowId={(applicant) => String(applicant.id)}
                     getRowTestId={(applicant) =>
                         `row-applicant-${applicant.id}`
                     }
                     getRowAccent={(applicant) =>
-                        applicant.availability === 'Available now'
+                        applicant.availability === 'immediately'
                             ? 'teal'
                             : 'amber'
                     }
                     renderRowActions={(applicant) => {
-                        const isSaved = saved.includes(applicant.id);
+                        const isSaved = applicant.is_saved;
 
                         return (
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    toggleSave(applicant.id, applicant.name)
-                                }
-                                aria-pressed={isSaved}
-                                aria-label={`${isSaved ? 'Unsave' : 'Save'} ${applicant.name}`}
-                                data-testid={`button-save-applicant-${applicant.id}`}
-                                className="flex size-12 cursor-pointer items-center justify-center rounded-md border border-[#DBE3E5] bg-white text-[#3E5466]"
-                            >
-                                <Bookmark
-                                    className={cn(
-                                        'size-[18px]',
-                                        isSaved &&
-                                            'fill-[#379F9A] text-[#379F9A]',
-                                    )}
-                                    strokeWidth={2}
-                                    aria-hidden="true"
-                                />
-                            </button>
+                            <div className="flex gap-2">
+                                <Link
+                                    href={applicantShow(applicant.id)}
+                                    aria-label={`View ${applicant.name}'s profile`}
+                                    title="View profile"
+                                    data-testid={`button-view-applicant-${applicant.id}`}
+                                    className={rowAction}
+                                >
+                                    <Eye
+                                        className="size-[18px]"
+                                        strokeWidth={2}
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setApplicantSaved(applicant, !isSaved, [
+                                            'applicants',
+                                            'kpis',
+                                        ])
+                                    }
+                                    aria-pressed={isSaved}
+                                    aria-label={`${isSaved ? 'Unsave' : 'Save'} ${applicant.name}`}
+                                    title={isSaved ? 'Unsave' : 'Save'}
+                                    data-testid={`button-save-applicant-${applicant.id}`}
+                                    className={rowAction}
+                                >
+                                    <Bookmark
+                                        className={cn(
+                                            'size-[18px]',
+                                            isSaved &&
+                                                'fill-[#379F9A] text-[#379F9A]',
+                                        )}
+                                        strokeWidth={2}
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            </div>
                         );
                     }}
                     toolbar={
@@ -263,30 +313,50 @@ export default function DashboardApplicants() {
                             >
                                 <DataTableSearch
                                     id="applicant-search"
-                                    value={keyword}
-                                    onChange={setKeyword}
+                                    value={table.values.q ?? ''}
+                                    onChange={(value) =>
+                                        table.setFilter('q', value || null)
+                                    }
                                     placeholder="Search by name, specialty or skill"
                                     data-testid="input-applicant-search"
                                 />
                             </DataTableField>
                             <DataTableField label="Availability">
                                 <DataTableSelect
-                                    value={availability}
-                                    onValueChange={setAvailability}
+                                    value={table.values.availability ?? 'all'}
+                                    onValueChange={(value) =>
+                                        table.setFilter(
+                                            'availability',
+                                            value === 'all' ? null : value,
+                                        )
+                                    }
                                     ariaLabel="Filter by availability"
                                     options={[
                                         {
                                             value: 'all',
                                             label: 'Any availability',
                                         },
-                                        ...AVAILABILITY_OPTIONS,
+                                        ...Object.entries(
+                                            AVAILABILITY_LABELS,
+                                        ).map(([value, label]) => ({
+                                            value,
+                                            label:
+                                                value === 'immediately'
+                                                    ? 'Available now'
+                                                    : label,
+                                        })),
                                     ]}
                                 />
                             </DataTableField>
                             <DataTableField label="Sort by">
                                 <DataTableSelect
-                                    value={sort}
-                                    onValueChange={setSort}
+                                    value={table.values.sort}
+                                    onValueChange={(value) =>
+                                        table.setFilter(
+                                            'sort',
+                                            value as SortValue,
+                                        )
+                                    }
                                     ariaLabel="Sort applicants"
                                     options={[
                                         {
@@ -301,7 +371,9 @@ export default function DashboardApplicants() {
                                     ]}
                                 />
                             </DataTableField>
-                            <DataTableRefreshButton onClick={resetFilters} />
+                            <DataTableRefreshButton
+                                onClick={() => table.reset()}
+                            />
                         </DataTableToolbar>
                     }
                     emptyState={
@@ -310,25 +382,21 @@ export default function DashboardApplicants() {
                             title="No applicants found"
                             message={
                                 isFiltered
-                                    ? 'No matching profiles. Try another skill or name.'
-                                    : 'Applicant profiles will appear here once added to the pool.'
+                                    ? 'Try another skill or name.'
+                                    : 'Applicants who share their profile with agencies appear here.'
                             }
-                            onReset={isFiltered ? resetFilters : undefined}
+                            onReset={isFiltered ? table.reset : undefined}
                         />
                     }
                     pagination={{
-                        page: results.page,
-                        totalPages: results.totalPages,
-                        onPageChange: setPage,
+                        page: rows.meta?.current_page ?? 1,
+                        totalPages: rows.meta?.last_page ?? 1,
+                        onPageChange: table.setPage,
                         alwaysShow: true,
                         label: 'Applicants pagination',
                         testIdPrefix: 'applicants-pagination',
                     }}
                 />
-
-                <p className="text-sm text-[#5D7180]">
-                    Contact details are shared only after an introduction.
-                </p>
             </DashboardPage>
         </>
     );

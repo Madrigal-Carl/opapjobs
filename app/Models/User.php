@@ -132,6 +132,12 @@ class User extends Authenticatable implements MustVerifyEmail
             ->using(SavedJobPost::class)->withPivot('created_at');
     }
 
+    /** @return HasMany<SavedApplicant, $this> Staff bookmarks on this applicant. */
+    public function savedByStaff(): HasMany
+    {
+        return $this->hasMany(SavedApplicant::class, 'applicant_user_id');
+    }
+
     /** @return HasMany<Application, $this> */
     public function applications(): HasMany
     {

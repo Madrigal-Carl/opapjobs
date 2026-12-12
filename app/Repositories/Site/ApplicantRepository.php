@@ -3,6 +3,7 @@
 namespace App\Repositories\Site;
 
 use App\Models\ApplicantDocument;
+use App\Models\ApplicantProfile;
 use App\Models\Application;
 use App\Models\JobPost;
 use App\Models\JobPostQuestion;
@@ -53,12 +54,15 @@ class ApplicantRepository
         $user->applicantProfile()->updateOrCreate([], $profile);
 
         foreach ($sections as $relation => $rows) {
+            // The bulk delete below fires no model events, so time worked is recounted after the loop.
             $user->{$relation}()->delete();
             $user->{$relation}()->createMany(array_map(
                 fn (array $row, int $index): array => [...$row, 'sort_order' => $index],
                 $rows, array_keys($rows),
             ));
         }
+
+        ApplicantProfile::syncExperience($user->id);
     }
 
     public function setAvatarPath(User $user, string $path): ?string

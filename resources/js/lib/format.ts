@@ -3,6 +3,20 @@ export function plural(count: number, noun: string): string {
     return `${count} ${count === 1 ? noun : `${noun}s`}`;
 }
 
+/** 63 → "5 years 3 months", 12 → "1 year", 4 → "4 months". */
+export function formatMonths(total: number): string {
+    const years = Math.floor(total / 12);
+    const months = total % 12;
+
+    if (years === 0) {
+        return plural(months, 'month');
+    }
+
+    return months === 0
+        ? plural(years, 'year')
+        : `${plural(years, 'year')} ${plural(months, 'month')}`;
+}
+
 /** "Salinlahi Global" → "salinlahi-global". */
 export function kebab(value: string): string {
     return value

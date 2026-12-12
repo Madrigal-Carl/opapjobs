@@ -11,14 +11,13 @@ import { getJobList } from '@/data/job-store';
 import { overviewDays } from '@/data/overview';
 import type { Agency, Pathway } from '@/types/agency';
 import type { Application, ApplicationStage } from '@/types/application';
-import type { Applicant, Availability } from '@/types/applicant';
+import type { Applicant } from '@/types/applicant';
 import type { Job, PostingType } from '@/types/job';
 import type { OverviewDayPoint } from '@/types/overview';
 
 export const AGENCIES_PER_PAGE = 12;
 export const JOBS_PER_PAGE = 10;
 export const APPLICATIONS_PER_PAGE = 10;
-export const APPLICANTS_PER_PAGE = 10;
 
 export function getAgencies(): Agency[] {
     return agencies;
@@ -565,113 +564,6 @@ export function getApplicationPage(
 
     return paginate(rows, query.page, query.perPage ?? APPLICATIONS_PER_PAGE);
 }
-
-export type ApplicantPageQuery = ListPageQuery & {
-    pathway?: Pathway | 'all' | null;
-    /** The viewer's shortlist, put first by the `saved` sort. */
-    savedIds?: readonly number[] | null;
-    availability?: string | null;
-    sort?: 'experience' | 'name' | 'saved' | null;
-};
-
-/**
- * Filters and paginates the candidate pool. Search matches the
- * name, role, location and skills.
- */
-export function getApplicantPage(
-    query: ApplicantPageQuery = {},
-): PageResult<Applicant> {
-    return paginate(
-        filterApplicants(query),
-        query.page,
-        query.perPage ?? APPLICANTS_PER_PAGE,
-    );
-}
-
-export type ApplicantSummary = {
-    total: number;
-    landbased: number;
-    seabased: number;
-};
-
-/**
- * Totals for the candidate summary row, reflecting the active
- * filters.
- */
-export function getApplicantSummary(
-    query: ApplicantPageQuery = {},
-): ApplicantSummary {
-    const matches = filterApplicants(query);
-
-    return {
-        total: matches.length,
-        landbased: matches.filter(
-            (applicant) => applicant.pathway === 'landbased',
-        ).length,
-        seabased: matches.filter(
-            (applicant) => applicant.pathway === 'seabased',
-        ).length,
-    };
-}
-
-function filterApplicants(query: ApplicantPageQuery): Applicant[] {
-    const keyword = normalizeKeyword(query.q);
-    const pathway = query.pathway ?? 'all';
-    const availability = query.availability ?? 'all';
-
-    const matches = applicants.filter((applicant) => {
-        if (pathway !== 'all' && applicant.pathway !== pathway) {
-            return false;
-        }
-
-        if (availability !== 'all' && applicant.availability !== availability) {
-            return false;
-        }
-
-        if (!keyword) {
-            return true;
-        }
-
-        return [
-            applicant.name,
-            applicant.role,
-            applicant.location,
-            applicant.skills.join(' '),
-        ].some((value) => value.toLowerCase().includes(keyword));
-    });
-
-    const byExperience = (a: Applicant, b: Applicant) =>
-        parseInt(b.experience) - parseInt(a.experience);
-
-    if (query.sort === 'name') {
-        return [...matches].sort((a, b) => a.name.localeCompare(b.name));
-    }
-
-    if (query.sort === 'saved') {
-        const saved = query.savedIds ?? [];
-
-        return [...matches].sort(
-            (a, b) =>
-                Number(saved.includes(b.id)) - Number(saved.includes(a.id)) ||
-                byExperience(a, b),
-        );
-    }
-
-    return query.sort === 'experience'
-        ? [...matches].sort(byExperience)
-        : matches;
-}
-
-export type AvailabilityOption = {
-    label: Availability;
-    value: Availability;
-};
-
-export const AVAILABILITY_OPTIONS: AvailabilityOption[] = [
-    { label: 'Available now', value: 'Available now' },
-    { label: 'Available in 2 weeks', value: 'Available in 2 weeks' },
-    { label: 'Available in 1 month', value: 'Available in 1 month' },
-];
 
 export type OverviewSummary = {
     totalJobs: number;

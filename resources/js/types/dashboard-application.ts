@@ -71,6 +71,8 @@ export type DashboardApplicationDetail = {
         headline: string | null;
         location: string | null;
         pathway: Pathway | null;
+        /** False when the applicant hides their profile from agencies. */
+        profile_visible: boolean;
     };
     job: {
         id: number;

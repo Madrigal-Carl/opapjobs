@@ -90,6 +90,9 @@ const imports = {
     },
     '@/components/dashboard/listing-tag': { ListingTag: container('span') },
     '@/components/dashboard/page': { DashboardPage: container('main') },
+    '@/components/dashboard/record-nav': {
+        RecordNav: ({ label }) => createElement('nav', null, label),
+    },
     '@/components/dashboard/page-header': {
         PageHeader: ({ title, subtitle, actions }) =>
             createElement(

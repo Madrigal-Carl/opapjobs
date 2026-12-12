@@ -21,6 +21,8 @@ import type {
 
 type ApplicantProfileValue = {
     profile: ApplicantProfile;
+    /** Someone else's profile, shown without edit controls (dashboard). */
+    readOnly: boolean;
     /** Replaces the whole profile, e.g. after loading it from an API. */
     replace: (profile: ApplicantProfile) => void;
     addExperience: (entry: ResumeExperience) => void;
@@ -66,6 +68,8 @@ type ProviderProps = {
     children: ReactNode;
     /** Save every change to the server. Only the profile page edits it. */
     persist?: boolean;
+    /** Show the profile without edit controls. */
+    readOnly?: boolean;
 };
 
 /** The profile in the shape `UpdateApplicantProfileRequest` validates. */
@@ -123,6 +127,7 @@ export function ApplicantProfileProvider({
     owner,
     children,
     persist = false,
+    readOnly = false,
 }: ProviderProps) {
     const { props } = usePage<{ profile?: ApplicantProfile | null }>();
     const stored = props.profile ?? null;
@@ -134,7 +139,12 @@ export function ApplicantProfileProvider({
     const fromServer = useCallback(
         (): ApplicantProfile =>
             stored
-                ? { ...stored, avatarUrl: ownerAvatar ?? stored.avatarUrl }
+                ? {
+                      // The dashboard view omits private fields; keep the shape whole.
+                      ...emptyProfile(null),
+                      ...stored,
+                      avatarUrl: ownerAvatar ?? stored.avatarUrl,
+                  }
                 : emptyProfile(
                       ownerName === undefined
                           ? null
@@ -210,6 +220,7 @@ export function ApplicantProfileProvider({
     const value = useMemo<ApplicantProfileValue>(
         () => ({
             profile,
+            readOnly,
             replace,
             addExperience: (entry) =>
                 commit({
@@ -253,7 +264,7 @@ export function ApplicantProfileProvider({
                 }),
             setSkills: (skills) => commit({ ...profile, skills }),
         }),
-        [commit, editList, profile, replace],
+        [commit, editList, profile, readOnly, replace],
     );
 
     return (

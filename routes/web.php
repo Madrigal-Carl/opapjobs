@@ -4,6 +4,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\ApplicantApplicationController;
 use App\Http\Controllers\ApplicantProfileController;
 use App\Http\Controllers\Dashboard\AccountController;
+use App\Http\Controllers\Dashboard\ApplicantController;
 use App\Http\Controllers\Dashboard\ApplicationController;
 use App\Http\Controllers\Dashboard\EmployerController;
 use App\Http\Controllers\Dashboard\InterviewController;
@@ -136,9 +137,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('can:'.Permission::ViewApplications->value)
                 ->name('dashboard.applications');
 
-            Route::get('applicants', [ViewController::class, 'dashboardApplicants'])
+            Route::get('applicants', [ApplicantController::class, 'index'])
                 ->middleware('can:'.Permission::ViewApplicants->value)
                 ->name('dashboard.applicants');
+
+            Route::get('applicants/{applicant}', [ApplicantController::class, 'show'])
+                ->whereNumber('applicant')
+                ->middleware('can:'.Permission::ViewApplicants->value)
+                ->name('dashboard.applicants.show');
+
+            Route::post('applicants/{applicant}/save', [ApplicantController::class, 'save'])
+                ->whereNumber('applicant')
+                ->middleware(['can:'.Permission::ViewApplicants->value, 'throttle:60,1'])
+                ->name('dashboard.applicants.save');
+
+            Route::delete('applicants/{applicant}/save', [ApplicantController::class, 'unsave'])
+                ->whereNumber('applicant')
+                ->middleware(['can:'.Permission::ViewApplicants->value, 'throttle:60,1'])
+                ->name('dashboard.applicants.unsave');
 
             Route::get('accounts', [AccountController::class, 'index'])
                 ->middleware('can:'.Permission::ViewAccounts->value)
