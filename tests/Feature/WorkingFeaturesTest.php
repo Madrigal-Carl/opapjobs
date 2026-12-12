@@ -83,6 +83,7 @@ $notPlainPages = [
     'dashboard.jobs.edit', // needs a record: the job post flow below
     'dashboard.jobs.show', // needs a record: the job post flow below
     'dashboard.applicants.show', // needs a record: covered by ApplicantProfileTest
+    'dashboard.applicants.photo', // needs a record: covered by ApplicantProfileTest
     'dashboard.applications.show', // needs a record: the application flow below
     'dashboard.applications.documents', // a file download: ApplicationShowTest
     'profile.avatar', // an image: ApplicantProfileTest

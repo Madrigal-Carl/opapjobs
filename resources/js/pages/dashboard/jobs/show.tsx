@@ -5,7 +5,7 @@ import {
     CalendarClock,
     ChevronRight,
     ClipboardList,
-    ExternalLink,
+    Eye,
     FileText,
     GraduationCap,
     History,
@@ -35,7 +35,10 @@ import { useInitials } from '@/hooks/use-initials';
 import { formatJobPostSalary } from '@/lib/job-post-salary';
 import { DetailCard, DetailFact } from '@/components/dashboard/detail-card';
 import { cn } from '@/lib/utils';
-import { show as publicJob } from '@/routes/jobs';
+import { JobPostPreviewDialog } from '@/components/dashboard/job-post-preview-dialog';
+import type { EditableJobPost, JobPostFormProps } from '@/data/job-form';
+import { fromJobPostPayload } from '@/data/job-form';
+import { buildJobPostPreview } from '@/data/job-post-preview';
 import { applications, jobs } from '@/routes/dashboard';
 import { show as applicationPage } from '@/routes/dashboard/applications';
 import { edit, show as jobShow, status } from '@/routes/dashboard/jobs';
@@ -159,14 +162,33 @@ export default function DashboardJobShow({
     applicants,
     activity,
     canManage,
+    preview,
 }: {
     jobPost: JobDetail;
     applicants: Applicant[];
     activity: Activity[];
     canManage: boolean;
+    /** The Edit form's data, loaded only when Preview is opened. */
+    preview?: JobPostFormProps & { jobPost: EditableJobPost };
 }) {
     const initials = useInitials();
     const [archiveOpen, setArchiveOpen] = useState(false);
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const [previewLoading, setPreviewLoading] = useState(false);
+    const openPreview = () => {
+        if (preview) {
+            setPreviewOpen(true);
+
+            return;
+        }
+
+        router.reload({
+            only: ['preview'],
+            onStart: () => setPreviewLoading(true),
+            onFinish: () => setPreviewLoading(false),
+            onSuccess: () => setPreviewOpen(true),
+        });
+    };
     const [title] = jobPost.job_title.split(' — ');
 
     setLayoutProps({
@@ -332,19 +354,20 @@ export default function DashboardJobShow({
                     actions={
                         <>
                             {isOpen && (
-                                <Button asChild variant="secondary" size="md">
-                                    <a
-                                        href={publicJob(jobPost.id).url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        <ExternalLink
-                                            className="size-4"
-                                            strokeWidth={2}
-                                            aria-hidden="true"
-                                        />
-                                        Public post
-                                    </a>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="md"
+                                    loading={previewLoading}
+                                    onClick={openPreview}
+                                    data-testid="button-preview-job"
+                                >
+                                    <Eye
+                                        className="size-4"
+                                        strokeWidth={2}
+                                        aria-hidden="true"
+                                    />
+                                    Preview
                                 </Button>
                             )}
                             {canManage &&
@@ -941,6 +964,17 @@ export default function DashboardJobShow({
                 open={archiveOpen}
                 onOpenChange={setArchiveOpen}
             />
+            {preview && (
+                <JobPostPreviewDialog
+                    open={previewOpen}
+                    onOpenChange={setPreviewOpen}
+                    job={buildJobPostPreview(
+                        fromJobPostPayload(preview.jobPost, preview.categories),
+                        preview,
+                    )}
+                    duplicates={[]}
+                />
+            )}
         </>
     );
 }

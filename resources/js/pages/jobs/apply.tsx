@@ -1132,8 +1132,8 @@ function MatchStep({
                         key={label}
                         className="flex justify-between gap-3 text-base"
                     >
-                        <span>{label}</span>
-                        <b className="whitespace-nowrap text-[#102A43]">
+                        <span className="shrink-0">{label}</span>
+                        <b className="min-w-0 text-right text-[#102A43]">
                             {value}
                         </b>
                     </li>

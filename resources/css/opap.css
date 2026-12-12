@@ -1777,11 +1777,8 @@
     }
 }
 
-@media (max-width: 767.98px) {
-    .shell {
-        width: min(100% - 36px, 700px);
-    }
-
+/* The full menu needs about 960px, so tablets get the phone menu too. */
+@media (max-width: 991.98px) {
     .desktop-nav,
     .nav-actions {
         display: none;
@@ -1817,6 +1814,12 @@
         margin-left: 0;
         padding-left: 4px;
         padding-right: 4px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .shell {
+        width: min(100% - 36px, 700px);
     }
 
     .hero {

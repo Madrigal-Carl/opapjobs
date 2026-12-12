@@ -12,7 +12,6 @@ import { PageHeader } from '@/components/dashboard/page-header';
 import { useInitials } from '@/hooks/use-initials';
 import { groupTrend } from '@/lib/trend';
 import { cn } from '@/lib/utils';
-import { show as agencyPage } from '@/routes/agencies';
 import {
     accounts,
     applications,
@@ -786,14 +785,6 @@ export function HiringOverview({ data }: { data: HiringOverviewData }) {
                     <DetailCard
                         title="Agency rating"
                         subtitle="From applicants"
-                        more={
-                            rating.agency_slug
-                                ? {
-                                      label: 'Reviews',
-                                      href: agencyPage(rating.agency_slug).url,
-                                  }
-                                : undefined
-                        }
                         className="flex-[1_1_380px]"
                     >
                         <div className="flex flex-wrap items-center gap-6 px-5 pt-4 pb-5">

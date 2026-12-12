@@ -21,16 +21,21 @@ export default function DashboardApplicantShow({
     profile,
     applicantId,
     neighbours,
+    listQuery,
     isSaved,
 }: {
     profile: SharedProfile;
     applicantId: number;
     neighbours: { previous: number | null; next: number | null };
+    /** The search and sort of the list this profile was opened from. */
+    listQuery: { q?: string; availability?: string; sort?: string };
     isSaved: boolean;
 }) {
+    const inList = { query: listQuery };
+
     setLayoutProps({
         breadcrumbs: [
-            { title: 'Applicants', href: applicants() },
+            { title: 'Applicants', href: applicants(inList) },
             { title: profile.name, href: show(applicantId) },
         ],
     });
@@ -41,16 +46,20 @@ export default function DashboardApplicantShow({
             <DashboardPage className="gap-0 px-0 pt-5">
                 <div className="grid gap-4 px-[clamp(16px,2.4vw,32px)]">
                     <RecordNav
-                        backHref={applicants()}
+                        backHref={applicants(inList)}
                         backLabel="Back to applicants"
                         backTestId="button-back-to-applicants"
                         label={`Applicant #${applicantId}`}
                         previous={
                             neighbours.previous
-                                ? show(neighbours.previous)
+                                ? show(neighbours.previous, inList)
                                 : null
                         }
-                        next={neighbours.next ? show(neighbours.next) : null}
+                        next={
+                            neighbours.next
+                                ? show(neighbours.next, inList)
+                                : null
+                        }
                         previousLabel="Previous applicant"
                         nextLabel="Next applicant"
                     >

@@ -6,6 +6,7 @@ use App\Models\JobPost;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function profileViewer(): User
@@ -35,8 +36,7 @@ test('staff see a visible applicant profile without private fields', function ()
         ->where('profile.name', 'Ana Cruz')
         ->where('profile.headline', 'Certified welder')
         ->where('profile.skills.0.name', 'TIG welding')
-            // The photo route serves only the signed-in applicant's own photo.
-        ->where('profile.avatarUrl', '')
+        ->where('profile.avatarUrl', fn (string $url) => str_starts_with($url, route('dashboard.applicants.photo', $applicant)))
         ->missing('profile.coverLetter')
         ->missing('profile.documents')
         ->missing('profile.visibleToEmployers'));
@@ -92,6 +92,26 @@ test('the profile links to its neighbours in the directory order', function () {
         ->assertInertia(fn (Assert $page) => $page->where('neighbours.previous', null));
 });
 
+test('previous and next follow the list the profile was opened from', function () {
+    $ana = profiledApplicant();
+    $ben = profiledApplicant();
+    $ben->update(['name' => 'Ben Diaz']);
+    $carla = profiledApplicant();
+    $carla->update(['name' => 'Carla Reyes']);
+    $carla->skills()->update(['skill_name' => 'Plumbing']);
+    $dino = profiledApplicant();
+    $dino->update(['name' => 'Dino Santos']);
+    $viewer = profileViewer();
+
+    // Welders by name: Ana, Ben, Dino. Carla doesn't match the search, so she is skipped.
+    $this->actingAs($viewer)->get(route('dashboard.applicants.show', ['applicant' => $ben, 'q' => 'TIG', 'sort' => 'name']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('neighbours', ['previous' => $ana->id, 'next' => $dino->id])
+            ->where('listQuery', ['q' => 'TIG', 'sort' => 'name']));
+    $this->actingAs($viewer)->get(route('dashboard.applicants.show', ['applicant' => $ben, 'sort' => 'bogus']))
+        ->assertInertia(fn (Assert $page) => $page->where('listQuery', []));
+});
+
 test('the profile page never reads the applicant\'s uploaded files', function () {
     $applicant = profiledApplicant();
     $viewer = profileViewer();
@@ -103,4 +123,21 @@ test('the profile page never reads the applicant\'s uploaded files', function ()
     $this->actingAs($viewer)->get(route('dashboard.applicants.show', $applicant))->assertOk();
 
     expect($fileQueries)->toBe(0);
+});
+
+test('staff load a visible applicant\'s photo, and nothing for hidden ones or missing photos', function () {
+    Storage::fake('local');
+    Storage::disk('local')->put('avatars/ana.jpg', 'photo-bytes');
+    $visible = profiledApplicant();
+    $hidden = profiledApplicant(visible: false);
+    $noPhoto = profiledApplicant();
+    $noPhoto->applicantProfile()->update(['avatar_path' => null]);
+    $viewer = profileViewer();
+
+    $this->actingAs($viewer)->get(route('dashboard.applicants.photo', $visible))
+        ->assertOk()->assertStreamedContent('photo-bytes');
+    $this->actingAs($viewer)->get(route('dashboard.applicants.photo', $hidden))->assertNotFound();
+    $this->actingAs($viewer)->get(route('dashboard.applicants.photo', $noPhoto))->assertNotFound();
+    $this->actingAs($viewer)->get(route('dashboard.applicants.show', $noPhoto))
+        ->assertInertia(fn (Assert $page) => $page->where('profile.avatarUrl', ''));
 });

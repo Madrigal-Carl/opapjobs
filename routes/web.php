@@ -146,6 +146,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('can:'.Permission::ViewApplicants->value)
                 ->name('dashboard.applicants.show');
 
+            Route::get('applicants/{applicant}/photo', [ApplicantController::class, 'photo'])
+                ->whereNumber('applicant')
+                ->middleware('can:'.Permission::ViewApplicants->value)
+                ->name('dashboard.applicants.photo');
+
             Route::post('applicants/{applicant}/save', [ApplicantController::class, 'save'])
                 ->whereNumber('applicant')
                 ->middleware(['can:'.Permission::ViewApplicants->value, 'throttle:60,1'])

@@ -29,3 +29,18 @@ test('job posts outside the viewer scope return not found', function () {
     $this->actingAs($viewer)->get(route('dashboard.jobs.show', $post))->assertNotFound();
     $this->actingAs($viewer)->get(route('dashboard.jobs.show', 999999))->assertNotFound();
 });
+
+test('the applicant preview is loaded only when asked for, with the saved job values', function () {
+    $poster = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
+    $post = JobPost::factory()->forPoster($poster)->create(['job_title' => 'Welder']);
+
+    $this->actingAs($poster)->get(route('dashboard.jobs.show', $post))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->missing('preview')
+        ->reloadOnly('preview', fn (Assert $reload) => $reload
+            ->where('preview.jobPost.id', $post->id)
+            ->where('preview.jobPost.job_title', 'Welder')
+            ->has('preview.agency')
+            ->has('preview.categories')
+            ->has('preview.employers')));
+});

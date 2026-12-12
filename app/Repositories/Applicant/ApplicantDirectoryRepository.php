@@ -22,26 +22,12 @@ class ApplicantDirectoryRepository
     /** @return LengthAwarePaginator<int, User> */
     public function paginate(int $viewerId, ApplicantIndexFilters $filters): LengthAwarePaginator
     {
-        $query = $this->visible()
+        $query = $this->filtered($filters)
             ->with([
                 'applicantProfile',
                 'skills' => fn ($skills) => $skills->orderBy('sort_order')->orderBy('id'),
             ])
             ->withExists(['savedByStaff as is_saved' => fn (Builder $saved) => $saved->where('staff_user_id', $viewerId)]);
-
-        if ($filters->q !== null) {
-            $pattern = $this->likePattern($filters->q);
-
-            $query->where(function (Builder $sub) use ($pattern): void {
-                $this->whereContains($sub, 'users.name', $pattern);
-                $sub->orWhereHas('applicantProfile', fn (Builder $profile) => $this->whereContains($profile, 'applicant_profiles.headline', $pattern))
-                    ->orWhereHas('skills', fn (Builder $skills) => $this->whereContains($skills, 'applicant_skills.skill_name', $pattern));
-            });
-        }
-
-        if ($filters->availability !== null) {
-            $query->whereHas('applicantProfile', fn (Builder $profile) => $profile->where('availability', $filters->availability));
-        }
 
         $this->order($query, $filters->sort, $viewerId);
 
@@ -98,16 +84,24 @@ class ApplicantDirectoryRepository
      *
      * @return array{previous: int|null, next: int|null}
      */
-    public function neighbourIds(int $viewerId, int $userId): array
+    public function neighbourIds(int $viewerId, int $userId, ApplicantIndexFilters $filters): array
     {
-        // shortcut: reads every visible id (a few bytes each); switch to a window function past ~50k applicants.
-        $ids = array_values(array_map('intval', $this->order($this->visible(), 'experience', $viewerId)->pluck('users.id')->all()));
+        // shortcut: reads every matching id (a few bytes each); switch to a window function past ~50k applicants.
+        $ids = array_values(array_map('intval', $this->order($this->filtered($filters), $filters->sort, $viewerId)->pluck('users.id')->all()));
         $index = array_search($userId, $ids, true);
 
         return [
             'previous' => $index === false || $index === 0 ? null : $ids[$index - 1],
             'next' => $index === false ? null : ($ids[$index + 1] ?? null),
         ];
+    }
+
+    /** Storage path of a visible applicant's photo, or null. */
+    public function photoPath(int $userId): ?string
+    {
+        return ApplicantProfile::query()->whereKey($userId)
+            ->whereIn('user_id', $this->visible()->select('users.id'))
+            ->value('avatar_path');
     }
 
     public function isSaved(int $viewerId, int $userId): bool
@@ -144,6 +138,32 @@ class ApplicantDirectoryRepository
         }
 
         return $query->orderBy('users.name')->orderBy('users.id');
+    }
+
+    /**
+     * Visible applicants narrowed by the list's search and availability filter.
+     *
+     * @return Builder<User>
+     */
+    private function filtered(ApplicantIndexFilters $filters): Builder
+    {
+        $query = $this->visible();
+
+        if ($filters->q !== null) {
+            $pattern = $this->likePattern($filters->q);
+
+            $query->where(function (Builder $sub) use ($pattern): void {
+                $this->whereContains($sub, 'users.name', $pattern);
+                $sub->orWhereHas('applicantProfile', fn (Builder $profile) => $this->whereContains($profile, 'applicant_profiles.headline', $pattern))
+                    ->orWhereHas('skills', fn (Builder $skills) => $this->whereContains($skills, 'applicant_skills.skill_name', $pattern));
+            });
+        }
+
+        if ($filters->availability !== null) {
+            $query->whereHas('applicantProfile', fn (Builder $profile) => $profile->where('availability', $filters->availability));
+        }
+
+        return $query;
     }
 
     /** @return Builder<User> */

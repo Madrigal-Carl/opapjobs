@@ -30,15 +30,21 @@ class ApplicantDirectoryService
      *
      * @return array{profile: User, neighbours: array{previous: int|null, next: int|null}, saved: bool}|null
      */
-    public function show(User $viewer, int $userId): ?array
+    public function show(User $viewer, int $userId, ApplicantIndexFilters $filters): ?array
     {
         $profile = $this->directory->profile($userId);
 
         return $profile === null ? null : [
             'profile' => $profile,
-            'neighbours' => $this->directory->neighbourIds($viewer->id, $userId),
+            'neighbours' => $this->directory->neighbourIds($viewer->id, $userId, $filters),
             'saved' => $this->directory->isSaved($viewer->id, $userId),
         ];
+    }
+
+    /** Storage path of the photo of an applicant staff may view, or null. */
+    public function photoPath(int $userId): ?string
+    {
+        return $this->directory->photoPath($userId);
     }
 
     /** Saving needs a visible applicant; unsaving always works, so a hidden one can be dropped. */

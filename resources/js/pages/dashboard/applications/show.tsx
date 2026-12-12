@@ -226,7 +226,7 @@ function StageTrack({
     return (
         <ol
             aria-label="Stage"
-            className="grid grid-cols-5 border-t border-[#EEF2F4] px-6 pt-[18px] pb-5"
+            className="grid grid-cols-5 border-t border-[#EEF2F4] px-3 pt-[18px] pb-5 sm:px-6"
         >
             {PIPELINE_STAGES.map((stage, index) => {
                 const current = index === reached && !ended;
@@ -291,7 +291,7 @@ function StageTrack({
                         {done || current ? (
                             <b
                                 className={cn(
-                                    'text-[13px]',
+                                    'text-xs [overflow-wrap:normal] sm:text-[13px]',
                                     failed
                                         ? 'text-[#C4373C]'
                                         : current
@@ -303,7 +303,7 @@ function StageTrack({
                                 {state}
                             </b>
                         ) : (
-                            <span className="text-[13px] text-[#3E5466]">
+                            <span className="text-xs [overflow-wrap:normal] text-[#3E5466] sm:text-[13px]">
                                 {label}
                                 {state}
                             </span>

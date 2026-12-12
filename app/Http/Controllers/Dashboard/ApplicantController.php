@@ -4,17 +4,21 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\Applicant\ListApplicantsAction;
 use App\Actions\Applicant\SetSavedApplicantAction;
+use App\Actions\Applicant\ShowApplicantPhotoAction;
 use App\Actions\Applicant\ShowApplicantProfileAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\ApplicantIndexRequest;
 use App\Http\Resources\ApplicantRowResource;
 use App\Http\Resources\Site\ApplicantProfileResource;
+use App\Support\ApplicantIndexFilters;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApplicantController extends Controller
 {
@@ -42,7 +46,9 @@ class ApplicantController extends Controller
 
     public function show(Request $request, int $applicant, ShowApplicantProfileAction $action): Response
     {
-        $shown = $action->execute($request->user(), $applicant);
+        // Invalid list values fall back to the defaults instead of failing the page.
+        $filters = ApplicantIndexFilters::fromRequest($request);
+        $shown = $action->execute($request->user(), $applicant, $filters);
         abort_if($shown === null, 404);
 
         return Inertia::render('dashboard/applicants/show', [
@@ -53,12 +59,21 @@ class ApplicantController extends Controller
                     (new ApplicantProfileResource($shown['profile']))->resolve($request),
                     ['coverLetter', 'documents', 'visibleToEmployers'],
                 ),
-                // shortcut: the photo route serves only the signed-in applicant's own photo, so staff see initials; add a staff photo route to show it.
-                'avatarUrl' => '',
+                'avatarUrl' => $shown['profile']->applicantProfile?->avatar_path === null ? ''
+                    : route('dashboard.applicants.photo', ['applicant' => $applicant, 'v' => $shown['profile']->applicantProfile->updated_at?->timestamp]),
             ],
             'neighbours' => $shown['neighbours'],
+            'listQuery' => $filters->toQuery(),
             'isSaved' => $shown['saved'],
         ]);
+    }
+
+    public function photo(int $applicant, ShowApplicantPhotoAction $action): StreamedResponse
+    {
+        $path = $action->execute($applicant);
+        abort_if($path === null || ! Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'private, max-age=86400']);
     }
 
     public function save(Request $request, int $applicant, SetSavedApplicantAction $action): RedirectResponse

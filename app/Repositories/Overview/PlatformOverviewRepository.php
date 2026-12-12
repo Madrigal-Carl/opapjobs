@@ -317,7 +317,7 @@ class PlatformOverviewRepository
     }
 
     /**
-     * @return array{average: float|null, total: int, counts: array<int, int>, agency_slug: string|null}
+     * @return array{average: float|null, total: int, counts: array<int, int>}
      */
     public function rating(User $user): array
     {
@@ -340,7 +340,6 @@ class PlatformOverviewRepository
             'average' => $total > 0 ? round($sum / $total, 1) : null,
             'total' => $total,
             'counts' => $counts,
-            'agency_slug' => $user->agency?->slug,
         ];
     }
 

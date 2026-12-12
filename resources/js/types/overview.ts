@@ -65,7 +65,6 @@ export type HiringOverviewData = {
         average: number | null;
         total: number;
         counts: Record<string, number>;
-        agency_slug: string | null;
     } | null;
 };
 
