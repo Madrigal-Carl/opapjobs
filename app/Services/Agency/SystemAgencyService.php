@@ -206,7 +206,8 @@ class SystemAgencyService
 
     private function storeLogo(Agency $agency, UploadedFile $logo): string
     {
-        $path = Storage::disk('local')->putFile("agencies/{$agency->id}/logo", $logo);
+        // getPathname, not putFile's getRealPath: realpath fails on PHP's Windows upload temp files.
+        $path = Storage::disk('local')->putFileAs("agencies/{$agency->id}/logo", $logo->getPathname(), $logo->hashName());
 
         if ($path === false) {
             throw new RuntimeException('Could not store the agency logo.');

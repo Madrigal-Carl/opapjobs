@@ -6,7 +6,6 @@ import {
     CircleCheck,
     Ship,
     TriangleAlert,
-    Upload,
     Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -19,18 +18,14 @@ import { FlagPhoneField } from '@/components/ui/flag-phone-field';
 import { useFormChanges } from '@/hooks/use-form-changes';
 import type { Pathway } from '@/types/agency';
 import {
-    isDuplicateEmail,
-    isDuplicateLicense,
-    isDuplicateSlug,
-} from '@/data/system/selectors';
-import { commitSystemChange, useSystemState } from '@/data/system/store';
-import type { SystemState } from '@/data/system/store';
-import type { AgencyRecord, UserRecord } from '@/data/system/types';
+    AgencyLogoField,
+    useFilePreview,
+} from '@/components/system/agency-logo-field';
 import { cn } from '@/lib/utils';
 import * as system from '@/routes/dashboard/system';
 import {
     create as agencyCreate,
-    show as agencyShow,
+    store as agencyStore,
 } from '@/routes/dashboard/system/agencies';
 import { kebab, looksLikeUrl, withScheme } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -242,11 +237,8 @@ const EMPTY_DRAFT: AgencyDraft = {
 
 type DraftErrors = Partial<Record<StringKey, string>>;
 
-function validate(
-    step: number,
-    values: AgencyDraft,
-    state: SystemState,
-): DraftErrors {
+/** Format checks only; the server owns uniqueness and reports it per field. */
+function validate(step: number, values: AgencyDraft): DraftErrors {
     const errors: DraftErrors = {};
 
     if (step === 1) {
@@ -259,16 +251,12 @@ function validate(
 
         if (slug === '') {
             errors.slug = 'Enter a slug.';
-        } else if (isDuplicateSlug(state, slug)) {
-            errors.slug = `The slug “${slug}” is already used by another Agency.`;
         }
 
         const licence = values.dmwLicenseNumber.trim();
 
         if (licence === '') {
             errors.dmwLicenseNumber = 'Enter the DMW licence number.';
-        } else if (isDuplicateLicense(state, licence)) {
-            errors.dmwLicenseNumber = `An Agency already holds the licence ${licence}.`;
         }
 
         if (values.headquartersCity.trim() === '') {
@@ -335,8 +323,6 @@ function validate(
             errors.adminEmail = 'Enter the admin’s email address.';
         } else if (!EMAIL_PATTERN.test(adminEmail)) {
             errors.adminEmail = 'Enter a valid email address.';
-        } else if (isDuplicateEmail(state, adminEmail)) {
-            errors.adminEmail = 'An account with this email already exists.';
         }
     }
 
@@ -344,7 +330,6 @@ function validate(
 }
 
 export default function SystemAgencyCreate() {
-    const state = useSystemState();
     const form = useFormChanges<AgencyDraft>(EMPTY_DRAFT);
 
     const [step, setStep] = useState(1);
@@ -352,7 +337,10 @@ export default function SystemAgencyCreate() {
     const [reached, setReached] = useState(1);
     const [slugEdited, setSlugEdited] = useState(false);
     const [customSeats, setCustomSeats] = useState(false);
-    const [logoPreview, setLogoPreview] = useState<string | null>(null);
+    const [logo, setLogo] = useState<File | null>(null);
+    const [logoError, setLogoError] = useState<string | undefined>();
+    const logoPreview = useFilePreview(logo);
+    const [saving, setSaving] = useState(false);
 
     function clearError(key: StringKey) {
         setErrors((current) =>
@@ -374,7 +362,7 @@ export default function SystemAgencyCreate() {
     }
 
     function goTo(next: number) {
-        const found = validate(step, form.values, state);
+        const found = validate(step, form.values);
         const stepKeys = errorsForStep(step);
 
         if (stepKeys.some((key) => found[key] !== undefined)) {
@@ -413,7 +401,7 @@ export default function SystemAgencyCreate() {
     }
 
     function submit() {
-        const found = validate(3, form.values, state);
+        const found = validate(3, form.values);
         const stepKeys = errorsForStep(3);
 
         if (stepKeys.some((key) => found[key] !== undefined)) {
@@ -423,97 +411,79 @@ export default function SystemAgencyCreate() {
         }
 
         const values = form.values;
-        const agencyId = state.nextId;
-        const adminId = state.nextId + 1;
-        const now = new Date().toISOString();
-        const name = values.agencyName.trim();
+        const optional = (value: string) => value.trim() || null;
+        const url = (value: string) =>
+            value.trim() === '' ? null : withScheme(value);
 
-        const agency: AgencyRecord = {
-            id: agencyId,
-            slug: values.slug.trim(),
-            agencyName: name,
-            pathway: values.pathway,
-            dmwLicenseNumber: values.dmwLicenseNumber.trim(),
-            agencySize: values.agencySize.trim() || null,
-            headquartersCity: values.headquartersCity.trim(),
-            about: values.about.trim() || null,
-            logoPath: logoPreview,
-            yearEstablished:
-                values.yearEstablished.trim() === ''
-                    ? null
-                    : Number(values.yearEstablished.trim()),
-            publicPhone:
-                values.publicPhone.trim().split(' ').length > 1
-                    ? values.publicPhone.trim()
-                    : null,
-            publicEmail: values.publicEmail.trim() || null,
-            publicAddress: values.publicAddress.trim() || null,
-            facebookUrl:
-                values.facebookUrl.trim() === ''
-                    ? null
-                    : withScheme(values.facebookUrl),
-            instagramUrl:
-                values.instagramUrl.trim() === ''
-                    ? null
-                    : withScheme(values.instagramUrl),
-            xUrl: values.xUrl.trim() === '' ? null : withScheme(values.xUrl),
-            websiteUrl:
-                values.websiteUrl.trim() === ''
-                    ? null
-                    : withScheme(values.websiteUrl),
-            verifiedAt: values.licenceVerified ? now : null,
-            agencyUserLimit: Number(values.agencyUserLimit.trim()),
-            adminUserId: adminId,
-            suspendedAt: values.activeOnCreate ? null : now,
-            createdByUserId: adminId,
-            deletedAt: null,
-            createdAt: now,
-        };
+        router.post(
+            agencyStore().url,
+            {
+                agency_name: values.agencyName.trim(),
+                slug: values.slug.trim(),
+                pathway: values.pathway,
+                dmw_license_number: values.dmwLicenseNumber.trim(),
+                headquarters_city: values.headquartersCity.trim(),
+                year_established: optional(values.yearEstablished),
+                agency_size: optional(values.agencySize),
+                public_email: optional(values.publicEmail),
+                // A bare country code means no number was typed.
+                public_phone:
+                    values.publicPhone.trim().split(' ').length > 1
+                        ? values.publicPhone.trim()
+                        : null,
+                public_address: optional(values.publicAddress),
+                website_url: url(values.websiteUrl),
+                facebook_url: url(values.facebookUrl),
+                instagram_url: url(values.instagramUrl),
+                x_url: url(values.xUrl),
+                about: optional(values.about),
+                agency_user_limit: values.agencyUserLimit.trim(),
+                admin_name: values.adminName.trim(),
+                admin_email: values.adminEmail.trim().toLowerCase(),
+                licence_verified: values.licenceVerified,
+                active_on_create: values.activeOnCreate,
+                logo,
+            },
+            {
+                forceFormData: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+                onSuccess: () =>
+                    toast.success(
+                        `“${values.agencyName.trim()}” added. ${values.adminName.trim()} has been emailed a link to set a password.`,
+                    ),
+                onError: (serverErrors) => {
+                    const mapped: DraftErrors = {};
 
-        const admin: UserRecord = {
-            id: adminId,
-            name: values.adminName.trim(),
-            email: values.adminEmail.trim().toLowerCase(),
-            emailVerifiedAt: null,
-            role: 'admin',
-            agencyId,
-            createdByUserId: adminId,
-            suspendedAt: null,
-            lastActiveAt: null,
-            deletedAt: null,
-            createdAt: now,
-        };
+                    for (const [key, message] of Object.entries(serverErrors)) {
+                        if (key === 'logo') {
+                            continue;
+                        }
 
-        commitSystemChange({
-            action: 'create',
-            subjectType: 'agency',
-            subjectId: agencyId,
-            subjectLabel: name,
-            changes: [
-                { field: 'Agency', from: null, to: name },
-                {
-                    field: 'DMW licence',
-                    from: null,
-                    to: agency.dmwLicenseNumber,
+                        const draftKey = key.replace(
+                            /_([a-z])/g,
+                            (_, letter: string) => letter.toUpperCase(),
+                        ) as StringKey;
+                        mapped[draftKey] = message;
+                    }
+
+                    setErrors(mapped);
+                    setLogoError(serverErrors.logo);
+
+                    const firstStep = serverErrors.logo
+                        ? 1
+                        : [1, 2, 3].find((which) =>
+                              errorsForStep(which).some(
+                                  (key) => mapped[key] !== undefined,
+                              ),
+                          );
+
+                    if (firstStep !== undefined) {
+                        setStep(firstStep);
+                    }
                 },
-                { field: 'Pathway', from: null, to: agency.pathway },
-                {
-                    field: 'Staff seats',
-                    from: null,
-                    to: agency.agencyUserLimit,
-                },
-                { field: 'Admin', from: null, to: admin.email },
-            ],
-            apply: (current) => ({
-                ...current,
-                nextId: current.nextId + 2,
-                agencies: [...current.agencies, agency],
-                accounts: [...current.accounts, admin],
-            }),
-        });
-
-        toast.success(`“${name}” added, with ${admin.name} as its admin.`);
-        router.get(agencyShow({ agency: agencyId }).url);
+            },
+        );
     }
 
     const summaryRows = [
@@ -648,18 +618,6 @@ export default function SystemAgencyCreate() {
         form.setValue(key, value);
     }
 
-    function chooseLogo(file: File | undefined) {
-        if (!file) {
-            return;
-        }
-
-        if (logoPreview) {
-            URL.revokeObjectURL(logoPreview);
-        }
-
-        setLogoPreview(URL.createObjectURL(file));
-    }
-
     return (
         <>
             <Head title="Add agency" />
@@ -697,62 +655,15 @@ export default function SystemAgencyCreate() {
 
                             {step === 1 && (
                                 <div className="mt-5 flex flex-col gap-5">
-                                    <div className="flex flex-col gap-2">
-                                        <span className={labelClass}>
-                                            Logo{' '}
-                                            <span className={optClass}>
-                                                (optional)
-                                            </span>
-                                        </span>
-                                        <div className="flex flex-wrap items-center gap-4 rounded-[10px] border-2 border-dashed border-[#C9D3D8] bg-[#F9FBFB] p-4">
-                                            {logoPreview ? (
-                                                <img
-                                                    src={logoPreview}
-                                                    alt="Logo preview"
-                                                    className="size-[88px] rounded-xl object-cover"
-                                                />
-                                            ) : (
-                                                <span
-                                                    aria-hidden="true"
-                                                    className="flex size-[88px] shrink-0 items-center justify-center rounded-xl bg-[#183B56] font-serif text-[28px] font-extrabold text-[#F3B344]"
-                                                >
-                                                    {initials}
-                                                </span>
-                                            )}
-                                            <span className="min-w-0 flex-[1_1_220px]">
-                                                <b className="block text-base text-[#102A43]">
-                                                    Drop a logo here
-                                                </b>
-                                                <span className={hintClass}>
-                                                    Square PNG or JPG, at least
-                                                    256 px, up to 2 MB.
-                                                    <br />
-                                                    Until then, applicants see
-                                                    the initials.
-                                                </span>
-                                            </span>
-                                            <label className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-lg border border-[#C9D3D8] bg-white px-4 text-base font-semibold text-[#102A43] focus-within:outline-3 focus-within:outline-[#A9DDD8] hover:border-[#379F9A]">
-                                                <Upload
-                                                    className="size-[18px]"
-                                                    strokeWidth={1.8}
-                                                    aria-hidden="true"
-                                                />
-                                                Choose file
-                                                <input
-                                                    type="file"
-                                                    accept="image/png,image/jpeg"
-                                                    className="sr-only"
-                                                    onChange={(event) =>
-                                                        chooseLogo(
-                                                            event.target
-                                                                .files?.[0],
-                                                        )
-                                                    }
-                                                    data-testid="input-agency-logo"
-                                                />
-                                            </label>
-                                        </div>
-                                    </div>
+                                    <AgencyLogoField
+                                        initials={initials}
+                                        file={logo}
+                                        onChange={(file) => {
+                                            setLogo(file);
+                                            setLogoError(undefined);
+                                        }}
+                                        error={logoError}
+                                    />
 
                                     <Field
                                         id="agency-name"
@@ -1383,9 +1294,9 @@ export default function SystemAgencyCreate() {
                                                 Active on create
                                             </b>
                                             <span className={hintClass}>
-                                                Off creates it suspended: staff
-                                                can’t sign in and its jobs stay
-                                                hidden.
+                                                Off creates it suspended: it
+                                                stays off the public site and
+                                                its staff can’t post jobs.
                                             </span>
                                         </span>
                                     </div>
@@ -1460,7 +1371,7 @@ export default function SystemAgencyCreate() {
                                         <img
                                             src={logoPreview}
                                             alt=""
-                                            className="size-[52px] rounded-[10px] object-cover"
+                                            className="size-[52px] rounded-[10px] border border-[#DBE3E5] bg-white object-contain p-0.5"
                                         />
                                     ) : (
                                         <span
@@ -1607,6 +1518,7 @@ export default function SystemAgencyCreate() {
                             size="lg"
                             type="button"
                             onClick={step < 3 ? () => goTo(step + 1) : submit}
+                            disabled={saving}
                             data-testid={
                                 step < 3
                                     ? 'button-agency-create-next'

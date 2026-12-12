@@ -11,14 +11,13 @@ import {
     Star,
     TriangleAlert,
     UserRound,
-    Building2,
     MessageSquareText,
     Pause,
     Pencil,
     Play,
     Users,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
@@ -47,32 +46,27 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import {
-    AGENCY_STATUS_LABELS,
-    type AgencyDisplayStatus,
-    agencyAdmin,
-    agencyDisplayStatus,
-    agencyJobPosts,
-    agencyRating,
-    agencySeatsUsed,
-    DISPLAY_STATUS_LABELS,
-    isDuplicateLicense,
-    isDuplicateSlug,
-    jobPostDisplayStatus,
-    todayIso,
-} from '@/data/system/selectors';
-import {
-    commitSystemChange,
-    popAuditEntry,
-    type SystemState,
-    updateSystemState,
-    useSystemState,
-} from '@/data/system/store';
-import type { AgencyRecord } from '@/data/system/types';
+import { DISPLAY_STATUS_LABELS } from '@/data/system/selectors';
+import { AgencyLogo } from '@/components/site/agency-logo';
+import { AgencyLogoField } from '@/components/system/agency-logo-field';
 import type { JobPostDisplayStatus } from '@/types/job-post';
+import type {
+    AgencyStatus,
+    SystemAgency,
+    SystemAgencyShowProps,
+} from '@/types/system-agency';
 import { cn } from '@/lib/utils';
 import { show as publicAgency } from '@/routes/agencies';
 import * as system from '@/routes/dashboard/system';
+import {
+    admin as changeAdminRoute,
+    archive as archiveRoute,
+    reactivate as reactivateRoute,
+    restore as restoreRoute,
+    suspend as suspendRoute,
+    update as updateRoute,
+    verify as verifyRoute,
+} from '@/routes/dashboard/system/agencies';
 import type { Pathway } from '@/types/agency';
 import {
     PageHeaderMeta,
@@ -80,7 +74,6 @@ import {
 } from '@/components/dashboard/page-header';
 import { SystemPageHeader } from '@/components/system/system-page-header';
 import { kebab, looksLikeUrl, withScheme } from '@/lib/format';
-import { postCategoryLabel } from '@/data/system/helpers';
 import { getNameInitials } from '@/lib/name-initials';
 
 /**
@@ -97,7 +90,13 @@ import { getNameInitials } from '@/lib/name-initials';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const STATUS_TONE: Record<AgencyDisplayStatus, StatusPillTone> = {
+const STATUS_LABELS: Record<AgencyStatus, string> = {
+    active: 'Active',
+    suspended: 'Suspended',
+    archived: 'Archived',
+};
+
+const STATUS_TONE: Record<AgencyStatus, StatusPillTone> = {
     active: 'success',
     suspended: 'warning',
     archived: 'neutral',
@@ -144,24 +143,6 @@ function activeLabel(value: string | null): string {
     return days === 1 ? 'Active yesterday' : `Active ${days} days ago`;
 }
 
-/** Past-tense verb for an audit action, e.g. `replace-admin` → "replaced the admin of". */
-function actionVerb(action: string): string {
-    const verbs: Record<string, string> = {
-        create: 'added',
-        update: 'updated',
-        archive: 'archived',
-        restore: 'restored',
-        suspend: 'suspended',
-        reactivate: 'reactivated',
-        verify: 'verified',
-        'replace-admin': 'changed the admin of',
-        close: 'closed',
-        reopen: 'reopened',
-    };
-
-    return verbs[action] ?? action.replace(/[_-]+/g, ' ');
-}
-
 const ACTIVITY_DOT: Record<string, string> = {
     agency: '#9AA8B3',
     job_post: '#379F9A',
@@ -172,7 +153,7 @@ function ActivityList({
     entries,
 }: {
     entries: {
-        id: string;
+        id: number;
         createdAt: string;
         subjectType: string;
         text: string;
@@ -271,10 +252,6 @@ type PendingAction =
     | 'restore'
     | 'replace-admin';
 
-type AgencyShowProps = {
-    agencyId: string;
-};
-
 type EditDraft = {
     agencyName: string;
     slug: string;
@@ -296,7 +273,11 @@ type EditDraft = {
 
 type EditErrors = Partial<Record<keyof EditDraft, string>>;
 
-function formatDate(value: string): string {
+function formatDate(value: string | null): string {
+    if (value === null) {
+        return '—';
+    }
+
     return new Date(value).toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
@@ -304,7 +285,7 @@ function formatDate(value: string): string {
     });
 }
 
-function toDraft(agency: AgencyRecord): EditDraft {
+function toDraft(agency: SystemAgency): EditDraft {
     return {
         agencyName: agency.agencyName,
         slug: agency.slug,
@@ -328,11 +309,8 @@ function toDraft(agency: AgencyRecord): EditDraft {
     };
 }
 
-function validateDraft(
-    draft: EditDraft,
-    agency: AgencyRecord,
-    state: SystemState,
-): EditErrors {
+/** Format checks only; the server owns uniqueness and reports it per field. */
+function validateDraft(draft: EditDraft): EditErrors {
     const errors: EditErrors = {};
 
     if (draft.agencyName.trim() === '') {
@@ -341,16 +319,10 @@ function validateDraft(
 
     if (draft.slug.trim() === '') {
         errors.slug = 'Enter a slug.';
-    } else if (isDuplicateSlug(state, draft.slug.trim(), agency.id)) {
-        errors.slug = `The slug “${draft.slug.trim()}” is already used by another Agency.`;
     }
 
     if (draft.dmwLicenseNumber.trim() === '') {
         errors.dmwLicenseNumber = 'Enter the DMW licence number.';
-    } else if (
-        isDuplicateLicense(state, draft.dmwLicenseNumber.trim(), agency.id)
-    ) {
-        errors.dmwLicenseNumber = 'Another Agency already holds this licence.';
     }
 
     if (draft.headquartersCity.trim() === '') {
@@ -399,7 +371,7 @@ function validateDraft(
     return errors;
 }
 
-/** Pairs the editable fields with their labels for the audit diff. */
+/** The editable fields, compared to the record to enable Save. */
 const EDIT_FIELDS: { key: keyof EditDraft; label: string }[] = [
     { key: 'agencyName', label: 'Agency name' },
     { key: 'slug', label: 'Slug' },
@@ -441,128 +413,53 @@ function SectionTabs({
     );
 }
 
-export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
-    const state = useSystemState();
+export default function SystemAgencyShow({
+    agency: record,
+    admin,
+    createdBy: creator,
+    staff,
+    seatsUsed,
+    posts,
+    applicationCount: applicantCount,
+    rating,
+    reviews,
+    activity,
+}: SystemAgencyShowProps) {
     const [tab, setTab] = useState<TabId>('overview');
     const [editOpen, setEditOpen] = useState(false);
     const [draft, setDraft] = useState<EditDraft | null>(null);
     const [errors, setErrors] = useState<EditErrors>({});
+    const [logo, setLogo] = useState<File | null>(null);
+    const [logoError, setLogoError] = useState<string | undefined>();
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [replacementId, setReplacementId] = useState('');
+    const [saving, setSaving] = useState(false);
 
-    const record = state.agencies.find(
-        (entry) => String(entry.id) === String(agencyId),
+    // The current admin holds the admin role, so only plain staff can take over.
+    const adminCandidates = staff.filter(
+        (account) => account.suspendedAt === null,
     );
 
-    const posts = useMemo(
-        () => (record ? agencyJobPosts(state, record.id) : []),
-        [state, record],
-    );
-
-    const admin = record ? agencyAdmin(state, record.id) : undefined;
-    const seatsUsed = record ? agencySeatsUsed(state, record.id) : 0;
-    const rating = record ? agencyRating(state, record.id) : null;
-
-    const staff = useMemo(
-        () =>
-            record
-                ? state.accounts.filter(
-                      (account) =>
-                          account.agencyId === record.id &&
-                          account.role === 'agency' &&
-                          account.deletedAt === null,
-                  )
-                : [],
-        [state, record],
-    );
-
-    const postIds = useMemo(
-        () => new Set(posts.map((post) => post.id)),
-        [posts],
-    );
-
-    const applicantCount = useMemo(
-        () =>
-            state.applications.filter((application) =>
-                postIds.has(application.jobPostId),
-            ).length,
-        [state, postIds],
-    );
-
-    const reviews = useMemo(
-        () =>
-            record
-                ? state.reviews.filter(
-                      (review) =>
-                          review.agencyId === record.id &&
-                          review.deletedAt === null,
-                  )
-                : [],
-        [state, record],
-    );
-
-    const adminCandidates = useMemo(
-        () =>
-            record
-                ? state.accounts.filter(
-                      (account) =>
-                          account.agencyId === record.id &&
-                          account.role === 'agency' &&
-                          account.deletedAt === null &&
-                          account.suspendedAt === null,
-                  )
-                : [],
-        [state, record],
-    );
-
-    /**
-     * The name only exists client-side, so the trail is set here rather than
-     * on the static `layout`, which cannot know it. Runs before the not-found
-     * branch so a stale link still reports where it came from.
-     */
     setLayoutProps({
         breadcrumbs: [
             { title: 'Agencies', href: system.agencies() },
-            {
-                title: record?.agencyName ?? 'Agency not found',
-                href: '#',
-            },
+            { title: record.agencyName, href: '#' },
         ],
     });
 
-    if (!record) {
-        return (
-            <>
-                <Head title="Agency" />
-                <SystemPage>
-                    <SystemPageHeader title="Agency not found" />
-                    <DashboardEmptyState
-                        icon={Building2}
-                        title="That Agency is no longer in the console"
-                        message="Demo data resets whenever the page reloads, so a link opened later will not resolve."
-                        onReset={() => router.get(system.agencies().url)}
-                        resetLabel="Back to agencies"
-                    />
-                </SystemPage>
-            </>
-        );
-    }
-
-    const displayStatus = agencyDisplayStatus(record);
+    const displayStatus: AgencyStatus = record.deletedAt
+        ? 'archived'
+        : record.suspendedAt
+          ? 'suspended'
+          : 'active';
     const pathwayLocked = posts.length > 0;
-    const today = todayIso();
-    const openPosts = posts.filter(
-        (post) => jobPostDisplayStatus(post, today) === 'active',
-    );
+    const openPosts = posts.filter((post) => post.status === 'active');
     const weekAhead = new Date(Date.now() + 7 * 86_400_000)
         .toISOString()
         .slice(0, 10);
     const closingThisWeek = openPosts.filter(
         (post) => post.closingDate !== null && post.closingDate <= weekAhead,
     ).length;
-    const creator = state.accounts.find(
-        (account) => account.id === record.createdByUserId,
-    );
     const checks = [
         {
             label: 'DMW licence verified',
@@ -573,7 +470,7 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
         },
         {
             label: 'Agency admin assigned',
-            ok: admin !== undefined,
+            ok: admin !== null,
             note: admin?.name ?? 'None yet',
         },
         {
@@ -596,61 +493,53 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
         },
     ];
     const checksDone = checks.filter((check) => check.ok).length;
-    const staffIds = new Set(
-        state.accounts
-            .filter((account) => account.agencyId === record.id)
-            .map((account) => String(account.id)),
-    );
-    const postIdSet = new Set(posts.map((post) => String(post.id)));
-    const activity = state.audit
-        .filter(
-            (entry) =>
-                (entry.subjectType === 'agency' &&
-                    String(entry.subjectId) === String(record.id)) ||
-                (entry.subjectType === 'job_post' &&
-                    postIdSet.has(String(entry.subjectId))) ||
-                (entry.subjectType === 'user' &&
-                    staffIds.has(String(entry.subjectId))),
-        )
-        .map((entry) => ({
-            id: entry.id,
-            createdAt: entry.createdAt,
-            subjectType: entry.subjectType,
-            text: `${state.accounts.find((account) => account.id === entry.actorUserId)?.name ?? 'Someone'} ${actionVerb(entry.action)} ${entry.subjectLabel}`,
-        }));
+
+    /** Posts a console action; the page reloads its props from the server. */
+    function post(
+        url: string,
+        data: Record<string, unknown>,
+        message: string,
+        options: {
+            forceFormData?: boolean;
+            onDone?: () => void;
+            onFail?: (errors: Record<string, string>) => void;
+        } = {},
+    ) {
+        router.post(url, data as never, {
+            preserveScroll: true,
+            forceFormData: options.forceFormData,
+            onStart: () => setSaving(true),
+            onFinish: () => setSaving(false),
+            onSuccess: () => {
+                toast.success(message);
+                options.onDone?.();
+            },
+            onError: (serverErrors) => {
+                if (options.onFail) {
+                    options.onFail(serverErrors);
+                } else {
+                    toast.error(
+                        Object.values(serverErrors)[0] ??
+                            'That didn’t save. Try again.',
+                    );
+                }
+            },
+        });
+    }
 
     function markVerified() {
-        if (!record) {
-            return;
-        }
-
-        const stamp = new Date().toISOString();
-
-        commitSystemChange({
-            action: 'verify',
-            subjectType: 'agency',
-            subjectId: record.id,
-            subjectLabel: record.agencyName,
-            changes: [{ field: 'Licence verified', from: false, to: true }],
-            apply: (current) => ({
-                ...current,
-                agencies: current.agencies.map((entry) =>
-                    entry.id === record.id
-                        ? { ...entry, verifiedAt: stamp }
-                        : entry,
-                ),
-            }),
-        });
-        toast.success(`“${record.agencyName}” marked as verified.`);
+        post(
+            verifyRoute(record.id).url,
+            {},
+            `“${record.agencyName}” marked as verified.`,
+        );
     }
 
     function openEdit() {
-        if (!record) {
-            return;
-        }
-
         setDraft(toDraft(record));
         setErrors({});
+        setLogo(null);
+        setLogoError(undefined);
         setEditOpen(true);
     }
 
@@ -666,307 +555,114 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
     }
 
     function saveEdit() {
-        if (!draft || !record) {
+        if (!draft) {
             return;
         }
 
-        const found = validateDraft(draft, record, state);
+        const found = validateDraft(draft);
 
         if (Object.keys(found).length > 0) {
             setErrors(found);
             return;
         }
 
-        const original = toDraft(record);
+        const url = (value: string) =>
+            value.trim() === '' ? null : withScheme(value);
 
-        /**
-         * The draft holds form strings; Undo has to hand back the record's
-         * own values or numeric fields would be restored as text.
-         */
-        const undo: Partial<AgencyRecord> = {
-            agencyName: record.agencyName,
-            slug: record.slug,
-            pathway: record.pathway,
-            dmwLicenseNumber: record.dmwLicenseNumber,
-            headquartersCity: record.headquartersCity,
-            yearEstablished: record.yearEstablished,
-            agencySize: record.agencySize,
-            about: record.about,
-            publicEmail: record.publicEmail,
-            publicPhone: record.publicPhone,
-            publicAddress: record.publicAddress,
-            websiteUrl: record.websiteUrl,
-            facebookUrl: record.facebookUrl,
-            instagramUrl: record.instagramUrl,
-            xUrl: record.xUrl,
-            agencyUserLimit: record.agencyUserLimit,
-        };
-        const changes = EDIT_FIELDS.filter(
-            (field) => draft[field.key] !== original[field.key],
-        ).map((field) => ({
-            field: field.label,
-            from: original[field.key],
-            to: draft[field.key],
-        }));
+        post(
+            updateRoute(record.id).url,
+            {
+                agency_name: draft.agencyName.trim(),
+                slug: draft.slug.trim(),
+                pathway: draft.pathway,
+                dmw_license_number: draft.dmwLicenseNumber.trim(),
+                headquarters_city: draft.headquartersCity.trim(),
+                year_established: draft.yearEstablished.trim() || null,
+                agency_size: draft.agencySize.trim() || null,
+                about: draft.about.trim() || null,
+                public_email: draft.publicEmail.trim() || null,
+                public_phone: draft.publicPhone.trim() || null,
+                public_address: draft.publicAddress.trim() || null,
+                website_url: url(draft.websiteUrl),
+                facebook_url: url(draft.facebookUrl),
+                instagram_url: url(draft.instagramUrl),
+                x_url: url(draft.xUrl),
+                agency_user_limit: draft.agencyUserLimit.trim(),
+                logo,
+            },
+            `Changes to “${record.agencyName}” saved.`,
+            {
+                forceFormData: true,
+                onDone: () => setEditOpen(false),
+                onFail: (serverErrors) => {
+                    const mapped: EditErrors = {};
 
-        if (changes.length === 0) {
-            setEditOpen(false);
-            return;
-        }
+                    for (const [key, message] of Object.entries(serverErrors)) {
+                        const draftKey = key.replace(
+                            /_([a-z])/g,
+                            (_, letter: string) => letter.toUpperCase(),
+                        ) as keyof EditDraft;
+                        mapped[draftKey] = message;
+                    }
 
-        const patch: Partial<AgencyRecord> = {
-            agencyName: draft.agencyName.trim(),
-            slug: draft.slug.trim(),
-            pathway: draft.pathway,
-            dmwLicenseNumber: draft.dmwLicenseNumber.trim(),
-            headquartersCity: draft.headquartersCity.trim(),
-            yearEstablished:
-                draft.yearEstablished.trim() === ''
-                    ? null
-                    : Number(draft.yearEstablished.trim()),
-            agencySize: draft.agencySize.trim() || null,
-            about: draft.about.trim() || null,
-            publicEmail: draft.publicEmail.trim() || null,
-            publicPhone: draft.publicPhone.trim() || null,
-            publicAddress: draft.publicAddress.trim() || null,
-            websiteUrl:
-                draft.websiteUrl.trim() === ''
-                    ? null
-                    : withScheme(draft.websiteUrl),
-            facebookUrl:
-                draft.facebookUrl.trim() === ''
-                    ? null
-                    : withScheme(draft.facebookUrl),
-            instagramUrl:
-                draft.instagramUrl.trim() === ''
-                    ? null
-                    : withScheme(draft.instagramUrl),
-            xUrl: draft.xUrl.trim() === '' ? null : withScheme(draft.xUrl),
-            agencyUserLimit: Number(draft.agencyUserLimit.trim()),
-        };
-
-        commitSystemChange({
-            action: 'update',
-            subjectType: 'agency',
-            subjectId: record.id,
-            subjectLabel: record.agencyName,
-            changes,
-            apply: (current) => ({
-                ...current,
-                agencies: current.agencies.map((entry) =>
-                    entry.id === record.id ? { ...entry, ...patch } : entry,
-                ),
-            }),
-        });
-
-        toast.success(`Changes to “${record.agencyName}” saved.`, {
-            duration: 6000,
-            action: {
-                label: 'Undo',
-                onClick: () => {
-                    updateSystemState((current) => ({
-                        ...current,
-                        agencies: current.agencies.map((entry) =>
-                            entry.id === record.id
-                                ? { ...entry, ...undo }
-                                : entry,
-                        ),
-                    }));
-                    popAuditEntry();
+                    setErrors(mapped);
+                    setLogoError(serverErrors.logo);
                 },
             },
-        });
-
-        setEditOpen(false);
+        );
     }
 
     function confirmPending() {
-        if (!pending || !record) {
+        if (!pending) {
             return;
         }
 
-        const stamp = new Date().toISOString();
-
         if (pending === 'replace-admin') {
-            const next = state.accounts.find(
+            const next = adminCandidates.find(
                 (account) => String(account.id) === replacementId,
             );
 
-            if (!next || !admin) {
+            if (!next) {
                 setPending(null);
                 return;
             }
 
-            const previous = admin;
-
-            commitSystemChange({
-                action: 'replace-admin',
-                subjectType: 'agency',
-                subjectId: record.id,
-                subjectLabel: record.agencyName,
-                changes: [
-                    { field: 'Admin', from: previous.email, to: next.email },
-                ],
-                apply: (current) => ({
-                    ...current,
-                    accounts: current.accounts.map((account) => {
-                        if (account.id === previous.id) {
-                            return { ...account, role: 'agency' as const };
-                        }
-
-                        if (account.id === next.id) {
-                            return { ...account, role: 'admin' as const };
-                        }
-
-                        return account;
-                    }),
-                    agencies: current.agencies.map((entry) =>
-                        entry.id === record.id
-                            ? { ...entry, adminUserId: next.id }
-                            : entry,
-                    ),
-                }),
-            });
-
-            toast.success(
+            post(
+                changeAdminRoute(record.id).url,
+                { user_id: next.id },
                 `“${next.name}” is now the admin of “${record.agencyName}”.`,
                 {
-                    duration: 6000,
-                    action: {
-                        label: 'Undo',
-                        onClick: () => {
-                            updateSystemState((current) => ({
-                                ...current,
-                                accounts: current.accounts.map((account) => {
-                                    if (account.id === previous.id) {
-                                        return {
-                                            ...account,
-                                            role: 'admin' as const,
-                                        };
-                                    }
-
-                                    if (account.id === next.id) {
-                                        return {
-                                            ...account,
-                                            role: 'agency' as const,
-                                        };
-                                    }
-
-                                    return account;
-                                }),
-                                agencies: current.agencies.map((entry) =>
-                                    entry.id === record.id
-                                        ? {
-                                              ...entry,
-                                              adminUserId: previous.id,
-                                          }
-                                        : entry,
-                                ),
-                            }));
-                            popAuditEntry();
-                        },
+                    onDone: () => {
+                        setPending(null);
+                        setReplacementId('');
                     },
                 },
             );
-            setPending(null);
-            setReplacementId('');
             return;
         }
 
-        mutateStatus(pending, stamp);
-        setPending(null);
-    }
+        const routes = {
+            suspend: suspendRoute,
+            reactivate: reactivateRoute,
+            archive: archiveRoute,
+            restore: restoreRoute,
+        };
+        const pastTense = {
+            suspend: 'suspended',
+            reactivate: 'reactivated',
+            archive: 'archived',
+            restore: 'restored',
+        };
 
-    function mutateStatus(
-        verb: 'suspend' | 'reactivate' | 'archive' | 'restore',
-        stamp: string,
-    ) {
-        if (!record) {
-            return;
-        }
-
-        let patch: Partial<AgencyRecord>;
-        let original: Partial<AgencyRecord>;
-        let field: string;
-        let from: boolean;
-        let to: boolean;
-        let pastTense: string;
-
-        if (verb === 'suspend') {
-            patch = { suspendedAt: stamp };
-            original = { suspendedAt: record.suspendedAt };
-            field = 'Suspended';
-            from = false;
-            to = true;
-            pastTense = 'suspended';
-        } else if (verb === 'reactivate') {
-            patch = { suspendedAt: null };
-            original = { suspendedAt: record.suspendedAt };
-            field = 'Suspended';
-            from = true;
-            to = false;
-            pastTense = 'reactivated';
-        } else if (verb === 'archive') {
-            patch = { deletedAt: stamp };
-            original = { deletedAt: record.deletedAt };
-            field = 'Archived';
-            from = false;
-            to = true;
-            pastTense = 'archived';
-        } else {
-            patch = { deletedAt: null };
-            original = { deletedAt: record.deletedAt };
-            field = 'Archived';
-            from = true;
-            to = false;
-            pastTense = 'restored';
-        }
-
-        commitSystemChange({
-            action: verb,
-            subjectType: 'agency',
-            subjectId: record.id,
-            subjectLabel: record.agencyName,
-            changes: [{ field, from, to }],
-            apply: (current) => ({
-                ...current,
-                agencies: current.agencies.map((entry) =>
-                    entry.id === record.id ? { ...entry, ...patch } : entry,
-                ),
-            }),
-        });
-
-        toast.success(`“${record.agencyName}” ${pastTense}.`, {
-            duration: 6000,
-            action: {
-                label: 'Undo',
-                onClick: () => {
-                    updateSystemState((current) => ({
-                        ...current,
-                        agencies: current.agencies.map((entry) =>
-                            entry.id === record.id
-                                ? { ...entry, ...original }
-                                : entry,
-                        ),
-                    }));
-                    popAuditEntry();
-                },
-            },
-        });
+        post(
+            routes[pending](record.id).url,
+            {},
+            `“${record.agencyName}” ${pastTense[pending]}.`,
+            { onDone: () => setPending(null) },
+        );
     }
 
     function pendingCopy() {
-        if (!record) {
-            return {
-                title: 'Confirm change',
-                description: 'This Agency is no longer open in the console.',
-                consequences: [],
-                confirmLabel: 'Confirm',
-                destructive: false,
-                testId: 'confirm-agency',
-            };
-        }
-
         if (pending === 'replace-admin') {
             return {
                 title: 'Replace this Agency’s admin?',
@@ -985,8 +681,9 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
         if (pending === 'suspend') {
             return {
                 title: 'Suspend this Agency?',
-                description: `“${record.agencyName}” stays in the list, but its staff cannot sign in.`,
+                description: `“${record.agencyName}” and its job posts leave the public site.`,
                 consequences: [
+                    'Its staff can’t post or edit jobs. They can still sign in.',
                     `${seatsUsed} of ${record.agencyUserLimit} staff seats stay held while it is suspended.`,
                     `${posts.length} job posts keep the status they already have.`,
                     'You can reactivate it at any time.',
@@ -1000,7 +697,7 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
         if (pending === 'reactivate') {
             return {
                 title: 'Reactivate this Agency?',
-                description: `“${record.agencyName}” and its staff regain access.`,
+                description: `“${record.agencyName}” and its open job posts return to the public site, and its staff can post again.`,
                 consequences: [
                     `${seatsUsed} of ${record.agencyUserLimit} staff seats will be in use.`,
                     `${posts.length} job posts keep the status they already have, so no post changes on its own.`,
@@ -1014,10 +711,10 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
         if (pending === 'archive') {
             return {
                 title: 'Archive this Agency?',
-                description: `“${record.agencyName}” disappears from every list straight away.`,
+                description: `“${record.agencyName}” disappears from every list and the public site straight away.`,
                 consequences: [
                     `${posts.length} job posts stay attached and keep the status they already have.`,
-                    `${seatsUsed} staff accounts keep their seats while it is archived.`,
+                    'Its staff can’t post or edit jobs while it is archived.',
                     'Restore it at any time.',
                 ],
                 confirmLabel: 'Archive',
@@ -1043,10 +740,11 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
 
     /** Nothing to save until a field actually differs from the record. */
     const draftDirty =
-        draft !== null &&
-        EDIT_FIELDS.some(
-            (field) => draft[field.key] !== toDraft(record)[field.key],
-        );
+        logo !== null ||
+        (draft !== null &&
+            EDIT_FIELDS.some(
+                (field) => draft[field.key] !== toDraft(record)[field.key],
+            ));
 
     return (
         <>
@@ -1055,9 +753,17 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
             <SystemPage>
                 <SystemPageHeader
                     leading={
-                        <PageHeaderTile>
-                            {getNameInitials(record.agencyName)}
-                        </PageHeaderTile>
+                        record.logoUrl ? (
+                            <AgencyLogo
+                                logoUrl={record.logoUrl}
+                                name={record.agencyName}
+                                className="size-14 shrink-0 rounded-xl"
+                            />
+                        ) : (
+                            <PageHeaderTile>
+                                {getNameInitials(record.agencyName)}
+                            </PageHeaderTile>
+                        )
                     }
                     title={record.agencyName}
                     badges={
@@ -1067,7 +773,7 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
                                 dot
                                 data-testid="status-agency"
                             >
-                                {AGENCY_STATUS_LABELS[displayStatus]}
+                                {STATUS_LABELS[displayStatus]}
                             </StatusPill>
                             <PathwayBadge
                                 pathway={record.pathway}
@@ -1401,18 +1107,30 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
                                             label: 'Logo',
                                             value: (
                                                 <span className="flex items-center gap-2.5">
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#183B56] font-serif text-[13px] font-extrabold text-[#F3B344]"
-                                                    >
-                                                        {getNameInitials(
-                                                            record.agencyName,
-                                                        )}
-                                                    </span>
+                                                    {record.logoUrl ? (
+                                                        <AgencyLogo
+                                                            logoUrl={
+                                                                record.logoUrl
+                                                            }
+                                                            name={
+                                                                record.agencyName
+                                                            }
+                                                            className="size-9 shrink-0 rounded-lg"
+                                                        />
+                                                    ) : (
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#183B56] font-serif text-[13px] font-extrabold text-[#F3B344]"
+                                                        >
+                                                            {getNameInitials(
+                                                                record.agencyName,
+                                                            )}
+                                                        </span>
+                                                    )}
                                                     <span className="text-sm text-[#5D7180]">
-                                                        {record.logoPath
+                                                        {record.logoUrl
                                                             ? 'Logo uploaded.'
-                                                            : 'Initials. No logo uploaded.'}
+                                                            : 'No logo uploaded yet.'}
                                                     </span>
                                                 </span>
                                             ),
@@ -1525,7 +1243,7 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
                                             value: (
                                                 <>
                                                     {
-                                                        AGENCY_STATUS_LABELS[
+                                                        STATUS_LABELS[
                                                             displayStatus
                                                         ]
                                                     }{' '}
@@ -1724,8 +1442,7 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
                                 ) : (
                                     <ul className="divide-y divide-[var(--line)]">
                                         {posts.map((post) => {
-                                            const display =
-                                                jobPostDisplayStatus(post);
+                                            const display = post.status;
 
                                             return (
                                                 <li
@@ -1738,11 +1455,7 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
                                                             {post.jobTitle}
                                                         </p>
                                                         <p className="text-xs text-[var(--slate)]">
-                                                            {postCategoryLabel(
-                                                                state,
-                                                                post,
-                                                            )}
-                                                            {' · closes '}
+                                                            {'Closes '}
                                                             {post.closingDate ===
                                                             null
                                                                 ? 'no closing date'
@@ -1833,11 +1546,21 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
                             onCancel={() => setEditOpen(false)}
                             onSave={saveEdit}
                             saveLabel="Save changes"
-                            saveDisabled={!draftDirty}
+                            saveDisabled={!draftDirty || saving}
                             data-testid="sheet-save-agency"
                         />
                     }
                 >
+                    <AgencyLogoField
+                        currentUrl={record.logoUrl}
+                        initials={getNameInitials(record.agencyName)}
+                        file={logo}
+                        onChange={(file) => {
+                            setLogo(file);
+                            setLogoError(undefined);
+                        }}
+                        error={logoError}
+                    />
                     <TextField
                         id="edit-agency-name"
                         label="Agency name"
@@ -2033,6 +1756,7 @@ export default function SystemAgencyShow({ agencyId }: AgencyShowProps) {
                     destructive={copy.destructive}
                     data-testid={copy.testId}
                     onConfirm={confirmPending}
+                    busy={saving}
                 >
                     {pending === 'replace-admin' && (
                         <div className="flex flex-col gap-2">
