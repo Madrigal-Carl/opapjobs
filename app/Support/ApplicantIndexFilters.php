@@ -29,6 +29,20 @@ readonly class ApplicantIndexFilters
         );
     }
 
+    /**
+     * Only the values that differ from the defaults, for links back to the same list.
+     *
+     * @return array{q?: string, availability?: string, sort?: string}
+     */
+    public function toQuery(): array
+    {
+        return array_filter([
+            'q' => $this->q,
+            'availability' => $this->availability,
+            'sort' => $this->sort === 'experience' ? null : $this->sort,
+        ], fn (?string $value) => $value !== null);
+    }
+
     /** @return array{q: ?string, availability: ?string, sort: string} */
     public function toArray(): array
     {

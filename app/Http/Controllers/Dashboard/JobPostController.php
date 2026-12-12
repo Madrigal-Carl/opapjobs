@@ -53,11 +53,13 @@ class JobPostController extends Controller
         return Inertia::render('dashboard/jobs/new', $action->execute($request->user(), $jobPost));
     }
 
-    public function show(Request $request, int $jobPost, ShowJobPostAction $action): Response
+    public function show(Request $request, int $jobPost, ShowJobPostAction $action, ShowEditJobPostAction $previewAction): Response
     {
         return Inertia::render('dashboard/jobs/show', [
             ...$action->execute($request->user(), $jobPost),
             'canManage' => $request->user()->can(Permission::ManageJob->value),
+            // The Edit form's data, sent only when Preview is opened.
+            'preview' => Inertia::optional(fn () => $previewAction->execute($request->user(), $jobPost)),
         ]);
     }
 

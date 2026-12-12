@@ -182,6 +182,16 @@ export default function DashboardApplicants({
         only: TABLE_PROPS,
     });
 
+    // The profile opens with this list's search and sort, so its previous/next stay in it.
+    const listQuery = {
+        q: serverFilters.q ?? undefined,
+        availability: serverFilters.availability ?? undefined,
+        sort:
+            serverFilters.sort === 'experience'
+                ? undefined
+                : serverFilters.sort,
+    };
+
     const isFiltered =
         Boolean((table.values.q ?? '').trim()) ||
         table.values.availability !== null;
@@ -265,7 +275,9 @@ export default function DashboardApplicants({
                         return (
                             <div className="flex gap-2">
                                 <Link
-                                    href={applicantShow(applicant.id)}
+                                    href={applicantShow(applicant.id, {
+                                        query: listQuery,
+                                    })}
                                     aria-label={`View ${applicant.name}'s profile`}
                                     title="View profile"
                                     data-testid={`button-view-applicant-${applicant.id}`}

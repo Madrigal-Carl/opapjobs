@@ -41,7 +41,8 @@ type JobPostPreviewDialogProps = {
     job: Job;
     agency?: Agency;
     duplicates: DuplicateJobPost[];
-    onConfirm: () => void;
+    /** Leave out for a view-only preview with just a Close button. */
+    onConfirm?: () => void;
     confirming?: boolean;
     confirmLabel?: string;
     onValidationClose?: () => boolean;
@@ -123,7 +124,9 @@ export function JobPostPreviewDialog({
                             className="size-2 shrink-0 rounded-full bg-[#12b76a]"
                             aria-hidden="true"
                         />
-                        Review your job post
+                        {onConfirm
+                            ? 'Review your job post'
+                            : 'Applicant preview'}
                     </DialogTitle>
                     <DialogDescription className="mt-1 text-xs text-[var(--slate)]">
                         How applicants will see this job on OPAP Job Abroad
@@ -405,19 +408,30 @@ export function JobPostPreviewDialog({
                         onClick={() => onOpenChange(false)}
                         data-testid="button-back-to-edit"
                     >
-                        <ArrowLeft className="size-4" aria-hidden="true" />
-                        Back to edit
+                        {onConfirm ? (
+                            <>
+                                <ArrowLeft
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                Back to edit
+                            </>
+                        ) : (
+                            'Close'
+                        )}
                     </Button>
-                    <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        loading={confirming}
-                        onClick={onConfirm}
-                        data-testid="button-confirm-publish"
-                    >
-                        {confirmLabel}
-                    </Button>
+                    {onConfirm && (
+                        <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            loading={confirming}
+                            onClick={onConfirm}
+                            data-testid="button-confirm-publish"
+                        >
+                            {confirmLabel}
+                        </Button>
+                    )}
                 </footer>
             </DialogContent>
         </Dialog>
