@@ -1,15 +1,9 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
-    Archive,
     BadgeCheck,
     BriefcaseBusiness,
     ClipboardList,
-    CircleX,
-    MoreHorizontal,
-    Pencil,
     Plus,
-    RotateCcw,
     SearchX,
     Users,
 } from 'lucide-react';
@@ -27,34 +21,15 @@ import {
     type Column,
 } from '@/components/dashboard/data-table';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
+import { JobPostActionsMenu } from '@/components/dashboard/job-post-actions';
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { useServerTable } from '@/hooks/use-server-table';
 import { formatJobPostSalary } from '@/lib/job-post-salary';
-import { applications as applicationsRoute, jobs } from '@/routes/dashboard';
-import {
-    create as jobsCreate,
-    edit,
-    status,
-    archive,
-} from '@/routes/dashboard/jobs';
+import { jobs } from '@/routes/dashboard';
+import { create as jobsCreate, show as jobShow } from '@/routes/dashboard/jobs';
 import type { PostingType } from '@/types/job';
 import type {
     JobPostDisplayStatus,
@@ -119,61 +94,54 @@ const jobPostColumns: Column<JobPostRow>[] = [
     {
         key: 'position',
         header: 'Position',
-        width: '18%',
+        width: '30%',
         cell: (post) => (
-            <span
-                className="block max-w-[20rem] truncate font-bold text-[var(--navy-deep)]"
-                title={`${post.job_title} — ${post.work_location}`}
+            <Link
+                href={jobShow(post.id)}
+                className="text-sm font-bold text-[#102A43]! hover:text-[#1F6F66]!"
             >
                 {post.job_title}
-            </span>
+            </Link>
         ),
     },
     {
         key: 'job_order',
         header: 'Job order no.',
-        width: '11%',
-        cell: ({ job_order_number }) => (
-            <span
-                className="block max-w-[10rem] truncate text-[var(--navy-deep)]"
-                title={job_order_number ?? undefined}
-            >
-                {job_order_number ?? '—'}
-            </span>
-        ),
+        width: '13%',
+        cell: ({ job_order_number }) =>
+            job_order_number ?? <span className="text-[#5D7180]">—</span>,
     },
     {
         key: 'posted',
         header: 'Posted',
         width: '10%',
-        className: 'whitespace-nowrap text-[var(--slate)]',
+        className: 'text-[#5D7180]',
         cell: (post) => postedDate.format(new Date(post.created_at)),
     },
     {
         key: 'salary',
         header: 'Salary',
-        width: '16%',
+        width: '15%',
         cell: (post) => {
             const { amount, period } = formatJobPostSalary(post);
 
             return (
-                <span className="block whitespace-nowrap" title={amount}>
-                    <span className="font-semibold text-[var(--navy-deep)]">
-                        {amount}
-                    </span>
+                <>
+                    <b>{amount}</b>
                     {period && (
-                        <span className="ml-1 text-xs text-[var(--slate)]">
+                        <span className="text-xs text-[#5D7180]">
+                            {' '}
                             / {period}
                         </span>
                     )}
-                </span>
+                </>
             );
         },
     },
     {
         key: 'type',
         header: 'Type',
-        width: '11%',
+        width: '9%',
         cell: (post) => (
             <PostingTypeBadge
                 postingType={post.recruitment_type}
@@ -184,141 +152,21 @@ const jobPostColumns: Column<JobPostRow>[] = [
     {
         key: 'status',
         header: 'Status',
-        width: '11%',
+        width: '9%',
         cell: (post) => <JobPostStatusBadge status={post.display_status} />,
     },
     {
         key: 'applicants',
-        header: 'Endorsed / Vacancies',
-        width: '11%',
-        align: 'right',
+        header: 'Endorsed / vacancies',
+        width: '10%',
+        align: 'center',
         cell: (post) => (
-            <span
-                className="inline-flex items-center gap-1.5 font-bold text-[var(--navy-deep)] tabular-nums"
+            <b
                 aria-label={`${post.hired_count} endorsed / ${post.vacant_positions} vacancies`}
-                title={`${post.hired_count} endorsed / ${post.vacant_positions} vacancies`}
-            >
-                {`${post.hired_count}/${post.vacant_positions}`}
-                <Users
-                    className="size-4 text-[var(--slate)]"
-                    aria-hidden="true"
-                />
-            </span>
+            >{`${post.hired_count}/${post.vacant_positions}`}</b>
         ),
     },
 ];
-
-function JobPostRowMenu({ post }: { post: JobPostRow }) {
-    const [archiveOpen, setArchiveOpen] = useState(false);
-    const [archiving, setArchiving] = useState(false);
-    const trigger = useRef<HTMLButtonElement>(null);
-    const isClosed = post.display_status === 'closed';
-    const isArchived = post.display_status === 'archived';
-
-    return (
-        <>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        ref={trigger}
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Actions for ${post.job_title}`}
-                        data-testid={`button-job-actions-${post.id}`}
-                    >
-                        <MoreHorizontal className="size-4" aria-hidden="true" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuItem asChild>
-                        <Link href={edit(post.id)}>
-                            <Pencil className="size-4" aria-hidden="true" />
-                            Update
-                        </Link>
-                    </DropdownMenuItem>
-                    {!isArchived && (
-                        <DropdownMenuItem
-                            onSelect={() =>
-                                router.patch(
-                                    status(post.id).url,
-                                    {},
-                                    { preserveScroll: true },
-                                )
-                            }
-                            data-testid={`button-toggle-status-${post.id}`}
-                        >
-                            {isClosed ? (
-                                <RotateCcw
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                            ) : (
-                                <CircleX
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                            )}
-                            {isClosed ? 'Open' : 'Close'}
-                        </DropdownMenuItem>
-                    )}
-                    {!isArchived && (
-                        <DropdownMenuItem
-                            onSelect={() => setArchiveOpen(true)}
-                            data-testid={`button-archive-job-${post.id}`}
-                        >
-                            <Archive className="size-4" aria-hidden="true" />
-                            Archive
-                        </DropdownMenuItem>
-                    )}
-                </DropdownMenuContent>
-            </DropdownMenu>
-            <Dialog open={archiveOpen} onOpenChange={setArchiveOpen}>
-                <DialogContent
-                    onCloseAutoFocus={(event) => {
-                        event.preventDefault();
-                        trigger.current?.focus();
-                    }}
-                >
-                    <DialogHeader>
-                        <DialogTitle>Archive job post?</DialogTitle>
-                        <DialogDescription>
-                            Archive “{post.job_title}”? It will no longer accept
-                            applications or allow changes. Existing applications
-                            will be kept.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button
-                            variant="secondary"
-                            onClick={() => setArchiveOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            loading={archiving}
-                            onClick={() => {
-                                if (archiving) return;
-                                router.patch(
-                                    archive(post.id).url,
-                                    {},
-                                    {
-                                        preserveScroll: true,
-                                        onStart: () => setArchiving(true),
-                                        onSuccess: () => setArchiveOpen(false),
-                                        onFinish: () => setArchiving(false),
-                                    },
-                                );
-                            }}
-                        >
-                            Archive
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-        </>
-    );
-}
 
 export default function DashboardJobs({
     jobPosts,
@@ -346,7 +194,7 @@ export default function DashboardJobs({
     return (
         <>
             <Head title="Jobs" />
-            <DashboardPage className="md:px-8">
+            <DashboardPage>
                 <PageHeader
                     title="Jobs"
                     subtitle="Track every job post and the applicants it attracts."
@@ -401,22 +249,12 @@ export default function DashboardJobs({
                     loading={table.loading}
                     getRowId={(post) => String(post.id)}
                     getRowTestId={(post) => `row-job-${post.id}`}
-                    onRowClick={(post) => {
-                        // Manpooling posts have no job order number to filter by.
-                        if (post.job_order_number) {
-                            router.get(
-                                applicationsRoute({
-                                    query: { q: post.job_order_number },
-                                }).url,
-                            );
-                        }
-                    }}
                     getRowAccent={(post) =>
                         ACCENT_BY_STATUS[post.display_status]
                     }
                     renderRowActions={
                         canManageJobs
-                            ? (post) => <JobPostRowMenu post={post} />
+                            ? (post) => <JobPostActionsMenu post={post} />
                             : undefined
                     }
                     toolbar={
@@ -424,7 +262,7 @@ export default function DashboardJobs({
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-search"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[3_1_280px]"
                             >
                                 <DataTableSearch
                                     id="filter-search"
@@ -432,7 +270,7 @@ export default function DashboardJobs({
                                     onChange={(value) =>
                                         table.setFilter('q', value)
                                     }
-                                    placeholder="Search job posts by title, job order no., keyword..."
+                                    placeholder="Search job posts by title, job order no., keyword…"
                                     className="w-full"
                                     data-testid="input-search-jobs"
                                 />

@@ -1,8 +1,14 @@
-import { CircleCheck, FileText, Upload, X } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useState } from 'react';
-import { AttachmentFeedback } from '@/components/applicant/attachment-feedback';
-import { ApplyTag, focusApplyField } from '@/components/applicant/apply-field';
-import { FieldError } from '@/components/applicant/match-blocks';
+import {
+    ApplyError,
+    ApplyPill,
+    attachedFile,
+    dropArea,
+    dropHandlers,
+    fileOption,
+    focusApplyField,
+} from '@/components/applicant/apply-field';
 import { formatFileSize } from '@/data/applicant-profile';
 import type { ResumeDocument } from '@/types/applicant-profile';
 
@@ -44,8 +50,7 @@ export function RequiredDocumentUploads({
         const picked = chosen && isProfileDocument(chosen) ? chosen : undefined;
         const id = `apply-document-${index}`;
         const error =
-            errors[index] ||
-            (blocked && !chosen ? `Upload ${name} before continuing.` : '');
+            errors[index] || (blocked && !chosen ? `Add your ${name}.` : '');
 
         const chooseFile = (selected?: File) => {
             setDraggingIndex(null);
@@ -68,78 +73,65 @@ export function RequiredDocumentUploads({
         };
 
         return (
-            <div key={name} className={`field ${error ? 'is-invalid' : ''}`}>
-                <label className="apply-field-label" htmlFor={id}>
-                    {name} <ApplyTag required />
-                </label>
-                <p className="field-hint" id={`${id}-hint`}>
-                    {profilePdfs.length > 0
-                        ? 'Pick a PDF from your profile, or upload one (PDF only, up to 10 MB).'
-                        : 'PDF only, up to 10 MB. Files upload when you submit and must be selected again after a refresh.'}
+            <section
+                key={name}
+                aria-labelledby={`${id}-title`}
+                className="flex flex-col gap-3 border-t border-[#E7ECEC] pt-7"
+            >
+                <div className="flex items-center justify-between gap-3">
+                    <h3
+                        id={`${id}-title`}
+                        className="m-0 font-serif text-[19px] font-bold text-[#102A43]"
+                    >
+                        {name}
+                    </h3>
+                    <ApplyPill done={Boolean(chosen)} />
+                </div>
+                <p
+                    className="-mt-1.5 mb-0 text-[15px] text-[#5D7180]"
+                    id={`${id}-hint`}
+                >
+                    PDF · max 10 MB
                 </p>
                 {profilePdfs.length > 0 && (
                     <div
-                        className="apply-doc-list"
+                        className="flex flex-col gap-3"
                         role="radiogroup"
                         aria-label={`${name} from your profile`}
                         aria-invalid={Boolean(error) || undefined}
                     >
-                        {profilePdfs.map((document) => (
-                            <label
-                                key={document.id}
-                                className={`apply-doc-option ${picked?.id === document.id ? 'is-selected' : ''}`}
-                            >
-                                <input
-                                    type="radio"
-                                    name={`${id}-profile`}
-                                    checked={picked?.id === document.id}
-                                    onChange={() => {
-                                        setErrors((current) => ({
-                                            ...current,
-                                            [index]: '',
-                                        }));
-                                        onChange(name, document);
-                                    }}
-                                    data-testid={`radio-required-document-${index}-${document.id}`}
-                                />
-                                <FileText size={20} aria-hidden="true" />
-                                <span className="apply-doc-copy">
-                                    <strong>{document.name}</strong>
-                                    <span className="apply-doc-meta">
-                                        {document.uploadedAt} · {document.size}{' '}
-                                        · From your profile
+                        {profilePdfs.map((document) =>
+                            fileOption({
+                                name: document.name,
+                                meta: `From profile · ${document.size}`,
+                                checked: picked?.id === document.id,
+                                icon: (
+                                    <span
+                                        aria-hidden="true"
+                                        className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#D9EEEB] text-[#1F6F66]"
+                                    >
+                                        <FileText size={22} />
                                     </span>
-                                </span>
-                                {picked?.id === document.id && (
-                                    <CircleCheck
-                                        className="apply-doc-check"
-                                        size={18}
-                                        aria-label="Selected"
-                                    />
-                                )}
-                            </label>
-                        ))}
+                                ),
+                                radioName: `${id}-profile`,
+                                testId: `radio-required-document-${index}-${document.id}`,
+                                onSelect: () => {
+                                    setErrors((current) => ({
+                                        ...current,
+                                        [index]: '',
+                                    }));
+                                    onChange(name, document);
+                                },
+                            }),
+                        )}
                     </div>
                 )}
                 <div
-                    className={`apply-dropzone ${draggingIndex === index ? 'is-dragging' : ''}`}
-                    onDragOver={(event) => {
-                        event.preventDefault();
-                        setDraggingIndex(index);
-                    }}
-                    onDragLeave={(event) => {
-                        if (
-                            !event.currentTarget.contains(
-                                event.relatedTarget as Node | null,
-                            )
-                        ) {
-                            setDraggingIndex(null);
-                        }
-                    }}
-                    onDrop={(event) => {
-                        event.preventDefault();
-                        chooseFile(event.dataTransfer.files[0]);
-                    }}
+                    className={draggingIndex === index ? 'is-dragging' : ''}
+                    {...dropHandlers(
+                        (dragging) => setDraggingIndex(dragging ? index : null),
+                        chooseFile,
+                    )}
                     data-testid={`dropzone-required-document-${index}`}
                 >
                     <input
@@ -157,57 +149,34 @@ export function RequiredDocumentUploads({
                             event.target.value = '';
                         }}
                     />
-                    {file ? (
-                        <div
-                            className="apply-upload-file"
-                            key={attachmentVersions[index] ?? 0}
-                        >
-                            <FileText size={22} aria-hidden="true" />
-                            <span className="apply-doc-copy" role="status">
-                                <strong>{file.name}</strong>
-                                <span className="apply-doc-meta">
-                                    {formatFileSize(file.size)} · Uploads with
-                                    your application
-                                </span>
-                                <AttachmentFeedback />
-                            </span>
-                            <button
-                                type="button"
-                                className="apply-text-action"
-                                aria-label={`Remove ${name} file`}
-                                data-testid={`button-remove-required-document-${index}`}
-                                onClick={() => {
-                                    setErrors((current) => ({
-                                        ...current,
-                                        [index]: '',
-                                    }));
-                                    onChange(name, null);
-                                    requestAnimationFrame(() =>
-                                        focusApplyField(id),
-                                    );
-                                }}
-                            >
-                                <X size={16} aria-hidden="true" /> Remove
-                            </button>
-                        </div>
-                    ) : (
-                        <label className="apply-dropzone-browse" htmlFor={id}>
-                            <Upload size={24} aria-hidden="true" />
-                            <strong>
-                                {profilePdfs.length > 0
-                                    ? `Or drop a different ${name} here, or browse files`
-                                    : `Drop your ${name} here, or browse files`}
-                            </strong>
-                            <span>PDF · Up to 10 MB</span>
-                        </label>
-                    )}
+                    {file
+                        ? attachedFile({
+                              name: file.name,
+                              size: formatFileSize(file.size),
+                              removeLabel: `Remove ${name}`,
+                              removeTestId: `button-remove-required-document-${index}`,
+                              version: attachmentVersions[index] ?? 0,
+                              onRemove: () => {
+                                  setErrors((current) => ({
+                                      ...current,
+                                      [index]: '',
+                                  }));
+                                  onChange(name, null);
+                                  requestAnimationFrame(() =>
+                                      focusApplyField(id),
+                                  );
+                              },
+                          })
+                        : dropArea({
+                              title: `Drag your ${name} here`,
+                              dragging: draggingIndex === index,
+                              invalid: Boolean(error),
+                              onBrowse: () =>
+                                  document.getElementById(id)?.click(),
+                          })}
                 </div>
-                {error && (
-                    <div id={`${id}-error`}>
-                        <FieldError>{error}</FieldError>
-                    </div>
-                )}
-            </div>
+                {error && <ApplyError id={`${id}-error`}>{error}</ApplyError>}
+            </section>
         );
     });
 }

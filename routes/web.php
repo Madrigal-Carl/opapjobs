@@ -96,6 +96,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('can:'.Permission::ViewJobs->value)
                 ->name('dashboard.jobs');
 
+            Route::get('jobs/{jobPost}', [JobPostController::class, 'show'])
+                ->whereNumber('jobPost')
+                ->middleware('can:'.Permission::ViewJobs->value)
+                ->name('dashboard.jobs.show');
+
             Route::get('applications/{application}', [ApplicationController::class, 'show'])
                 ->whereNumber('application')
                 ->middleware('can:'.Permission::ViewApplications->value)
@@ -131,9 +136,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('can:'.Permission::ViewApplications->value)
                 ->name('dashboard.applications');
 
-            Route::get('candidates', [ViewController::class, 'dashboardCandidates'])
-                ->middleware('can:'.Permission::ViewCandidates->value)
-                ->name('dashboard.candidates');
+            Route::get('applicants', [ViewController::class, 'dashboardApplicants'])
+                ->middleware('can:'.Permission::ViewApplicants->value)
+                ->name('dashboard.applicants');
 
             Route::get('accounts', [AccountController::class, 'index'])
                 ->middleware('can:'.Permission::ViewAccounts->value)

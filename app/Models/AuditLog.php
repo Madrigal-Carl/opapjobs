@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
+/** @property array<string, mixed>|null $changes */
 class AuditLog extends Model
 {
     public const UPDATED_AT = null;

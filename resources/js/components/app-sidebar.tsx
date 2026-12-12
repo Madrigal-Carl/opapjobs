@@ -22,14 +22,11 @@ import {
     SidebarContent,
     SidebarFooter,
     SidebarHeader,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import {
     accounts,
     applications,
-    candidates,
+    applicants,
     jobs,
     overview,
     schedule,
@@ -67,10 +64,10 @@ const allNavItems: NavItem[] = [
         permissions: ['view applications'],
     },
     {
-        title: 'Candidates',
-        href: candidates(),
+        title: 'Applicants',
+        href: applicants(),
         icon: UserSearch,
-        permissions: ['view candidates'],
+        permissions: ['view applicants'],
     },
     {
         title: 'Accounts',
@@ -90,6 +87,13 @@ const allNavItems: NavItem[] = [
  */
 const systemNavItems: NavItem[] = [
     // Manage
+    {
+        title: 'Overview',
+        href: overview(),
+        icon: LayoutGrid,
+        group: 'Manage',
+        permissions: ['view system overview'],
+    },
     {
         title: 'Agencies',
         href: system.agencies(),
@@ -179,7 +183,7 @@ export function AppSidebar() {
         item.permissions === undefined ||
         item.permissions.some((permission) => permissions.includes(permission));
 
-    // The whole Platform list (Overview, Jobs, Applications, Candidates,
+    // The whole Platform list (Overview, Jobs, Applications, Applicants,
     // Accounts) is the agency admin's own navigation. A superadmin works
     // only from the console groups below, so none of it is shown to them —
     // that is also what stops Accounts and Applications showing up twice.
@@ -192,49 +196,29 @@ export function AppSidebar() {
         : allNavItems.filter(matchesPermission);
     const consoleNavItems = systemNavItems.filter(matchesPermission);
 
-    // Shared by both brand states below so the mark never drifts apart.
-    const brand = (
-        <>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--amber)]">
-                <Globe
-                    className="size-[18px] text-[var(--navy-deep)]"
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                />
-            </span>
-            <span className="truncate text-[18px] font-bold text-white group-data-[collapsible=icon]:hidden">
-                OPAP Job Abroad
-            </span>
-        </>
-    );
-
     return (
-        <Sidebar collapsible="icon" variant="inset">
+        <Sidebar
+            collapsible="icon"
+            variant="inset"
+            className="[&_[data-sidebar=sidebar]]:gap-6 [&_[data-sidebar=sidebar]]:px-2 [&_[data-sidebar=sidebar]]:pt-3 [&_[data-sidebar=sidebar]]:pb-2 group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:px-0"
+        >
             <SidebarHeader className="p-0">
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        {/* A superadmin has no Overview page (it was removed
-                            from the console), so a link here would be an
-                            unlabeled dead control taking them somewhere they
-                            cannot use. The brand stays visible as a static
-                            mark; every other role keeps the working link. */}
-                        {isConsoleUser ? (
-                            <div className="flex h-20 items-center gap-3 px-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-                                {brand}
-                            </div>
-                        ) : (
-                            <SidebarMenuButton
-                                size="lg"
-                                asChild
-                                className="h-20 gap-3 rounded-none px-4 group-data-[collapsible=icon]:h-20! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:justify-center! group-data-[collapsible=icon]:p-0! hover:bg-transparent hover:text-white data-[state=open]:bg-transparent"
-                            >
-                                <Link href={overview()} prefetch>
-                                    {brand}
-                                </Link>
-                            </SidebarMenuButton>
-                        )}
-                    </SidebarMenuItem>
-                </SidebarMenu>
+                <Link
+                    href={overview()}
+                    prefetch
+                    className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-white group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+                >
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#F3B344]">
+                        <Globe
+                            className="size-[18px] text-[#102A43]"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                        />
+                    </span>
+                    <span className="truncate text-[18px] font-bold group-data-[collapsible=icon]:hidden">
+                        OPAP Job Abroad
+                    </span>
+                </Link>
             </SidebarHeader>
 
             <SidebarContent>
@@ -246,7 +230,7 @@ export function AppSidebar() {
                 <NavMain items={[...mainNavItems, ...consoleNavItems]} />
             </SidebarContent>
 
-            <SidebarFooter>
+            <SidebarFooter className="mt-auto p-0">
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

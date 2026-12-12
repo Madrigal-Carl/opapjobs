@@ -56,6 +56,7 @@ import {
     show as agencyShow,
 } from '@/routes/dashboard/system/agencies';
 import type { Pathway } from '@/types/agency';
+import { pathwayLabel } from '@/data/system/helpers';
 
 /**
  * Agencies, all agencies in one list (§4.4).
@@ -105,10 +106,6 @@ const SORT_OPTIONS = [
     { value: 'staff', label: 'Most staff seats' },
     { value: 'posts', label: 'Most job posts' },
 ];
-
-function pathwayLabel(pathway: Pathway): string {
-    return pathway === 'landbased' ? 'Land-based' : 'Sea-based';
-}
 
 type PendingAction =
     | {
@@ -516,11 +513,11 @@ export default function SystemAgencies() {
                     <Link
                         href={agencyShow({ agency: agency.id })}
                         data-testid={`link-agency-${agency.id}`}
-                        className="block truncate font-medium text-[var(--navy)] transition-colors hover:text-[var(--teal-ink)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+                        className="block truncate text-[15px] font-medium text-[#102A43]! transition-colors hover:text-[#1F6F66]! focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
                     >
                         {agency.agencyName}
                     </Link>
-                    <span className="block truncate text-xs text-[var(--slate)]">
+                    <span className="block truncate text-xs text-[#5D7180]">
                         {agency.headquartersCity} · /{agency.slug}
                     </span>
                 </div>
@@ -537,7 +534,7 @@ export default function SystemAgencies() {
             header: 'DMW licence',
             width: '150px',
             cell: (agency) => (
-                <span className="text-xs font-medium text-[var(--slate)] tabular-nums">
+                <span className="text-sm text-[#17334B] tabular-nums">
                     {agency.dmwLicenseNumber}
                 </span>
             ),
@@ -725,13 +722,13 @@ export default function SystemAgencies() {
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-agency-search"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[2_1_300px]"
                             >
                                 <DataTableSearch
                                     id="filter-agency-search"
                                     value={q}
                                     onChange={setQ}
-                                    placeholder="Search Agencies by name, licence or city..."
+                                    placeholder="Search Agencies by name, licence or city…"
                                     className="w-full"
                                     data-testid="input-search-agencies"
                                 />

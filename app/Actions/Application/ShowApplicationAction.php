@@ -11,8 +11,18 @@ class ShowApplicationAction
 {
     public function __construct(private ApplicationService $service) {}
 
-    public function execute(User $user, int $id): Application
+    /**
+     * @return array{application: Application, neighbours: array{previous: int|null, next: int|null}}
+     */
+    public function execute(User $user, int $id): array
     {
-        return DB::transaction(fn (): Application => $this->service->show($user, $id));
+        return DB::transaction(function () use ($user, $id): array {
+            $application = $this->service->show($user, $id);
+
+            return [
+                'application' => $application,
+                'neighbours' => $this->service->neighbours($user, $application),
+            ];
+        });
     }
 }

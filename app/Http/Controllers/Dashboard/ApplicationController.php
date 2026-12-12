@@ -57,15 +57,18 @@ class ApplicationController extends Controller
 
     public function show(Request $request, int $application, ShowApplicationAction $action): Response
     {
+        $shown = $action->execute($request->user(), $application);
+
         return Inertia::render('dashboard/applications/show', [
-            'application' => (new ApplicationDetailResource($action->execute($request->user(), $application)))->resolve($request),
+            'application' => (new ApplicationDetailResource($shown['application']))->resolve($request),
+            'neighbours' => $shown['neighbours'],
         ]);
     }
 
-    public function proceed(Request $request, int $application, ProceedApplicationAction $action): RedirectResponse|JsonResponse
+    public function proceed(RejectApplicationRequest $request, int $application, ProceedApplicationAction $action): RedirectResponse|JsonResponse
     {
         try {
-            $stage = $action->execute($request->user(), $application, $request->ip() ?? '0.0.0.0');
+            $stage = $action->execute($request->user(), $application, $request->ip() ?? '0.0.0.0', $request->validated('note'));
         } catch (IllegalApplicationTransitionException $exception) {
             return $this->transitionFailed($request, $exception);
         }

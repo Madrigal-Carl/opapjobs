@@ -187,3 +187,18 @@ test('view only staff receive no application transition capability', function ()
         ->where('applications.data.0.can_reject', false)
         ->where('applications.data.0.available_transitions', []));
 });
+
+test('proceeding stores an optional note on the stage history', function () {
+    $application = Application::factory()->for($this->post)->pending()->create();
+
+    $this->actingAs($this->poster)
+        ->patch(route('dashboard.applications.proceed', $application), ['note' => 'Strong references.'])
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('application_stage_history', [
+        'application_id' => $application->id, 'to_stage' => 'shortlisted', 'note' => 'Strong references.',
+    ]);
+    $this->actingAs($this->poster)
+        ->patch(route('dashboard.applications.proceed', $application), ['note' => str_repeat('a', 501)])
+        ->assertSessionHasErrors('note');
+});

@@ -1,10 +1,24 @@
-import { CircleCheck, FileText, Upload, X } from 'lucide-react';
+import { FileText, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { AttachmentFeedback } from '@/components/applicant/attachment-feedback';
-import { FieldError } from '@/components/applicant/match-blocks';
+import {
+    ApplyError,
+    attachedFile,
+    dropArea,
+    dropHandlers,
+    fileOption,
+} from '@/components/applicant/apply-field';
 import { formatFileSize } from '@/data/applicant-profile';
 import type { ApplicationDraftRecord } from '@/data/application-draft-store';
 import type { ResumeDocument } from '@/types/applicant-profile';
+
+const optionIcon = (selectedUpload: boolean) => (
+    <span
+        aria-hidden="true"
+        className={`grid size-11 shrink-0 place-items-center rounded-lg ${selectedUpload ? 'bg-[#F3F7F5] text-[#183B56]' : 'bg-[#D9EEEB] text-[#1F6F66]'}`}
+    >
+        {selectedUpload ? <Upload size={22} /> : <FileText size={22} />}
+    </span>
+);
 
 export function ResumePicker({
     draft,
@@ -57,95 +71,55 @@ export function ResumePicker({
     return (
         <>
             <div
-                className="apply-doc-list"
+                className="flex flex-col gap-3"
                 role="radiogroup"
                 aria-label="Resume to send"
                 aria-required="true"
                 aria-invalid={invalid || undefined}
                 aria-describedby={errorId}
             >
-                {documents.map((document) => (
-                    <label
-                        key={document.id}
-                        className={`apply-doc-option ${draft.resumeId === document.id ? 'is-selected' : ''}`}
-                    >
-                        <input
-                            type="radio"
-                            name="resume"
-                            checked={draft.resumeId === document.id}
-                            aria-invalid={invalid || undefined}
-                            aria-describedby={errorId}
-                            onChange={() => {
-                                setFileError('');
-                                onFileChange(null);
-                                onPatch({
-                                    resumeId: document.id,
-                                    uploadedResume: null,
-                                });
-                            }}
-                            data-testid={`radio-resume-${document.id}`}
-                        />
-                        <FileText size={20} aria-hidden="true" />
-                        <span className="apply-doc-copy">
-                            <strong>{document.name}</strong>
-                            <span className="apply-doc-meta">
-                                {document.uploadedAt} · {document.size}
-                            </span>
-                        </span>
-                        {draft.resumeId === document.id && (
-                            <CircleCheck
-                                className="apply-doc-check"
-                                size={18}
-                                aria-label="Selected"
-                            />
-                        )}
-                    </label>
-                ))}
-                <label
-                    className={`apply-doc-option ${draft.uploadedResume ? 'is-selected' : ''}`}
-                >
-                    <input
-                        type="radio"
-                        name="resume"
-                        checked={Boolean(draft.uploadedResume)}
-                        aria-invalid={invalid || undefined}
-                        aria-describedby={errorId}
-                        onChange={() => {
+                {documents.map((document) =>
+                    fileOption({
+                        name: document.name,
+                        meta: `From profile · ${document.size}`,
+                        checked: draft.resumeId === document.id,
+                        invalid,
+                        icon: optionIcon(false),
+                        radioName: 'resume',
+                        describedBy: errorId,
+                        testId: `radio-resume-${document.id}`,
+                        onSelect: () => {
+                            setFileError('');
                             onFileChange(null);
                             onPatch({
-                                resumeId: null,
-                                uploadedResume: { name: '', size: '' },
+                                resumeId: document.id,
+                                uploadedResume: null,
                             });
-                        }}
-                        data-testid="radio-resume-upload"
-                    />
-                    <Upload size={20} aria-hidden="true" />
-                    <span className="apply-doc-copy">
-                        <strong>Upload a different file</strong>
-                        <span className="apply-doc-meta">PDF or DOCX</span>
-                    </span>
-                </label>
+                        },
+                    }),
+                )}
+                {fileOption({
+                    name: 'Upload a new file',
+                    meta: 'PDF or DOCX',
+                    checked: Boolean(draft.uploadedResume),
+                    invalid,
+                    icon: optionIcon(true),
+                    radioName: 'resume',
+                    describedBy: errorId,
+                    testId: 'radio-resume-upload',
+                    onSelect: () => {
+                        onFileChange(null);
+                        onPatch({
+                            resumeId: null,
+                            uploadedResume: { name: '', size: '' },
+                        });
+                    },
+                })}
             </div>
             {draft.uploadedResume && (
                 <div
-                    className={`apply-dropzone ${dragging ? 'is-dragging' : ''}`}
-                    onDragOver={(event) => {
-                        event.preventDefault();
-                        setDragging(true);
-                    }}
-                    onDragLeave={(event) => {
-                        if (
-                            !event.currentTarget.contains(
-                                event.relatedTarget as Node | null,
-                            )
-                        ) {
-                            setDragging(false);
-                        }
-                    }}
-                    onDrop={(event) => {
-                        event.preventDefault();
-                        chooseFile(event.dataTransfer.files[0]);
-                    }}
+                    className={dragging ? 'is-dragging' : ''}
+                    {...dropHandlers(setDragging, chooseFile)}
                     data-testid="dropzone-apply-resume"
                 >
                     <input
@@ -166,53 +140,33 @@ export function ResumePicker({
                             event.target.value = '';
                         }}
                     />
-                    {draft.uploadedResume.name ? (
-                        <div
-                            className="apply-upload-file"
-                            key={attachmentVersion}
-                        >
-                            <FileText size={22} aria-hidden="true" />
-                            <span className="apply-doc-copy">
-                                <strong>{draft.uploadedResume.name}</strong>
-                                <span className="apply-doc-meta">
-                                    {draft.uploadedResume.size} · Uploads with
-                                    your application
-                                </span>
-                                <AttachmentFeedback />
-                            </span>
-                            <button
-                                type="button"
-                                className="apply-text-action"
-                                onClick={() => {
-                                    setFileError('');
-                                    onFileChange(null);
-                                    onPatch({
-                                        uploadedResume: { name: '', size: '' },
-                                    });
-                                    inputRef.current?.focus();
-                                }}
-                                data-testid="button-apply-upload-remove"
-                            >
-                                <X size={16} aria-hidden="true" /> Remove
-                            </button>
-                        </div>
-                    ) : (
-                        <button
-                            type="button"
-                            className="apply-dropzone-browse"
-                            onClick={() => inputRef.current?.click()}
-                            data-testid="button-apply-upload-browse"
-                        >
-                            <Upload size={24} aria-hidden="true" />
-                            <strong>
-                                Drop your resume here, or browse files
-                            </strong>
-                            <span>PDF or DOCX</span>
-                        </button>
-                    )}
+                    {draft.uploadedResume.name
+                        ? attachedFile({
+                              name: draft.uploadedResume.name,
+                              size: draft.uploadedResume.size,
+                              removeLabel: 'Remove resume',
+                              removeTestId: 'button-apply-upload-remove',
+                              version: attachmentVersion,
+                              onRemove: () => {
+                                  setFileError('');
+                                  onFileChange(null);
+                                  onPatch({
+                                      uploadedResume: { name: '', size: '' },
+                                  });
+                                  inputRef.current?.focus();
+                              },
+                          })
+                        : dropArea({
+                              title: 'Drag your resume here',
+                              large: true,
+                              hint: 'PDF or DOCX',
+                              dragging,
+                              onBrowse: () => inputRef.current?.click(),
+                              browseTestId: 'button-apply-upload-browse',
+                          })}
                     {fileError && (
-                        <div id="apply-upload-error">
-                            <FieldError>{fileError}</FieldError>
+                        <div id="apply-upload-error" className="mt-3">
+                            <ApplyError>{fileError}</ApplyError>
                         </div>
                     )}
                 </div>

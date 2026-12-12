@@ -16,7 +16,11 @@ const container =
             children,
         );
 const autoReviewCalls = [];
-let pageAuth = { user: { id: 50, agency_id: 9 }, roles: ['agency'] };
+let pageAuth = {
+    user: { id: 50, agency_id: 9 },
+    roles: ['agency'],
+    permissions: ['view jobs'],
+};
 const imports = {
     'react/jsx-runtime': jsxRuntime,
     react: { useState: (initial) => [initial, () => {}] },
@@ -39,8 +43,26 @@ const imports = {
             autoReviewCalls.push({ applicationId, eligible }),
     },
     '@/components/dashboard/badges': {
-        StageBadge: ({ stage }) => createElement('span', null, stage),
-        PathwayBadge: ({ pathway }) => createElement('span', null, pathway),
+        InterviewStatusBadge: ({ status }) =>
+            createElement('span', null, status),
+    },
+    '@/components/dashboard/interview-actions': {
+        InterviewOutcomeDialog: () => null,
+        useInterviewStatusUpdate: () => ({ processing: false, update() {} }),
+    },
+    '@/components/dashboard/interview-schedule-dialog': {
+        InterviewScheduleDialog: () => null,
+    },
+    '@/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
+    '@/routes/dashboard/applications': {
+        show: (id) => ({ url: `/dashboard/applications/${id}` }),
+    },
+    '@/routes/dashboard/jobs': {
+        show: (id) => ({ url: `/dashboard/jobs/${id}` }),
+    },
+    '@/types/dashboard-interview': {
+        INTERVIEW_MODE_LABELS: {},
+        formatInterviewTime: () => '',
     },
     '@/components/dashboard/form-section': {
         FormSection: ({ title, children }) =>
@@ -263,17 +285,12 @@ await test('the resume chosen for this application is shown before other documen
     assert.match(html, /button-download-resume/);
 });
 
-await test('stored job context is visible without the candidate profile or candidate navigation', () => {
+await test('the job applied for is summarised without the candidate profile or candidate navigation', () => {
     const html = render();
-    for (const value of [
-        'JO-2026-100',
-        'Valid passport',
-        'Bring certificates.',
-        'Job coordinator',
-        'hiring@example.test',
-    ]) {
+    for (const value of ['Senior Welder', 'Example employer', 'Riyadh']) {
         assert.ok(html.includes(value), value);
     }
+    assert.match(html, /href="\/dashboard\/jobs\/3"/);
     assert.doesNotMatch(html, /Candidate profile|View candidate/);
 });
 
@@ -325,7 +342,8 @@ await test('stage progress marks the current stage and where a rejection happene
             ],
         }),
     );
-    assert.match(rejected, /Reviewed<span class="sr-only"> \(completed\)/);
+    // The closing marker takes the place of the stage it was closed at.
+    assert.match(rejected, /Pending<span class="sr-only"> \(completed\)/);
     assert.match(
         rejected,
         /Not Selected<span class="sr-only"> \(current stage\)/,
@@ -438,7 +456,7 @@ await test('auto-review is requested only for a pending application and an eligi
 
     for (const [label, user, roles, application, eligible] of cases) {
         autoReviewCalls.length = 0;
-        pageAuth = { user, roles };
+        pageAuth = { user, roles, permissions: [] };
         render(application);
         assert.deepEqual(
             autoReviewCalls,

@@ -273,7 +273,11 @@ await test('application detail uses the server application prop and keeps hooks 
                 },
                 usePage: () => ({
                     props: {
-                        auth: { user: { id: 50, agency_id: 9 }, roles: [] },
+                        auth: {
+                            user: { id: 50, agency_id: 9 },
+                            roles: [],
+                            permissions: [],
+                        },
                     },
                 }),
             },
@@ -306,6 +310,9 @@ await test('application detail uses the server application prop and keeps hooks 
             },
             '@/lib/application-utils': {
                 elapsedSince: () => 'Applied today',
+            },
+            '@/lib/utils': {
+                cn: (...values) => values.filter(Boolean).join(' '),
             },
             '@/routes/dashboard': {
                 applications: () => ({ url: '/dashboard/applications' }),
@@ -388,7 +395,7 @@ await test('application detail uses the server application prop and keeps hooks 
     ShowApplication({ application });
     assert.deepEqual(transitionCalls[1], [['application'], 7]);
     assert.deepEqual(autoReviewCalls[1], [7, false]);
-    assert.equal(selectedState, 4);
+    assert.equal(selectedState, 6);
     assert.deepEqual(layoutProps.breadcrumbs, [
         { title: 'Applications', href: { url: '/dashboard/applications' } },
         { title: 'Maria Santos', href: '#' },

@@ -13,7 +13,12 @@ export function DashboardPage({
     className?: string;
 }) {
     return (
-        <div className={cn('flex flex-col gap-6 px-4 py-4 md:px-6', className)}>
+        <div
+            className={cn(
+                'flex flex-col gap-6 px-[clamp(16px,2.4vw,32px)] pt-6 pb-10',
+                className,
+            )}
+        >
             {children}
         </div>
     );

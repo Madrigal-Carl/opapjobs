@@ -3,6 +3,8 @@ import { cn } from '@/lib/utils';
 export type SystemTabEntry = {
     id: string;
     label: string;
+    /** Shown as a small grey count after the label. */
+    count?: number;
 };
 
 /**
@@ -28,6 +30,7 @@ export function SystemTabs({
     testIdPrefix,
     'data-testid': testId,
     className,
+    variant = 'teal',
 }: {
     /** `readonly` so the page-level `TABS` consts fit without a spread. */
     tabs: readonly SystemTabEntry[];
@@ -39,6 +42,8 @@ export function SystemTabs({
     /** Container testid, e.g. `agency-tabs`. */
     'data-testid'?: string;
     className?: string;
+    /** `navy` fills the active tab solid navy (Agency detail). */
+    variant?: 'teal' | 'navy';
 }) {
     return (
         <div
@@ -46,7 +51,7 @@ export function SystemTabs({
             aria-label={ariaLabel}
             data-testid={testId}
             className={cn(
-                'flex flex-wrap gap-1 rounded-lg border border-[var(--line)] bg-white p-1',
+                'flex flex-wrap gap-1 rounded-[10px] border border-[#DBE3E5] bg-white p-1',
                 className,
             )}
         >
@@ -62,14 +67,31 @@ export function SystemTabs({
                         onClick={() => onChange(entry.id)}
                         data-testid={`tab-${testIdPrefix}-${entry.id}`}
                         className={cn(
-                            'rounded-md px-3.5 py-1.5 text-sm font-medium motion-safe:transition-colors',
+                            'flex cursor-pointer items-center gap-2 text-base! motion-safe:transition-colors',
                             'focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none',
+                            variant === 'navy'
+                                ? 'min-h-11 rounded-[7px] px-4'
+                                : 'min-h-9 rounded-md px-3.5',
                             active
-                                ? 'bg-[var(--teal-light)] text-[var(--teal-ink)]'
-                                : 'text-[var(--slate)] hover:bg-[var(--surface-soft)] hover:text-[var(--navy)]',
+                                ? variant === 'navy'
+                                    ? 'bg-[#102A43] font-semibold! text-white'
+                                    : 'bg-[#D9EEEB] text-[#1F6F66]'
+                                : 'text-[#3E5466] hover:bg-[#F4F7F8] hover:text-[#102A43]',
                         )}
                     >
                         {entry.label}
+                        {entry.count !== undefined && (
+                            <span
+                                className={cn(
+                                    'rounded-full px-2 text-[13px] font-semibold',
+                                    active
+                                        ? 'bg-white/15 text-white'
+                                        : 'bg-[#EEF2F4] text-[#3E5466]',
+                                )}
+                            >
+                                {entry.count}
+                            </span>
+                        )}
                     </button>
                 );
             })}

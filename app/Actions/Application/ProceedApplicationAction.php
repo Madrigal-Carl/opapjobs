@@ -11,8 +11,8 @@ class ProceedApplicationAction
 {
     public function __construct(private ApplicationService $service) {}
 
-    public function execute(User $user, int $id, string $ipAddress): ApplicationStage
+    public function execute(User $user, int $id, string $ipAddress, ?string $note = null): ApplicationStage
     {
-        return DB::transaction(fn (): ApplicationStage => $this->service->proceed($user, $id, $ipAddress));
+        return DB::transaction(fn (): ApplicationStage => $this->service->proceed($user, $id, $ipAddress, $note));
     }
 }

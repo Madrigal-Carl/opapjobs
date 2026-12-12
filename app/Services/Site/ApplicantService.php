@@ -42,7 +42,7 @@ class ApplicantService
         return $this->applicant->activityIds($userId);
     }
 
-    /** @param array{resume_document_id?: ?int, resume?: array{original_file_name: string, storage_path: string, mime_type: ?string, file_size_bytes: int}, cover_letter?: ?string, answers?: array<int, ?string>, documents?: list<array{name: string, document_id?: ?int, file?: array{original_file_name: string, storage_path: string, mime_type: ?string, file_size_bytes: int}}>} $data */
+    /** @param array{resume_document_id?: ?int, resume?: array{original_file_name: string, storage_path: string, mime_type: ?string, file_size_bytes: int}, cover_letter?: ?string, cover_letter_file?: array{original_file_name: string, storage_path: string, mime_type: ?string, file_size_bytes: int}, answers?: array<int, ?string>, documents?: list<array{name: string, document_id?: ?int, file?: array{original_file_name: string, storage_path: string, mime_type: ?string, file_size_bytes: int}}>} $data */
     public function submit(User $user, int $jobId, array $data): Application
     {
         $this->applicant->lockJob($jobId);
@@ -119,6 +119,13 @@ class ApplicantService
                 throw ValidationException::withMessages(['documents.'.$index => __('Upload :name as a PDF.', ['name' => $document['name']])]);
             }
             $application->supportingDocuments()->attach($file->id, ['requirement_name' => $document['name']]);
+        }
+        if (isset($data['cover_letter_file'])) {
+            $coverLetter = $user->documents()->create([
+                ...$data['cover_letter_file'], 'document_type' => DocumentType::Other,
+                'is_primary' => false, 'uploaded_at' => $application->submitted_at,
+            ]);
+            $application->supportingDocuments()->attach($coverLetter->id, ['requirement_name' => __('Cover letter')]);
         }
         $rows = [];
         foreach ($answers as $questionId => $answer) {

@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
@@ -26,9 +26,10 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
 
     return (
         <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
-            <Heading
+            <PageHeader
+                className="mb-8"
                 title="Settings"
-                description="Manage your profile and security settings"
+                subtitle="Manage your profile and security settings"
             />
 
             <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">

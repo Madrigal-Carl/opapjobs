@@ -183,16 +183,18 @@ export function JobFacts({
     const skip = new Set(omit);
 
     return (
-        <dl className="job-facts-grid">
+        <dl className="m-0 grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-x-8">
             {facts
                 .filter((fact) => !skip.has(fact.key))
-                .map(({ icon: Icon, label, value }) => (
-                    <div className="job-fact" key={label}>
-                        <dt className="job-fact-label">
-                            <Icon size={14} aria-hidden="true" />
-                            {label}
-                        </dt>
-                        <dd className="job-fact-value">{value}</dd>
+                .map(({ label, value }) => (
+                    <div
+                        className="flex justify-between gap-3 border-b border-[#EEF1F1] py-3 text-[15px]"
+                        key={label}
+                    >
+                        <dt className="text-[#5D7180]">{label}</dt>
+                        <dd className="m-0 text-right font-bold text-[#102A43]">
+                            {value}
+                        </dd>
                     </div>
                 ))}
         </dl>

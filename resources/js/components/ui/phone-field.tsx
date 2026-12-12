@@ -13,11 +13,14 @@ export function PhoneField({
     value,
     onChange,
     id = 'job-contact-phone',
+    size = 'sm',
     ...inputProps
 }: {
     value: string;
     onChange: (value: string) => void;
     id?: string;
+    /** sm = 36px (dialogs), md = 44px (job form). */
+    size?: 'sm' | 'md';
     'aria-invalid'?: boolean;
     'aria-describedby'?: string;
     'data-field'?: string;
@@ -30,6 +33,11 @@ export function PhoneField({
         ? value.slice(country.dial.length).trimStart()
         : value;
 
+    const height = {
+        sm: 'h-9',
+        md: 'h-11! text-base',
+    }[size];
+
     return (
         <div className="flex min-w-0">
             <Select
@@ -39,7 +47,7 @@ export function PhoneField({
                 }
             >
                 <SelectTrigger
-                    className="h-9 w-[110px] shrink-0 rounded-r-none border-[var(--line)] bg-white text-[var(--navy)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40"
+                    className={`${height} w-[110px] shrink-0 rounded-r-none border-[var(--line)] bg-white text-[var(--navy)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40`}
                     aria-label="Phone country code"
                     data-testid="select-phone-country"
                 >
@@ -69,7 +77,7 @@ export function PhoneField({
                 onChange={(event) =>
                     onChange(`${country.dial} ${event.target.value}`.trimEnd())
                 }
-                className="h-9 min-w-0 flex-1 rounded-l-none border-l-0 px-3 py-0 text-[var(--navy)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 aria-invalid:border-destructive aria-invalid:focus:border-destructive aria-invalid:focus-visible:ring-destructive/20"
+                className={`${height} min-w-0 flex-1 rounded-l-none border-l-0 px-3 py-0 text-[var(--navy)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 aria-invalid:border-destructive aria-invalid:focus:border-destructive aria-invalid:focus-visible:ring-destructive/20`}
                 placeholder="50 123 4567"
                 data-testid="input-job-contact-phone"
             />

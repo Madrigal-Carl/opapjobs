@@ -1,31 +1,22 @@
 import { Head } from '@inertiajs/react';
-import { PlatformOverview } from '@/components/dashboard/platform-overview';
-import { overview } from '@/routes/dashboard';
-import type { PlatformOverviewData } from '@/types/overview';
+import { HiringOverview } from '@/components/dashboard/hiring-overview';
+import { overview as overviewRoute } from '@/routes/dashboard';
+import type { HiringOverviewData } from '@/types/overview';
 
-/**
- * The admin's overview. Unlike the hiring and system variants it is fed
- * real rows by `OverviewController`, so the props are part of the
- * contract rather than optional decoration.
- */
-export default function DashboardOverviewPlatform({
-    platformOverview,
+/** Agency staff and admins share one overview; admins also get team and rating. */
+export default function DashboardOverview({
+    overview,
 }: {
-    platformOverview: PlatformOverviewData;
+    overview: HiringOverviewData;
 }) {
     return (
         <>
-            <Head title="Platform overview" />
-            <PlatformOverview data={platformOverview} />
+            <Head title="Overview" />
+            <HiringOverview data={overview} />
         </>
     );
 }
 
-DashboardOverviewPlatform.layout = {
-    breadcrumbs: [
-        {
-            title: 'Overview',
-            href: overview(),
-        },
-    ],
+DashboardOverview.layout = {
+    breadcrumbs: [{ title: 'Overview', href: overviewRoute() }],
 };

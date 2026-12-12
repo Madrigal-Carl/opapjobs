@@ -1,13 +1,10 @@
-import { useState } from 'react';
-import { cn } from '@/lib/utils';
+import { ChevronRight } from 'lucide-react';
 import {
     ArchivedRow,
     ArchivedSection,
     InlineAddRow,
-    MoveToItem,
     RenameableBody,
-    RenameArchiveMenu,
-    ReorderControls,
+    RowActions,
     SearchBox,
     UsageCount,
 } from '@/components/system/inline-list-row';
@@ -15,23 +12,21 @@ import type {
     JobCategoryRecord,
     JobSubcategoryRecord,
 } from '@/data/system/types';
+import { cn } from '@/lib/utils';
 
 /**
- * The two row flavours used by the Categories two-pane view. They are thin
- * wrappers over the shared furniture in `inline-list-row` — all the
- * behaviour (rename, reorder, archive) lives there, this file only wires
- * the category and subcategory shapes into it.
+ * The two row flavours used by the Categories two-pane view, wired over the
+ * shared furniture in `inline-list-row`.
  */
 
 export { ArchivedRow, ArchivedSection, InlineAddRow, SearchBox };
 
 const rowClasses =
-    'group flex items-center gap-2 rounded-lg border border-[var(--line)] bg-white px-2.5 py-2 transition-colors hover:border-[var(--teal)] focus-within:border-[var(--teal)]';
+    'flex min-h-14 items-center gap-3 border-b border-[#E3E9EC] px-4 text-[15px] text-[#17334B] last:border-b-0';
 
+/** A whole-row button that opens the category's sub-categories. */
 export function CategoryRow({
     category,
-    index,
-    total,
     usage,
     subcategoryCount,
     selected,
@@ -43,12 +38,8 @@ export function CategoryRow({
     onEditChange,
     onCommitEdit,
     onCancelEdit,
-    onMove,
-    onArchive,
 }: {
     category: JobCategoryRecord;
-    index: number;
-    total: number;
     usage: number;
     subcategoryCount: number;
     selected: boolean;
@@ -60,128 +51,94 @@ export function CategoryRow({
     onEditChange: (value: string) => void;
     onCommitEdit: () => void;
     onCancelEdit: () => void;
-    onMove: (targetIndex: number) => void;
-    onArchive: () => void;
 }) {
-    const [dragOver, setDragOver] = useState(false);
+    if (editing) {
+        return (
+            <li
+                data-testid={`row-category-${category.id}`}
+                className={cn(rowClasses, 'py-2')}
+            >
+                <RenameableBody
+                    name={category.categoryName}
+                    editing
+                    editName={editName}
+                    editError={editError}
+                    onStartEdit={onStartEdit}
+                    onEditChange={onEditChange}
+                    onCommitEdit={onCommitEdit}
+                    onCancelEdit={onCancelEdit}
+                />
+            </li>
+        );
+    }
 
     return (
         <li
             data-testid={`row-category-${category.id}`}
-            className={cn(
-                rowClasses,
-                selected && 'border-[var(--teal)] bg-[var(--teal-light)]/40',
-                dragOver && 'ring-2 ring-[var(--teal)]/40',
-            )}
+            className="border-b border-[#E3E9EC] last:border-b-0"
         >
-            <ReorderControls
-                index={index}
-                total={total}
-                onMove={onMove}
-                onDragStart={() => undefined}
-                onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragOver(true);
-                }}
-                onDrop={() => {
-                    setDragOver(false);
-                    onMove(index);
-                }}
-                canDrop={dragOver}
-            />
-
-            <RenameableBody
-                name={category.categoryName}
-                editing={editing}
-                editName={editName}
-                editError={editError}
-                onStartEdit={onStartEdit}
-                onEditChange={onEditChange}
-                onCommitEdit={onCommitEdit}
-                onCancelEdit={onCancelEdit}
-                onActivate={onSelect}
-                active={selected}
-                activateTestId="category-select"
-            />
-
-            <span
-                data-testid="category-sub-count"
+            <button
+                type="button"
+                onClick={onSelect}
+                aria-current={selected ? 'true' : undefined}
+                data-testid="category-select"
                 className={cn(
-                    'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums',
-                    selected
-                        ? 'bg-white/70 text-[var(--teal-ink)]'
-                        : 'text-[var(--slate)]',
+                    'flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 text-left text-[15px]! text-[#17334B] hover:bg-[#F8FAFB] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none focus-visible:ring-inset',
+                    selected &&
+                        'bg-[#E6F4F2] font-semibold! shadow-[inset_3px_0_0_#379F9A] hover:bg-[#E6F4F2]',
                 )}
             >
-                {subcategoryCount} {subcategoryCount === 1 ? 'sub' : 'subs'}
-            </span>
-
-            <UsageCount count={usage} noun="post" />
-
-            <RenameArchiveMenu onRename={onStartEdit} onArchive={onArchive} />
+                <span className="min-w-0 flex-1 truncate">
+                    {category.categoryName}
+                </span>
+                <span
+                    className="shrink-0 text-xs font-normal whitespace-nowrap text-[#5D7180]"
+                    data-testid="category-sub-count"
+                >
+                    {subcategoryCount} {subcategoryCount === 1 ? 'sub' : 'subs'}{' '}
+                    · {usage} {usage === 1 ? 'post' : 'posts'}
+                </span>
+                <ChevronRight
+                    className={cn(
+                        'size-4 shrink-0',
+                        selected ? 'text-[#1F6F66]' : 'text-[#9AA8B3]',
+                    )}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                />
+            </button>
         </li>
     );
 }
 
 export function SubcategoryRow({
     subcategory,
-    index,
-    total,
     usage,
     editing,
     editName,
     editError,
-    moveTargets,
     onStartEdit,
     onEditChange,
     onCommitEdit,
     onCancelEdit,
-    onMove,
-    onMoveTo,
     onArchive,
 }: {
     subcategory: JobSubcategoryRecord;
-    index: number;
-    total: number;
     usage: number;
     editing: boolean;
     editName: string;
     editError: string | null;
-    moveTargets: { id: number; name: string }[];
     onStartEdit: () => void;
     onEditChange: (value: string) => void;
     onCommitEdit: () => void;
     onCancelEdit: () => void;
-    onMove: (targetIndex: number) => void;
-    onMoveTo: (categoryId: number) => void;
     onArchive: () => void;
 }) {
-    const [dragOver, setDragOver] = useState(false);
-
     return (
         <li
             data-testid={`row-subcategory-${subcategory.id}`}
-            className={cn(
-                rowClasses,
-                dragOver && 'ring-2 ring-[var(--teal)]/40',
-            )}
+            className={rowClasses}
         >
-            <ReorderControls
-                index={index}
-                total={total}
-                onMove={onMove}
-                onDragStart={() => undefined}
-                onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragOver(true);
-                }}
-                onDrop={() => {
-                    setDragOver(false);
-                    onMove(index);
-                }}
-                canDrop={dragOver}
-            />
-
             <RenameableBody
                 name={subcategory.subcategoryName}
                 editing={editing}
@@ -193,15 +150,16 @@ export function SubcategoryRow({
                 onCancelEdit={onCancelEdit}
             />
 
-            <UsageCount count={usage} noun="post" />
-
-            <RenameArchiveMenu
-                onRename={onStartEdit}
-                onArchive={onArchive}
-                extras={
-                    <MoveToItem targets={moveTargets} onMoveTo={onMoveTo} />
-                }
-            />
+            {!editing && (
+                <>
+                    <UsageCount count={usage} noun="post" />
+                    <RowActions
+                        name={subcategory.subcategoryName}
+                        onRename={onStartEdit}
+                        onArchive={onArchive}
+                    />
+                </>
+            )}
         </li>
     );
 }

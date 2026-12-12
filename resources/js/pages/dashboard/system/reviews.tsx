@@ -11,7 +11,6 @@ import {
     Star,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
@@ -61,6 +60,7 @@ import type {
 import * as system from '@/routes/dashboard/system';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
 import { show as applicantShow } from '@/routes/dashboard/system/applicants';
+import { DetailRow } from '@/components/system/detail-row';
 
 /**
  * Reviews (§7.4): one review per applicant per Agency, in one list.
@@ -121,12 +121,6 @@ const SORT_OPTIONS = [
     { value: 'highest', label: 'Highest rating' },
     { value: 'lowest', label: 'Lowest rating' },
 ];
-
-const reviewDate = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-});
 
 const reviewStamp = new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
@@ -232,26 +226,6 @@ function mutateReview(
             },
         },
     });
-}
-
-/** One label/value line inside a detail sheet. */
-function DetailRow({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                {label}
-            </dt>
-            <dd className="min-w-0 text-right text-sm text-[var(--navy)]">
-                {children}
-            </dd>
-        </div>
-    );
 }
 
 /** The read-only detail sheet for one review. */
@@ -937,7 +911,7 @@ export default function SystemReviews() {
             header: 'Rating',
             width: '150px',
             cell: (review) => (
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 whitespace-nowrap">
                     <StarRating
                         rating={review.rating}
                         size={13}
@@ -959,44 +933,12 @@ export default function SystemReviews() {
                     </span>
                 ) : (
                     <span
-                        className="block max-w-[32rem] truncate text-sm text-[var(--slate)]"
+                        className="line-clamp-1 text-[15px] text-[#17334B]"
                         title={review.reviewText}
                     >
                         {review.reviewText}
                     </span>
                 ),
-        },
-        {
-            key: 'date',
-            header: 'Date',
-            width: '130px',
-            className: 'whitespace-nowrap',
-            cell: (review) => (
-                <span
-                    className="block text-sm text-[var(--navy)]"
-                    title={reviewStamp.format(new Date(review.createdAt))}
-                >
-                    {reviewDate.format(new Date(review.createdAt))}
-                </span>
-            ),
-        },
-        {
-            key: 'status',
-            header: 'Status',
-            width: '140px',
-            cell: (review) => {
-                const displayStatus = reviewDisplayStatus(review);
-
-                return (
-                    <StatusPill
-                        tone={STATUS_TONE[displayStatus]}
-                        dot
-                        data-testid={`status-review-${review.id}`}
-                    >
-                        {STATUS_LABELS[displayStatus]}
-                    </StatusPill>
-                );
-            },
         },
     ];
 
@@ -1164,13 +1106,13 @@ export default function SystemReviews() {
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-review-search"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[2_1_300px]"
                             >
                                 <DataTableSearch
                                     id="filter-review-search"
                                     value={q}
                                     onChange={setQ}
-                                    placeholder="Search reviewer, Agency or review text..."
+                                    placeholder="Search reviewer, Agency or review text…"
                                     className="w-full"
                                     data-testid="input-search-reviews"
                                 />

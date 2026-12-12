@@ -15,7 +15,7 @@ $dashboardPages = [
     'jobs' => 'dashboard.jobs',
     'new job' => 'dashboard.jobs.create',
     'applications' => 'dashboard.applications',
-    'candidates' => 'dashboard.candidates',
+    'applicants' => 'dashboard.applicants',
     'accounts' => 'dashboard.accounts',
 ];
 
@@ -29,24 +29,24 @@ test('applicants are redirected home from every dashboard page', function (strin
         ->assertRedirect(route('home', absolute: false));
 })->with($dashboardPages);
 
-test('agencies can visit the jobs, applications and candidates pages', function (string $route) {
+test('agencies can visit the jobs, applications and applicants pages', function (string $route) {
     $this->actingAs(User::factory()->agency()->create())
         ->get(route($route))
         ->assertOk();
 })->with([
     'jobs' => 'dashboard.jobs',
     'applications' => 'dashboard.applications',
-    'candidates' => 'dashboard.candidates',
+    'applicants' => 'dashboard.applicants',
 ]);
 
-test('admins can visit the jobs, applications and candidates pages', function (string $route) {
+test('admins can visit the jobs, applications and applicants pages', function (string $route) {
     $this->actingAs(User::factory()->admin()->create())
         ->get(route($route))
         ->assertOk();
 })->with([
     'jobs' => 'dashboard.jobs',
     'applications' => 'dashboard.applications',
-    'candidates' => 'dashboard.candidates',
+    'applicants' => 'dashboard.applicants',
 ]);
 
 test('agencies cannot visit the accounts page', function () {

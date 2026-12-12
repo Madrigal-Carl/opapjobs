@@ -54,10 +54,10 @@ export type CoverLetterChip = {
 
 /** The steps of the apply wizard, in order. */
 export const APPLICATION_STEPS = [
-    'AI insight',
-    'Resume and cover letter',
-    'Q&A',
-    'Review and submit',
+    'AI match',
+    'Documents',
+    'Questions',
+    'Review',
 ] as const;
 
 export type ApplicationStep = 1 | 2 | 3 | 4;

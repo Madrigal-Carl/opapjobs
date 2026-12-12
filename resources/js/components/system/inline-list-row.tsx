@@ -2,73 +2,24 @@ import { forwardRef, type ReactNode } from 'react';
 import {
     Archive,
     ArchiveRestore,
-    ArrowDown,
-    ArrowUp,
     ChevronDown,
     ChevronRight,
-    FolderInput,
-    GripVertical,
+    ChevronUp,
     Pencil,
+    Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { StatusPill } from '@/components/dashboard/badges';
-import { RowMenu } from '@/components/system/system-row-menu';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 /**
  * Shared row furniture for the master/detail panes (Categories, Fields).
  *
  * Every row supports the three things a small lookup needs and nothing
- * more: rename inline, reorder (drag *and* keyboard buttons), and
- * archive/restore. Split out here so the two screens cannot drift apart
+ * more: rename inline and archive/restore. Split out here so the two screens cannot drift apart
  * on wording or on which verbs they offer.
  */
-
-/** Small square icon button; 44px touch target on mobile. */
-function IconButton({
-    label,
-    disabled,
-    onClick,
-    children,
-    testId,
-    active,
-}: {
-    label: string;
-    disabled?: boolean;
-    onClick: () => void;
-    children: ReactNode;
-    testId?: string;
-    active?: boolean;
-}) {
-    return (
-        <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={label}
-            title={label}
-            disabled={disabled}
-            onClick={onClick}
-            data-testid={testId}
-            className={cn(
-                'size-8 shrink-0 rounded-md text-[var(--slate)] hover:text-[var(--navy)]',
-                active && 'bg-[var(--teal-light)] text-[var(--teal-ink)]',
-            )}
-        >
-            {children}
-        </Button>
-    );
-}
 
 /** Inline "add a row" strip pinned to the top of a pane. */
 export const InlineAddRow = forwardRef<
@@ -158,23 +109,34 @@ export function ArchivedSection({
     children: ReactNode;
 }) {
     return (
-        <div className="mt-1 rounded-lg border border-dashed border-[var(--line)]">
+        <div className="border-t border-[#E3E9EC]">
             <button
                 type="button"
                 onClick={onToggle}
                 aria-expanded={open}
                 data-testid="archived-toggle"
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[var(--slate)] transition-colors hover:text-[var(--navy)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+                className="flex min-h-14 w-full cursor-pointer items-center gap-3 bg-[#F8FAFB] px-4 text-left text-[15px]! text-[#5D7180] hover:text-[#102A43] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
             >
-                {open ? (
-                    <ChevronDown className="size-4" aria-hidden="true" />
-                ) : (
-                    <ChevronRight className="size-4" aria-hidden="true" />
-                )}
+                <Archive
+                    className="size-4"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                />
                 Archived ({count})
+                {open ? (
+                    <ChevronUp
+                        className="ml-auto size-4 text-[#9AA8B3]"
+                        aria-hidden="true"
+                    />
+                ) : (
+                    <ChevronDown
+                        className="ml-auto size-4 text-[#9AA8B3]"
+                        aria-hidden="true"
+                    />
+                )}
             </button>
             {open && (
-                <div className="border-t border-[var(--line)] p-2">
+                <div className="border-t border-[#E3E9EC] px-2 py-2">
                     {children}
                 </div>
             )}
@@ -285,7 +247,7 @@ export function RenameableBody({
                     }}
                     onBlur={onCommitEdit}
                     data-testid="row-rename-input"
-                    className="h-8"
+                    className="h-10 text-[15px]!"
                 />
                 {editError && (
                     <p
@@ -335,152 +297,53 @@ export function RenameableBody({
             type="button"
             onClick={onStartEdit}
             data-testid="row-rename-trigger"
-            className="min-w-0 flex-1 truncate rounded text-left text-sm font-medium text-[var(--navy)] transition-colors hover:text-[var(--teal-ink)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+            className="min-w-0 flex-1 cursor-pointer truncate rounded text-left text-[15px]! text-[#17334B] transition-colors hover:text-[var(--teal-ink)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
         >
             {name}
-            <Pencil
-                className="ml-1.5 inline size-3 text-[var(--slate)] opacity-0 transition-opacity group-hover:opacity-100"
-                aria-hidden="true"
-            />
         </button>
     );
 }
 
-/** Drag handle + keyboard move buttons, shared by every reorderable pane. */
-export function ReorderControls({
-    index,
-    total,
-    onMove,
-    onDragStart,
-    onDragOver,
-    onDrop,
-    canDrop,
-}: {
-    index: number;
-    total: number;
-    onMove: (targetIndex: number) => void;
-    onDragStart: () => void;
-    onDragOver: (event: React.DragEvent) => void;
-    onDrop: () => void;
-    canDrop: boolean;
-}) {
-    return (
-        <>
-            <span
-                draggable
-                onDragStart={onDragStart}
-                onDragOver={onDragOver}
-                onDrop={onDrop}
-                role="button"
-                tabIndex={0}
-                aria-label="Drag to reorder"
-                data-testid="drag-handle"
-                className={cn(
-                    'shrink-0 cursor-grab text-[var(--slate)] active:cursor-grabbing',
-                    'focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none',
-                    canDrop && 'ring-2 ring-[var(--teal)]/40',
-                )}
-            >
-                <GripVertical className="size-4" aria-hidden="true" />
-            </span>
-            <IconButton
-                label="Move up"
-                disabled={index === 0}
-                onClick={() => onMove(index - 1)}
-                testId="row-move-up"
-            >
-                <ArrowUp className="size-4" aria-hidden="true" />
-            </IconButton>
-            <IconButton
-                label="Move down"
-                disabled={index === total - 1}
-                onClick={() => onMove(index + 1)}
-                testId="row-move-down"
-            >
-                <ArrowDown className="size-4" aria-hidden="true" />
-            </IconButton>
-        </>
-    );
-}
-
-/** The `…` menu with Rename / Archive (or Restore) and optional extras. */
-export function RenameArchiveMenu({
+/** Rename and archive icon buttons at the end of a row. */
+export function RowActions({
+    name,
     onRename,
     onArchive,
-    extras,
 }: {
+    name: string;
     onRename: () => void;
-    onArchive?: () => void;
-    onRestore?: () => void;
-    extras?: ReactNode;
+    onArchive: () => void;
 }) {
-    return (
-        <RowMenu>
-            <DropdownMenuItem onSelect={onRename} data-testid="menu-rename">
-                <Pencil className="size-4" aria-hidden="true" />
-                Rename
-            </DropdownMenuItem>
-            {extras}
-            {onArchive && (
-                <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-[11px] text-[var(--slate)]">
-                        Archive stops it appearing in pickers
-                    </DropdownMenuLabel>
-                    <DropdownMenuItem
-                        onSelect={onArchive}
-                        data-testid="menu-archive"
-                        className="text-[var(--danger)] focus:text-[var(--danger)]"
-                    >
-                        <Archive className="size-4" aria-hidden="true" />
-                        Archive
-                    </DropdownMenuItem>
-                </>
-            )}
-        </RowMenu>
-    );
-}
-
-/** Used by panes that offer "move to another parent". */
-export function MoveToItem({
-    targets,
-    onMoveTo,
-}: {
-    targets: { id: number; name: string }[];
-    onMoveTo: (id: number) => void;
-}) {
-    if (targets.length === 0) {
-        return null;
-    }
+    const buttonClass =
+        'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#5D7180] hover:bg-[#EEF2F4] hover:text-[#102A43] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none';
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <DropdownMenuItem
-                    onSelect={(event) => event.preventDefault()}
-                    data-testid="menu-move-to"
-                >
-                    <FolderInput className="size-4" aria-hidden="true" />
-                    Move to another category
-                    <ChevronRight
-                        className="ml-auto size-4"
-                        aria-hidden="true"
-                    />
-                </DropdownMenuItem>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="left" className="w-56">
-                {targets.map((target) => (
-                    <DropdownMenuItem
-                        key={target.id}
-                        onSelect={() => onMoveTo(target.id)}
-                        data-testid={`menu-move-to-${target.id}`}
-                    >
-                        <FolderInput className="size-4" aria-hidden="true" />
-                        {target.name}
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <>
+            <button
+                type="button"
+                aria-label={`Rename ${name}`}
+                title="Rename"
+                onClick={onRename}
+                className={buttonClass}
+                data-testid="row-rename"
+            >
+                <Pencil className="size-[15px]" aria-hidden="true" />
+            </button>
+            <button
+                type="button"
+                aria-label={`Archive ${name}`}
+                title="Archive"
+                onClick={onArchive}
+                className={buttonClass}
+                data-testid="row-archive"
+            >
+                <Archive
+                    className="size-[15px]"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                />
+            </button>
+        </>
     );
 }
 
@@ -495,50 +358,31 @@ export function SearchBox({
     label: string;
 }) {
     return (
-        <div className="relative">
-            <Input
+        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-[#DBE3E5] px-3 focus-within:border-[#379F9A]">
+            <Search
+                className="size-4 shrink-0 text-[#5D7180]"
+                strokeWidth={2}
+                aria-hidden="true"
+            />
+            <input
+                type="search"
                 value={value}
                 aria-label={label}
-                placeholder="Search"
+                placeholder={label}
                 onChange={(event) => onChange(event.target.value)}
                 data-testid="search-box"
-                className="h-8 w-40 pl-8 text-sm"
+                className="min-w-0 flex-1 border-0 bg-transparent text-[15px]! text-[#17334B] outline-none"
             />
-            <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[var(--slate)]"
-            >
-                <svg
-                    className="size-3.5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                >
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.3-4.3" />
-                </svg>
-            </span>
-        </div>
+        </label>
     );
 }
 
-/** Usage count pill shown on every row so archive impact is visible. */
+/** Plain usage count, e.g. "2 posts", so archive impact is visible. */
 export function UsageCount({ count, noun }: { count: number; noun: string }) {
-    if (count === 0) {
-        return (
-            <span className="shrink-0 text-xs text-[var(--slate)]">
-                Not used
-            </span>
-        );
-    }
-
     return (
-        <StatusPill tone="teal" size="sm">
+        <span className="ml-auto shrink-0 text-xs whitespace-nowrap text-[#5D7180]">
             {count} {noun}
             {count === 1 ? '' : 's'}
-        </StatusPill>
+        </span>
     );
 }

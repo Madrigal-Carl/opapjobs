@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -22,10 +23,12 @@ export function RowMenu({
     children,
     label = 'More actions',
     testId = 'row-menu',
+    triggerClassName,
 }: {
     children: ReactNode;
     label?: string;
     testId?: string;
+    triggerClassName?: string;
 }) {
     return (
         <DropdownMenu>
@@ -36,7 +39,10 @@ export function RowMenu({
                     size="icon"
                     aria-label={label}
                     data-testid={testId}
-                    className="size-8 shrink-0 rounded-md text-[var(--slate)] hover:text-[var(--navy)]"
+                    className={cn(
+                        'size-8 shrink-0 rounded-md text-[var(--slate)] hover:text-[var(--navy)]',
+                        triggerClassName,
+                    )}
                 >
                     <span aria-hidden="true" className="text-base leading-none">
                         ⋯
@@ -75,17 +81,23 @@ export function SystemRowMenu({
     actions,
     label = 'More actions',
     testId = 'row-menu',
+    triggerClassName,
 }: {
     actions: SystemRowAction[];
     label?: string;
     testId?: string;
+    triggerClassName?: string;
 }) {
     const safe = actions.filter((action) => !action.destructive);
     const destructive = actions.filter((action) => action.destructive);
     const firstDestructive = destructive[0];
 
     return (
-        <RowMenu label={label} testId={testId}>
+        <RowMenu
+            label={label}
+            testId={testId}
+            triggerClassName={triggerClassName}
+        >
             {safe.map((action) => {
                 const Icon = action.icon;
 

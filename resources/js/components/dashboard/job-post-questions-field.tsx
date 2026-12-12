@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, X } from 'lucide-react';
 import { useState } from 'react';
 import {
     useFieldArray,
@@ -170,7 +170,7 @@ export function JobPostQuestionsField({
                                     })
                                 }
                             >
-                                <span className="truncate">
+                                <span className="truncate text-[15px] font-bold! text-[#102A43]">
                                     Question {index + 1}
                                     {hidden
                                         ? `: ${question.label || 'Untitled'} · ${answerLabels[question.type]}${question.required ? ' · Required' : ''}`
@@ -255,10 +255,7 @@ export function JobPostQuestionsField({
                                         announce('Question removed');
                                     }}
                                 >
-                                    <Trash2
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
+                                    <X className="size-4" aria-hidden="true" />
                                 </Button>
                             </div>
                         </div>
@@ -396,7 +393,7 @@ export function JobPostQuestionsField({
                                     {...errorProps('options')}
                                     aria-describedby={`question-${index}-options-hint${error?.options ? ` question-${index}-options-error` : ''}`}
                                 >
-                                    <legend className="text-sm font-medium">
+                                    <legend className="text-[13px] font-semibold text-[#17334B]">
                                         Choices
                                     </legend>
                                     <p
@@ -471,7 +468,7 @@ export function JobPostQuestionsField({
                                                     );
                                                 }}
                                             >
-                                                <Trash2
+                                                <X
                                                     className="size-4"
                                                     aria-hidden="true"
                                                 />
@@ -494,11 +491,7 @@ export function JobPostQuestionsField({
                                             focusOption(index, choices.length);
                                         }}
                                     >
-                                        <Plus
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />{' '}
-                                        Add option
+                                        + Add option
                                     </Button>
                                     <InputError
                                         id={`question-${index}-options-error`}
@@ -552,8 +545,7 @@ export function JobPostQuestionsField({
                     focusQuestion(fields.length);
                 }}
             >
-                <Plus className="size-4" aria-hidden="true" />
-                Add question
+                + Add question
             </Button>
             {fields.length >= 20 && (
                 <p className="text-xs text-[var(--slate)]">

@@ -71,33 +71,21 @@ const accountColumns: Column<AccountRow>[] = [
     {
         key: 'staff',
         header: 'Staff member',
-        width: '28%',
+        width: '23%',
         cell: (account) => (
-            <span
-                className="block max-w-[18rem] truncate font-bold text-[var(--navy-deep)]"
-                title={account.name}
-            >
-                {account.name}
-            </span>
+            <span className="font-bold text-[#102A43]">{account.name}</span>
         ),
     },
     {
         key: 'email',
         header: 'Email',
-        width: '32%',
-        cell: (account) => (
-            <span
-                className="block max-w-[20rem] truncate text-[var(--navy)]"
-                title={account.email}
-            >
-                {account.email}
-            </span>
-        ),
+        width: '33%',
+        cell: (account) => <span className="break-all">{account.email}</span>,
     },
     {
         key: 'jobsCreated',
         header: 'Jobs created',
-        width: '18%',
+        width: '13%',
         align: 'center',
         className: 'text-center',
         cell: (account) => (
@@ -107,17 +95,11 @@ const accountColumns: Column<AccountRow>[] = [
     {
         key: 'status',
         header: 'Status',
-        width: '22%',
-        align: 'center',
-        className: 'text-center',
+        width: '13%',
         cell: (account) => (
-            <div className="flex items-center justify-center gap-2">
-                <AccountStatusBadge
-                    status={
-                        account.status === 'active' ? 'Active' : 'Suspended'
-                    }
-                />
-            </div>
+            <AccountStatusBadge
+                status={account.status === 'active' ? 'Active' : 'Suspended'}
+            />
         ),
     },
 ];
@@ -333,25 +315,21 @@ export default function DashboardAccounts({
     return (
         <>
             <Head title="Accounts" />
-            <DashboardPage className="md:px-8">
+            <DashboardPage>
                 <PageHeader
                     title="Accounts"
                     subtitle="Add staff members, update their details, and manage account status."
-                    actions={
-                        <Button
-                            onClick={beginAdd}
-                            data-testid="button-add-staff"
-                            disabled={addDisabled}
-                            title={
-                                seatsFull && canManageAccounts
-                                    ? `${seats.used} of ${seats.limit} seats used`
-                                    : undefined
-                            }
-                        >
-                            <UserRoundPlus aria-hidden="true" />
-                            Add staff
-                        </Button>
-                    }
+                    action={{
+                        label: 'Add staff',
+                        icon: UserRoundPlus,
+                        onClick: beginAdd,
+                        disabled: addDisabled,
+                        title:
+                            seatsFull && canManageAccounts
+                                ? `${seats.used} of ${seats.limit} seats used`
+                                : undefined,
+                        testId: 'button-add-staff',
+                    }}
                 />
                 <KpiGrid>
                     <KpiCard
@@ -436,7 +414,7 @@ export default function DashboardAccounts({
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-search-accounts"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[3_1_300px]"
                             >
                                 <DataTableSearch
                                     id="filter-search-accounts"

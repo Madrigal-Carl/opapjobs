@@ -54,6 +54,8 @@ class ApplicationDetailResource extends JsonResource
                 'location' => $post->work_location,
                 'salary' => $this->salary(),
                 'salary_currency' => $post->salary_currency?->value,
+                'salary_min' => $post->monthly_salary_min,
+                'salary_max' => $post->monthly_salary_max,
                 'category' => $post->subcategory?->category?->category_name,
                 'sub_category' => $post->subcategory?->subcategory_name,
                 'posting_type' => $post->recruitment_type->value,

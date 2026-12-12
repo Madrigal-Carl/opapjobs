@@ -1,15 +1,14 @@
 import { Head, Link } from '@inertiajs/react';
 import {
+    Archive,
     ArrowRight,
     CalendarDays,
     Eye,
     History,
     Layers,
     SearchX,
-    UserRound,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
 import { StatusPill } from '@/components/dashboard/badges';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import {
@@ -35,7 +34,9 @@ import type {
     AuditChange,
     AuditEntry,
     AuditSubjectType,
+    UserRole,
 } from '@/data/system/types';
+import { DetailRow } from '@/components/system/detail-row';
 
 /**
  * Audit log (§4.11).
@@ -52,16 +53,23 @@ const PER_PAGE = 10;
 /** Console verb labels for the actions the store writes, past tense. */
 const ACTION_META: Record<string, { label: string; tone: StatusPillTone }> = {
     create: { label: 'Added', tone: 'success' },
-    update: { label: 'Updated', tone: 'info' },
-    edit: { label: 'Edited', tone: 'info' },
-    rename: { label: 'Renamed', tone: 'info' },
-    move: { label: 'Moved', tone: 'info' },
-    reorder: { label: 'Reordered', tone: 'info' },
-    archive: { label: 'Archived', tone: 'neutral' },
+    update: { label: 'Updated', tone: 'neutral' },
+    edit: { label: 'Edited', tone: 'neutral' },
+    rename: { label: 'Renamed', tone: 'neutral' },
+    move: { label: 'Moved', tone: 'neutral' },
+    reorder: { label: 'Reordered', tone: 'neutral' },
+    archive: { label: 'Archived', tone: 'warning' },
     restore: { label: 'Restored', tone: 'success' },
     suspend: { label: 'Suspended', tone: 'warning' },
     reactivate: { label: 'Reactivated', tone: 'success' },
     verify: { label: 'Verified', tone: 'teal' },
+};
+
+const ROLE_LABELS: Record<UserRole, string> = {
+    superadmin: 'Superadmin',
+    admin: 'Agency admin',
+    agency: 'Agency staff',
+    applicant: 'Applicant',
 };
 
 /** Neutral display labels for every `AuditSubjectType` (§6.1). */
@@ -182,26 +190,6 @@ function actorName(
     actorUserId: number,
 ): string {
     return accounts.get(actorUserId)?.name ?? 'Unknown actor';
-}
-
-/** One label/value line inside the detail sheet. */
-function DetailRow({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                {label}
-            </dt>
-            <dd className="min-w-0 text-right text-sm text-[var(--navy)]">
-                {children}
-            </dd>
-        </div>
-    );
 }
 
 /** The read-only detail sheet for one audit entry. */
@@ -431,8 +419,11 @@ export default function SystemAuditLog() {
                     new Date(entry.createdAt).toDateString() ===
                     new Date().toDateString(),
             ).length,
-            actors: new Set(sorted.map((entry) => entry.actorUserId)).size,
-            subjects: new Set(sorted.map((entry) => entry.subjectType)).size,
+            archives: sorted.filter((entry) => entry.action === 'archive')
+                .length,
+            updates: sorted.filter((entry) =>
+                ['update', 'edit', 'rename'].includes(entry.action),
+            ).length,
         }),
         [sorted],
     );
@@ -466,13 +457,13 @@ export default function SystemAuditLog() {
                 key: 'when',
                 header: 'When',
                 width: '13%',
-                className: 'whitespace-nowrap align-top',
+                className: 'whitespace-nowrap',
                 cell: (entry) => {
                     const date = new Date(entry.createdAt);
 
                     return (
                         <span className="block" title={eventStamp.format(date)}>
-                            <span className="block text-sm font-semibold text-[var(--navy-deep)]">
+                            <span className="block text-[15px] text-[#17334B]">
                                 {eventDate.format(date)}
                             </span>
                             <span className="block text-xs text-[var(--slate)]">
@@ -486,15 +477,21 @@ export default function SystemAuditLog() {
                 key: 'actor',
                 header: 'Actor',
                 width: '16%',
-                className: 'align-top',
                 cell: (entry) => {
-                    const name = actorName(accountsById, entry.actorUserId);
+                    const actor = accountsById.get(entry.actorUserId);
 
-                    return name === 'Unknown actor' ? (
-                        <span className="text-[var(--slate)]">{name}</span>
+                    return actor === undefined ? (
+                        <span className="text-[var(--slate)]">
+                            Unknown actor
+                        </span>
                     ) : (
-                        <span className="block max-w-[14rem] truncate font-semibold text-[var(--navy-deep)]">
-                            {name}
+                        <span className="block">
+                            <span className="block max-w-[14rem] truncate text-[15px] text-[#17334B]">
+                                {actor.name}
+                            </span>
+                            <span className="block text-xs text-[#5D7180]">
+                                {ROLE_LABELS[actor.role]}
+                            </span>
                         </span>
                     );
                 },
@@ -503,9 +500,8 @@ export default function SystemAuditLog() {
                 key: 'action',
                 header: 'Action',
                 width: '12%',
-                className: 'align-top',
                 cell: (entry) => (
-                    <StatusPill tone={actionTone(entry.action)} dot>
+                    <StatusPill tone={actionTone(entry.action)}>
                         {actionLabel(entry.action)}
                     </StatusPill>
                 ),
@@ -514,17 +510,16 @@ export default function SystemAuditLog() {
                 key: 'subject',
                 header: 'Subject',
                 width: '24%',
-                className: 'align-top',
                 cell: (entry) => (
-                    <span className="flex flex-col gap-0.5">
-                        <span className="text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
+                    <span className="flex flex-col">
+                        <span className="text-[15px] text-[#17334B]">
                             {SUBJECT_LABELS[entry.subjectType]}
                         </span>
                         <span
-                            className="block max-w-[18rem] truncate font-semibold text-[var(--navy-deep)]"
+                            className="block max-w-[18rem] truncate text-xs text-[#5D7180]"
                             title={entry.subjectLabel}
                         >
-                            {entry.subjectLabel}
+                            {entry.subjectLabel} · #{entry.subjectId}
                         </span>
                     </span>
                 ),
@@ -532,7 +527,6 @@ export default function SystemAuditLog() {
             {
                 key: 'changes',
                 header: 'Changes',
-                className: 'align-top',
                 cell: (entry) => {
                     if (entry.changes.length === 0) {
                         return <span className="text-[var(--slate)]">—</span>;
@@ -543,10 +537,17 @@ export default function SystemAuditLog() {
 
                     return (
                         <span
-                            className="block max-w-[26rem] truncate text-sm text-[var(--slate)]"
+                            className="block max-w-[26rem] truncate text-sm text-[#17334B]"
                             title={entry.changes.map(changeTitle).join(' · ')}
                         >
-                            {shown.map(changeTitle).join(' · ')}
+                            {shown.map((change, index) => (
+                                <span key={index}>
+                                    {index > 0 && ' · '}
+                                    {change.field}:{' '}
+                                    <s>{formatValue(change.from)}</s> →{' '}
+                                    {formatValue(change.to)}
+                                </span>
+                            ))}
                             {hidden > 0 && (
                                 <span className="ml-1 font-medium text-[var(--navy)]">
                                     +{hidden} more
@@ -567,42 +568,42 @@ export default function SystemAuditLog() {
             <SystemPage>
                 <SystemPageHeader
                     title="Audit log"
-                    subtitle="Every change made in this console, newest first."
+                    subtitle="Every change made from the console — who did it, when, and what changed."
                     data-testid="header-audit-log"
                 />
 
                 <KpiGrid>
                     <KpiCard
-                        label="Total entries"
+                        label="Entries"
                         value={kpis.total}
-                        caption="Recorded changes"
+                        caption="All recorded changes"
                         icon={History}
-                        tone="navy"
+                        tone="blue"
                         data-testid="kpi-audit-total"
                     />
                     <KpiCard
-                        label="Entries today"
+                        label="Today"
                         value={kpis.today}
-                        caption="Since midnight"
+                        caption="Changes since midnight"
                         icon={CalendarDays}
                         tone="teal"
                         data-testid="kpi-audit-today"
                     />
                     <KpiCard
-                        label="Actors"
-                        value={kpis.actors}
-                        caption="Distinct console users"
-                        icon={UserRound}
+                        label="Archives"
+                        value={kpis.archives}
+                        caption="Records archived"
+                        icon={Archive}
                         tone="amber"
-                        data-testid="kpi-audit-actors"
+                        data-testid="kpi-audit-archives"
                     />
                     <KpiCard
-                        label="Record types touched"
-                        value={kpis.subjects}
-                        caption="Distinct subject types"
+                        label="Updates"
+                        value={kpis.updates}
+                        caption="Records edited"
                         icon={Layers}
-                        tone="blue"
-                        data-testid="kpi-audit-subjects"
+                        tone="violet"
+                        data-testid="kpi-audit-updates"
                     />
                 </KpiGrid>
 
@@ -632,13 +633,13 @@ export default function SystemAuditLog() {
                                 <DataTableField
                                     label="Search"
                                     htmlFor="filter-audit-search"
-                                    className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                    className="flex-[2_1_300px]"
                                 >
                                     <DataTableSearch
                                         id="filter-audit-search"
                                         value={search}
                                         onChange={setSearch}
-                                        placeholder="Search actor, record, action or field..."
+                                        placeholder="Search actor or subject"
                                         className="w-full"
                                         data-testid="input-search-audit"
                                     />

@@ -1,21 +1,22 @@
 import { Head } from '@inertiajs/react';
-import { AgencyOverview } from '@/components/dashboard/agency-overview';
-import { overview } from '@/routes/dashboard';
+import { HiringOverview } from '@/components/dashboard/hiring-overview';
+import { overview as overviewRoute } from '@/routes/dashboard';
+import type { HiringOverviewData } from '@/types/overview';
 
-export default function DashboardOverviewHiring() {
+/** Agency staff and admins share one overview; admins also get team and rating. */
+export default function DashboardOverview({
+    overview,
+}: {
+    overview: HiringOverviewData;
+}) {
     return (
         <>
             <Head title="Overview" />
-            <AgencyOverview variant="hiring" />
+            <HiringOverview data={overview} />
         </>
     );
 }
 
-DashboardOverviewHiring.layout = {
-    breadcrumbs: [
-        {
-            title: 'Overview',
-            href: overview(),
-        },
-    ],
+DashboardOverview.layout = {
+    breadcrumbs: [{ title: 'Overview', href: overviewRoute() }],
 };

@@ -568,13 +568,15 @@ export function getApplicationPage(
 
 export type ApplicantPageQuery = ListPageQuery & {
     pathway?: Pathway | 'all' | null;
-    sector?: string | null;
+    /** The viewer's shortlist, put first by the `saved` sort. */
+    savedIds?: readonly number[] | null;
+    availability?: string | null;
+    sort?: 'experience' | 'name' | 'saved' | null;
 };
 
 /**
  * Filters and paginates the candidate pool. Search matches the
- * name, role, location and skills; the sector filter matches
- * the role and skills.
+ * name, role, location and skills.
  */
 export function getApplicantPage(
     query: ApplicantPageQuery = {},
@@ -615,19 +617,14 @@ export function getApplicantSummary(
 function filterApplicants(query: ApplicantPageQuery): Applicant[] {
     const keyword = normalizeKeyword(query.q);
     const pathway = query.pathway ?? 'all';
-    const sector = normalizeKeyword(query.sector);
+    const availability = query.availability ?? 'all';
 
-    return applicants.filter((applicant) => {
+    const matches = applicants.filter((applicant) => {
         if (pathway !== 'all' && applicant.pathway !== pathway) {
             return false;
         }
 
-        if (
-            sector &&
-            !`${applicant.role} ${applicant.skills.join(' ')}`
-                .toLowerCase()
-                .includes(sector)
-        ) {
+        if (availability !== 'all' && applicant.availability !== availability) {
             return false;
         }
 
@@ -642,22 +639,27 @@ function filterApplicants(query: ApplicantPageQuery): Applicant[] {
             applicant.skills.join(' '),
         ].some((value) => value.toLowerCase().includes(keyword));
     });
-}
 
-export type ApplicantSector = {
-    label: string;
-    value: string;
-};
+    const byExperience = (a: Applicant, b: Applicant) =>
+        parseInt(b.experience) - parseInt(a.experience);
 
-/**
- * Sectors for the candidate filter, derived from the roles in the pool.
- */
-export function getApplicantSectors(): ApplicantSector[] {
-    const roles = Array.from(new Set(applicants.map((item) => item.role)))
-        .sort()
-        .map((role) => ({ label: role, value: role.toLowerCase() }));
+    if (query.sort === 'name') {
+        return [...matches].sort((a, b) => a.name.localeCompare(b.name));
+    }
 
-    return [{ label: 'All roles', value: 'all' }, ...roles];
+    if (query.sort === 'saved') {
+        const saved = query.savedIds ?? [];
+
+        return [...matches].sort(
+            (a, b) =>
+                Number(saved.includes(b.id)) - Number(saved.includes(a.id)) ||
+                byExperience(a, b),
+        );
+    }
+
+    return query.sort === 'experience'
+        ? [...matches].sort(byExperience)
+        : matches;
 }
 
 export type AvailabilityOption = {

@@ -30,7 +30,7 @@ export function DataTableToolbar({
     return (
         <div
             className={cn(
-                'flex flex-wrap items-end gap-4 border-b border-[var(--line)] px-5 py-4',
+                'flex flex-wrap items-end gap-4 border-b border-[#DBE3E5] p-5',
                 className,
             )}
             {...props}
@@ -56,10 +56,15 @@ export function DataTableField({
     children,
 }: DataTableFieldProps) {
     return (
-        <div className={cn('flex flex-col gap-2', className)}>
+        <div
+            className={cn(
+                'flex min-w-0 flex-[1_1_150px] flex-col gap-1.5',
+                className,
+            )}
+        >
             <label
                 htmlFor={htmlFor}
-                className="text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase"
+                className="text-[11px] font-semibold tracking-[0.08em] text-[#3E5466] uppercase"
             >
                 {label}
             </label>
@@ -89,7 +94,8 @@ export function DataTableSearch({
     return (
         <div className={cn('relative', className)}>
             <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--slate)]"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#5D7180]"
+                strokeWidth={2}
                 aria-hidden="true"
             />
             <Input
@@ -99,7 +105,7 @@ export function DataTableSearch({
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
                 aria-label={placeholder}
-                className="h-10 rounded-lg pr-4 pl-9 text-sm shadow-none"
+                className="h-11 rounded-md border-[#DBE3E5] pr-3 pl-9 text-[15px] text-[#17334B] shadow-none"
                 {...props}
             />
         </div>
@@ -137,7 +143,7 @@ export function DataTableSelect<T extends string>({
                 id={id}
                 aria-label={ariaLabel}
                 className={cn(
-                    'h-10 w-40 rounded-lg bg-white text-sm font-medium shadow-none',
+                    'w-full min-w-0 rounded-md border-[#DBE3E5] bg-white pl-3 text-[15px] text-[#17334B] shadow-none data-[size=default]:h-11 [&>svg]:text-[#5D7180]! [&>svg]:opacity-100',
                     className,
                 )}
                 {...props}
@@ -163,7 +169,7 @@ type DataTableRefreshButtonProps = {
     'data-testid'?: string;
 };
 
-/** 40x40 outlined icon button that resets the toolbar filters. */
+/** 44x44 outlined icon button that resets the toolbar filters. */
 export function DataTableRefreshButton({
     onClick,
     spinning = false,
@@ -176,7 +182,10 @@ export function DataTableRefreshButton({
             size="icon"
             onClick={onClick}
             aria-label="Reset filters and refresh"
-            className={cn('size-10 rounded-lg text-[var(--slate)]', className)}
+            className={cn(
+                'size-11 shrink-0 rounded-md border border-[#DBE3E5] bg-white text-[#5D7180]',
+                className,
+            )}
             {...props}
         >
             <RefreshCw

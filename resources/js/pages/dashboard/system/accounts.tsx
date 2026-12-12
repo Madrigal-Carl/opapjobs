@@ -12,7 +12,6 @@ import {
     ShieldCheck,
     Users,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
@@ -67,6 +66,8 @@ import type {
     UserRole,
 } from '@/data/system/types';
 import * as system from '@/routes/dashboard/system';
+import { DetailRow } from '@/components/system/detail-row';
+import { plural } from '@/lib/format';
 
 /**
  * Accounts — every person with a sign-in, and the Agency they belong to.
@@ -172,10 +173,6 @@ const lastActiveFormat = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',
     minute: '2-digit',
 });
-
-function plural(count: number, noun: string): string {
-    return `${count} ${count === 1 ? noun : `${noun}s`}`;
-}
 
 /** Display status for an account, mirroring `agencyDisplayStatus`. */
 function accountDisplayStatus(account: UserRecord): AccountDisplayStatus {
@@ -421,26 +418,6 @@ function mutateAccount(
             },
         },
     });
-}
-
-/** One label/value line inside the read-only detail sheet. */
-function DetailRow({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                {label}
-            </dt>
-            <dd className="min-w-0 text-right text-sm text-[var(--navy)]">
-                {children}
-            </dd>
-        </div>
-    );
 }
 
 /** Read-only detail sheet for one account. */
@@ -1493,13 +1470,13 @@ export default function SystemAccounts() {
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-account-search"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[2_1_300px]"
                             >
                                 <DataTableSearch
                                     id="filter-account-search"
                                     value={q}
                                     onChange={setQ}
-                                    placeholder="Search by name or email..."
+                                    placeholder="Search by name or email…"
                                     className="w-full"
                                     data-testid="input-search-accounts"
                                 />

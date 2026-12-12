@@ -3,7 +3,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
 
 /**
- * Dashboard top bar: 55px, white, hairline bottom border. Holds the
+ * Dashboard top bar: 56px, white, hairline bottom border. Holds the
  * sidebar toggle and the current page name; no search or avatar.
  */
 export function AppSidebarHeader({
@@ -12,8 +12,8 @@ export function AppSidebarHeader({
     breadcrumbs?: BreadcrumbItemType[];
 }) {
     return (
-        <header className="flex h-[55px] shrink-0 items-center gap-3 border-b border-[var(--line)] bg-white px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-[55px] md:px-8 [&_[data-slot=breadcrumb-page]]:text-[15px] [&_[data-slot=breadcrumb-page]]:font-medium [&_[data-slot=breadcrumb-page]]:text-[var(--navy)] [&_ol]:text-[15px]">
-            <SidebarTrigger className="-ml-1 text-[var(--slate)]" />
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[#DBE3E5] bg-white px-[clamp(16px,2.4vw,32px)] text-[15px] text-[#17334B] [&_[data-slot=breadcrumb-page]]:text-[15px] [&_[data-slot=breadcrumb-page]]:font-medium [&_[data-slot=breadcrumb-page]]:text-[#183B56] [&_ol]:text-[15px]">
+            <SidebarTrigger className="-ml-3 size-11 text-[#5D7180] [&_svg]:size-[18px]" />
             <Breadcrumbs breadcrumbs={breadcrumbs} />
         </header>
     );

@@ -3,6 +3,7 @@ import {
     Camera,
     CircleCheck,
     FileText,
+    Lock,
     Mail,
     MapPin,
     Pencil,
@@ -13,6 +14,7 @@ import {
     X,
 } from 'lucide-react';
 import {
+    useEffect,
     useRef,
     useState,
     type ChangeEvent,
@@ -21,17 +23,19 @@ import {
     type ReactNode,
 } from 'react';
 import ApplicantProfileController from '@/actions/App/Http/Controllers/ApplicantProfileController';
+import { FlagPhoneField } from '@/components/ui/flag-phone-field';
 import { Button } from '@/components/ui/button';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { ApplicantScope } from '@/components/applicant/applicant-scope';
 import { FieldError } from '@/components/applicant/match-blocks';
 import { toast } from '@/components/ui/sonner';
+import {
+    Sheet,
+    SheetClose,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { useApplicantProfile } from '@/contexts/applicant-profile-context';
 import { newEntryId, profileCompleteness } from '@/data/applicant-profile';
@@ -47,7 +51,6 @@ import {
     type ResumeEducation,
     type ResumeExperience,
     type ResumeSkill,
-    type SkillLevel,
 } from '@/types/applicant-profile';
 
 /**
@@ -104,6 +107,7 @@ export default function ProfileEditor() {
 function ProfileEditorBody() {
     const { profile } = useApplicantProfile();
     const [editingDetails, setEditingDetails] = useState(false);
+    const avatar = useAvatarUpload();
 
     const completeness = profileCompleteness(profile);
 
@@ -115,7 +119,11 @@ function ProfileEditorBody() {
                 </title>
             </Head>
 
-            <ProfileHero onEdit={() => setEditingDetails(true)} />
+            {avatar.input}
+            <ProfileHero
+                avatar={avatar}
+                onEdit={() => setEditingDetails(true)}
+            />
 
             <section className="profile-body">
                 <div className="shell">
@@ -123,6 +131,7 @@ function ProfileEditorBody() {
                         <div className="profile-main">
                             {editingDetails && (
                                 <DetailsForm
+                                    avatar={avatar}
                                     onDone={() => setEditingDetails(false)}
                                 />
                             )}
@@ -171,13 +180,17 @@ function ProfileEditorBody() {
     );
 }
 
-/** Who the applicant is, the way an agency first meets them. */
-function ProfileHero({ onEdit }: { onEdit: () => void }) {
-    const { profile, replace } = useApplicantProfile();
-    const avatarInputRef = useRef<HTMLInputElement>(null);
-    const [avatarBusy, setAvatarBusy] = useState(false);
+type AvatarUpload = ReturnType<typeof useAvatarUpload>;
 
-    const pickAvatar = (event: ChangeEvent<HTMLInputElement>) => {
+/**
+ * One hidden photo picker, opened from the header's camera button and from
+ * the Edit details drawer.
+ */
+function useAvatarUpload() {
+    const inputRef = useRef<HTMLInputElement>(null);
+    const [busy, setBusy] = useState(false);
+
+    const pick = (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (!file) {
@@ -203,8 +216,8 @@ function ProfileHero({ onEdit }: { onEdit: () => void }) {
                 forceFormData: true,
                 preserveScroll: true,
                 preserveState: true,
-                onStart: () => setAvatarBusy(true),
-                onFinish: () => setAvatarBusy(false),
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
                 onError: (errors) =>
                     toast.error(
                         errors.avatar ??
@@ -214,6 +227,84 @@ function ProfileHero({ onEdit }: { onEdit: () => void }) {
         );
     };
 
+    return {
+        busy,
+        choose: () => inputRef.current?.click(),
+        input: (
+            <input
+                ref={inputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp"
+                className="sr-only"
+                aria-label="Upload a profile photo"
+                data-testid="input-profile-avatar"
+                onChange={pick}
+            />
+        ),
+    };
+}
+
+/**
+ * The section nearest the top of the screen, so the header's section links
+ * can underline where the applicant is.
+ */
+function useActiveSection() {
+    const [active, setActive] = useState<SectionId>(SECTIONS[0].id);
+    // A clicked link wins over the scroll its jump causes: a short last
+    // section can never reach the top, so scrolling alone would mislabel it.
+    const clickedAt = useRef(0);
+
+    useEffect(() => {
+        const update = () => {
+            if (Date.now() - clickedAt.current < 1000) {
+                return;
+            }
+
+            const atBottom =
+                window.innerHeight + window.scrollY >=
+                document.documentElement.scrollHeight - 2;
+            // The last section whose top has passed under the sticky header.
+            let current: SectionId = SECTIONS[0].id;
+
+            for (const { id } of SECTIONS) {
+                const top = document
+                    .getElementById(`profile-${id}`)
+                    ?.getBoundingClientRect().top;
+
+                if (top !== undefined && top <= 140) {
+                    current = id;
+                }
+            }
+
+            // Short final sections never reach the top, so the page end counts.
+            setActive(atBottom ? SECTIONS[SECTIONS.length - 1].id : current);
+        };
+
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+
+        return () => window.removeEventListener('scroll', update);
+    }, []);
+
+    const select = (id: SectionId) => {
+        clickedAt.current = Date.now();
+        setActive(id);
+    };
+
+    return [active, select] as const;
+}
+
+/** Who the applicant is, the way an agency first meets them. */
+function ProfileHero({
+    avatar,
+    onEdit,
+}: {
+    avatar: AvatarUpload;
+    onEdit: () => void;
+}) {
+    const { profile, replace } = useApplicantProfile();
+    const [activeSection, selectSection] = useActiveSection();
+
     const contact = [
         { icon: MapPin, value: profile.location, label: 'Location' },
         { icon: Phone, value: profile.phone, label: 'Phone' },
@@ -221,13 +312,18 @@ function ProfileHero({ onEdit }: { onEdit: () => void }) {
     ];
 
     return (
-        <section className="profile-hero">
-            <div className="shell">
-                <div className="profile-hero-inner">
-                    <div className="profile-identity">
-                        <div className="profile-avatar">
+        <section className="px-[clamp(16px,4vw,32px)] pt-8">
+            <div className="mx-auto max-w-[1104px] overflow-hidden rounded-lg border border-[#DBE3E5] bg-white shadow-[0_18px_40px_-28px_rgba(16,42,67,.35)]">
+                <div className="h-24 bg-[#102A43]" />
+                <div className="flex flex-col gap-[18px] px-[clamp(16px,3vw,32px)] pb-6">
+                    <div className="-mt-[52px] flex flex-wrap items-end justify-between gap-4">
+                        <div className="relative flex size-28 shrink-0 items-center justify-center rounded-full border-4 border-white bg-[#E6F3F1] font-serif text-[34px] font-extrabold text-[#183B56] shadow-[0_0_0_1px_#DBE3E5]">
                             {profile.avatarUrl ? (
-                                <img src={profile.avatarUrl} alt="" />
+                                <img
+                                    src={profile.avatarUrl}
+                                    alt=""
+                                    className="size-full rounded-full object-cover"
+                                />
                             ) : (
                                 <span aria-hidden="true">
                                     {getNameInitials(profile.name)}
@@ -235,68 +331,78 @@ function ProfileHero({ onEdit }: { onEdit: () => void }) {
                             )}
                             <button
                                 type="button"
-                                className="profile-avatar-button"
-                                onClick={() => avatarInputRef.current?.click()}
-                                disabled={avatarBusy}
-                                aria-busy={avatarBusy}
+                                className="absolute -right-1 bottom-0 inline-flex size-[38px] items-center justify-center rounded-full border-[3px] border-white bg-[#F3B344] text-[#102A43] hover:bg-[#E5A32B] disabled:opacity-60"
+                                onClick={avatar.choose}
+                                disabled={avatar.busy}
+                                aria-busy={avatar.busy}
                                 aria-label="Change profile photo"
                                 data-testid="button-avatar-upload"
                             >
                                 <Camera size={16} aria-hidden="true" />
                             </button>
-                            <input
-                                ref={avatarInputRef}
-                                type="file"
-                                accept=".jpg,.jpeg,.png,.webp"
-                                className="sr-only"
-                                aria-label="Upload a profile photo"
-                                data-testid="input-profile-avatar"
-                                onChange={pickAvatar}
-                            />
                         </div>
 
-                        <div className="min-w-0">
-                            <div className="eyebrow eyebrow-light">
-                                <span className="eyebrow-rule" /> YOUR PROFILE
-                            </div>
-                            <h1 className="profile-name">
-                                {profile.name || 'Your name'}
-                            </h1>
-                            <p className="profile-headline">
-                                {profile.headline ||
-                                    'Add a headline agencies read first'}
-                            </p>
-                            <ul className="profile-meta">
-                                {contact
-                                    .filter(({ value }) => value.trim() !== '')
-                                    .map(({ icon: Icon, value, label }) => (
-                                        <li key={label}>
-                                            <Icon
-                                                size={15}
-                                                aria-label={label}
-                                            />
-                                            {value}
-                                        </li>
-                                    ))}
-                            </ul>
-                        </div>
+                        <Button
+                            variant="outline"
+                            size="lg"
+                            type="button"
+                            onClick={onEdit}
+                            data-testid="button-edit-profile-details"
+                        >
+                            <Pencil size={16} aria-hidden="true" /> Edit details
+                        </Button>
                     </div>
 
-                    <button
-                        type="button"
-                        className="profile-hero-edit"
-                        onClick={onEdit}
-                        data-testid="button-edit-profile-details"
-                    >
-                        <Pencil size={15} aria-hidden="true" /> Edit details
-                    </button>
-                </div>
+                    <div className="flex flex-col gap-2">
+                        <span className="text-[13px] font-bold text-[#1F6F66]">
+                            Your profile
+                        </span>
+                        <h1 className="m-0 font-serif text-[clamp(30px,3.4vw,40px)] leading-[1.1] font-extrabold tracking-[-0.045em] text-[#102A43]">
+                            {profile.name || 'Your name'}
+                        </h1>
+                        <p className="m-0 text-base text-[#17334B]">
+                            {profile.headline ||
+                                'Add a headline agencies read first'}
+                        </p>
+                    </div>
 
-                <div className="profile-hero-bar">
-                    <label className="profile-visibility">
+                    <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                        {contact
+                            .filter(({ value }) => value.trim() !== '')
+                            .map(({ icon: Icon, value, label }) => (
+                                <li
+                                    key={label}
+                                    className="inline-flex items-center gap-2 rounded-full bg-[#F3F7F5] px-3.5 py-2 text-sm text-[#17334B]"
+                                >
+                                    <Icon
+                                        size={16}
+                                        className="text-[#379F9A]"
+                                        aria-label={label}
+                                    />
+                                    {value}
+                                </li>
+                            ))}
+                    </ul>
+
+                    <label className="flex cursor-pointer items-center gap-3.5 rounded-lg bg-[#F3F7F5] px-4 py-3.5 text-sm text-[#17334B]">
+                        <Lock
+                            size={20}
+                            className="shrink-0 text-[#379F9A]"
+                            aria-hidden="true"
+                        />
+                        <span className="flex-1">
+                            <b className="text-[#102A43]">
+                                {profile.visibleToEmployers
+                                    ? 'Visible to accredited agencies.'
+                                    : 'Hidden from agencies.'}
+                            </b>{' '}
+                            Agencies you apply to can read this profile.
+                            Employers who are not a posting agency cannot.
+                        </span>
                         <input
                             type="checkbox"
                             role="switch"
+                            className="size-[22px] shrink-0 accent-[#379F9A]"
                             checked={profile.visibleToEmployers}
                             onChange={(event) =>
                                 replace({
@@ -306,25 +412,32 @@ function ProfileHero({ onEdit }: { onEdit: () => void }) {
                             }
                             data-testid="checkbox-profile-visible"
                         />
-                        <span>
-                            <strong>
-                                {profile.visibleToEmployers
-                                    ? 'Visible to accredited agencies.'
-                                    : 'Hidden from agencies.'}
-                            </strong>{' '}
-                            Agencies you apply to can read this profile.
-                            Employers who are not a posting agency cannot.
-                        </span>
                     </label>
-
-                    <nav className="profile-jump" aria-label="Profile sections">
-                        {SECTIONS.map((section) => (
-                            <a href={`#profile-${section.id}`} key={section.id}>
-                                {section.label}
-                            </a>
-                        ))}
-                    </nav>
                 </div>
+                <nav
+                    className="flex flex-wrap gap-1 border-t border-[#E7ECEC] px-5 text-[15px]"
+                    aria-label="Profile sections"
+                >
+                    {SECTIONS.map((section) => (
+                        <a
+                            href={`#profile-${section.id}`}
+                            key={section.id}
+                            aria-current={
+                                activeSection === section.id
+                                    ? 'location'
+                                    : undefined
+                            }
+                            onClick={() => selectSection(section.id)}
+                            className={`border-b-[3px] px-3 py-3.5 ${
+                                activeSection === section.id
+                                    ? 'border-[#379F9A] font-bold text-[#102A43]'
+                                    : 'border-transparent text-[#5D7180] hover:text-[#102A43]'
+                            }`}
+                        >
+                            {section.label}
+                        </a>
+                    ))}
+                </nav>
             </div>
         </section>
     );
@@ -481,7 +594,13 @@ function AddButton({
 }
 
 /** Name, headline and contact details, edited together. */
-function DetailsForm({ onDone }: { onDone: () => void }) {
+function DetailsForm({
+    avatar,
+    onDone,
+}: {
+    avatar: AvatarUpload;
+    onDone: () => void;
+}) {
     const { profile, replace } = useApplicantProfile();
     const [draft, setDraft] = useState({
         name: profile.name,
@@ -494,50 +613,98 @@ function DetailsForm({ onDone }: { onDone: () => void }) {
         setDraft((current) => ({ ...current, [field]: value }));
 
     return (
-        <div className="profile-card">
-            <div className="profile-card-head">
-                <h2>Your details</h2>
+        <FormShell
+            title="Edit details"
+            description="Name, headline and contact."
+            onSave={() => {
+                replace({ ...profile, ...draft });
+                onDone();
+            }}
+            onCancel={onDone}
+        >
+            <div className="flex items-center gap-4">
+                <span className="inline-flex size-[72px] shrink-0 items-center justify-center overflow-hidden rounded-full border-[3px] border-[#379F9A] bg-[#E6F3F1] font-serif text-2xl font-extrabold text-[#183B56]">
+                    {profile.avatarUrl ? (
+                        <img
+                            src={profile.avatarUrl}
+                            alt=""
+                            className="size-full object-cover"
+                        />
+                    ) : (
+                        <span aria-hidden="true">
+                            {getNameInitials(profile.name)}
+                        </span>
+                    )}
+                </span>
+                <Button
+                    variant="outline"
+                    size="lg"
+                    type="button"
+                    onClick={avatar.choose}
+                    disabled={avatar.busy}
+                    aria-busy={avatar.busy}
+                    data-testid="button-drawer-change-photo"
+                >
+                    {avatar.busy ? 'Uploading…' : 'Change photo'}
+                </Button>
             </div>
-            <FormShell
-                onSave={() => {
-                    replace({ ...profile, ...draft });
-                    onDone();
-                }}
-                onCancel={onDone}
-            >
-                <div className="field-row">
-                    <FormField
-                        label="Full name"
-                        value={draft.name}
-                        onChange={setField('name')}
-                        testId="input-profile-name"
-                    />
-                    <FormField
-                        label="Headline"
-                        value={draft.headline}
-                        placeholder="Electrical Technician"
-                        onChange={setField('headline')}
-                        testId="input-profile-headline"
-                    />
-                </div>
-                <div className="field-row">
-                    <FormField
-                        label="Phone"
-                        value={draft.phone}
-                        onChange={setField('phone')}
-                        testId="input-profile-phone"
-                    />
-                    <FormField
-                        label="Location"
-                        value={draft.location}
-                        onChange={setField('location')}
-                        testId="input-profile-location"
-                    />
-                </div>
-            </FormShell>
+            <FormField
+                label="Full name"
+                value={draft.name}
+                onChange={setField('name')}
+                testId="input-profile-name"
+            />
+            <FormField
+                label="Headline"
+                value={draft.headline}
+                placeholder="Electrical Technician"
+                hint="Your trade and top skill."
+                onChange={setField('headline')}
+                testId="input-profile-headline"
+            />
+            <FormField
+                label="Location"
+                value={draft.location}
+                onChange={setField('location')}
+                testId="input-profile-location"
+            />
+            <PhoneCodeField value={draft.phone} onChange={setField('phone')} />
+            <div className="field">
+                <span className="field-label">Email</span>
+                <span className="flex min-h-[52px] items-center rounded-lg bg-[#F3F5F6] px-4 [overflow-wrap:anywhere] text-[#5D7180]">
+                    {profile.email}
+                </span>
+                <p className="field-hint">Change it in Account settings.</p>
+            </div>
+        </FormShell>
+    );
+}
+
+/** Phone row of the Edit details drawer. */
+function PhoneCodeField({
+    value,
+    onChange,
+}: {
+    value: string;
+    onChange: (value: string) => void;
+}) {
+    return (
+        <div className="field">
+            <span className="field-label" id="profile-phone-label">
+                Phone
+            </span>
+            <FlagPhoneField
+                value={value}
+                onChange={onChange}
+                labelledBy="profile-phone-label"
+                testIdPrefix="profile-phone"
+            />
         </div>
     );
 }
+
+/** Mirrors the `summary` rule in `UpdateApplicantProfileRequest`. */
+const SUMMARY_MAX_LENGTH = 5000;
 
 function SummaryCard() {
     const { profile, replace } = useApplicantProfile();
@@ -575,8 +742,10 @@ function SummaryCard() {
                 </p>
             }
         >
-            {editing ? (
+            {editing && (
                 <FormShell
+                    title="Personal summary"
+                    description="A short intro for agencies."
                     onSave={() => {
                         replace({ ...profile, summary: draftSummary });
                         setEditing(false);
@@ -588,32 +757,39 @@ function SummaryCard() {
                             className="field-label"
                             htmlFor="profile-summary"
                         >
-                            Your summary
+                            Personal summary
                         </label>
                         <Textarea
                             id="profile-summary"
                             className="field-control"
-                            rows={5}
+                            rows={10}
+                            maxLength={SUMMARY_MAX_LENGTH}
                             value={draftSummary}
                             placeholder="What you do, how long you have done it, what you want next."
+                            aria-describedby="profile-summary-hint"
                             onChange={(event) =>
                                 setDraftSummary(event.target.value)
                             }
                             data-testid="input-profile-summary"
                         />
-                        <p className="field-hint">
-                            {
-                                draftSummary.trim().split(/\s+/).filter(Boolean)
-                                    .length
-                            }{' '}
-                            words. Under 120 reads faster.
+                        <p
+                            className="field-hint flex justify-between gap-3"
+                            id="profile-summary-hint"
+                        >
+                            <span>Your trade, years, and best skills.</span>
+                            <span>
+                                {draftSummary.length} / {SUMMARY_MAX_LENGTH}
+                            </span>
                         </p>
                     </div>
+                    <p className="m-0 rounded-lg bg-[#F3F7F5] p-4 text-[15px] text-[#1F6F66]">
+                        <b className="block text-[#102A43]">Tip</b>
+                        Keep it short. Agencies read this first.
+                    </p>
                 </FormShell>
-            ) : (
-                hasSummary && (
-                    <p className="profile-summary">{profile.summary.trim()}</p>
-                )
+            )}
+            {hasSummary && (
+                <p className="profile-summary">{profile.summary.trim()}</p>
             )}
         </Section>
     );
@@ -769,6 +945,10 @@ function ExperienceCard() {
                         {editingId === entry.id && (
                             <ExperienceForm
                                 entry={entry}
+                                onRemove={() => {
+                                    removeExperience(entry.id);
+                                    setEditingId(null);
+                                }}
                                 onCancel={() => setEditingId(null)}
                                 onSave={(next) => {
                                     updateExperience(entry.id, next);
@@ -787,10 +967,13 @@ function ExperienceForm({
     entry,
     onSave,
     onCancel,
+    onRemove,
 }: {
     entry: ResumeExperience;
     onSave: (entry: ResumeExperience) => void;
     onCancel: () => void;
+    /** Set when editing a saved entry, so the drawer can offer Delete. */
+    onRemove?: () => void;
 }) {
     // Months stay in the input's own "2021-03" form while editing: browsers
     // without a month picker show a text box, and must accept partial typing.
@@ -799,6 +982,8 @@ function ExperienceForm({
         start: toMonthInput(entry.start),
         end: toMonthInput(entry.end),
     }));
+    // A role with no end date is the current job, so a new one starts ticked.
+    const [stillHere, setStillHere] = useState(entry.end === '');
     const [errors, setErrors] = useState<FieldErrors>({});
     const isMonth = (value: string) => fromMonthInput(value) !== '';
 
@@ -809,13 +994,12 @@ function ExperienceForm({
         if (!isMonth(draft.start)) {
             found.start = 'Choose when you started (YYYY-MM).';
         }
-        if (draft.end && !isMonth(draft.end)) {
-            found.end = 'Enter the month as YYYY-MM, or leave it blank.';
-        } else if (
-            isMonth(draft.start) &&
-            draft.end &&
-            draft.end < draft.start
-        ) {
+        if (stillHere) {
+            return found;
+        }
+        if (!isMonth(draft.end)) {
+            found.end = 'Choose when you left, or tick "I still work here".';
+        } else if (isMonth(draft.start) && draft.end < draft.start) {
             found.end = 'The end cannot be before the start.';
         }
 
@@ -824,6 +1008,9 @@ function ExperienceForm({
 
     return (
         <FormShell
+            title={onRemove ? 'Edit role' : 'Add role'}
+            description="Most recent job first."
+            onDelete={onRemove}
             onSave={() => {
                 const found = validate();
                 setErrors(found);
@@ -833,31 +1020,38 @@ function ExperienceForm({
                         role: draft.role.trim(),
                         company: draft.company.trim(),
                         start: fromMonthInput(draft.start),
-                        end: fromMonthInput(draft.end),
+                        end: stillHere ? '' : fromMonthInput(draft.end),
                     });
                 }
             }}
             onCancel={onCancel}
         >
-            <div className="field-row">
-                <FormField
-                    label="Role"
-                    required
-                    value={draft.role}
-                    error={errors.role}
-                    onChange={(role) => setDraft({ ...draft, role })}
-                    testId="input-exp-role"
-                />
-                <FormField
-                    label="Company"
-                    required
-                    value={draft.company}
-                    error={errors.company}
-                    onChange={(company) => setDraft({ ...draft, company })}
-                    testId="input-exp-company"
-                />
-            </div>
-            <div className="field-row">
+            <FormField
+                label="Role"
+                required
+                value={draft.role}
+                placeholder="Electrical Technician"
+                error={errors.role}
+                onChange={(role) => setDraft({ ...draft, role })}
+                testId="input-exp-role"
+            />
+            <FormField
+                label="Company"
+                required
+                value={draft.company}
+                placeholder="Company name"
+                error={errors.company}
+                onChange={(company) => setDraft({ ...draft, company })}
+                testId="input-exp-company"
+            />
+            <FormField
+                label="Location"
+                value={draft.location}
+                placeholder="City, country"
+                onChange={(location) => setDraft({ ...draft, location })}
+                testId="input-exp-location"
+            />
+            <div className="field-row is-paired">
                 <FormField
                     label="From"
                     type="month"
@@ -870,20 +1064,21 @@ function ExperienceForm({
                 />
                 <FormField
                     label="To"
-                    type="month"
-                    value={draft.end}
-                    placeholder="YYYY-MM"
-                    hint="Leave blank if you still work here."
+                    // A disabled month box shows dashes; text lets it say "Present".
+                    type={stillHere ? 'text' : 'month'}
+                    disabled={stillHere}
+                    value={stillHere ? '' : draft.end}
+                    placeholder={stillHere ? 'Present' : 'YYYY-MM'}
                     error={errors.end}
                     onChange={(end) => setDraft({ ...draft, end })}
                     testId="input-exp-end"
                 />
             </div>
-            <FormField
-                label="Location"
-                value={draft.location}
-                onChange={(location) => setDraft({ ...draft, location })}
-                testId="input-exp-location"
+            <DrawerCheckbox
+                label="I still work here"
+                checked={stillHere}
+                onChange={setStillHere}
+                testId="checkbox-exp-current"
             />
             <div className="field">
                 <label className="field-label" htmlFor="input-exp-description">
@@ -892,14 +1087,19 @@ function ExperienceForm({
                 <Textarea
                     id="input-exp-description"
                     className="field-control"
-                    rows={4}
+                    rows={5}
                     maxLength={5000}
                     value={draft.description}
+                    placeholder="Main tasks, tools, results."
+                    aria-describedby="input-exp-description-hint"
                     onChange={(event) =>
                         setDraft({ ...draft, description: event.target.value })
                     }
                     data-testid="input-exp-description"
                 />
+                <p className="field-hint" id="input-exp-description-hint">
+                    2–4 short lines is enough.
+                </p>
             </div>
         </FormShell>
     );
@@ -982,6 +1182,10 @@ function EducationCard() {
                         {editingId === entry.id && (
                             <EducationForm
                                 entry={entry}
+                                onRemove={() => {
+                                    removeEducation(entry.id);
+                                    setEditingId(null);
+                                }}
                                 onCancel={() => setEditingId(null)}
                                 onSave={(next) => {
                                     updateEducation(entry.id, next);
@@ -1000,10 +1204,13 @@ function EducationForm({
     entry,
     onSave,
     onCancel,
+    onRemove,
 }: {
     entry: ResumeEducation;
     onSave: (entry: ResumeEducation) => void;
     onCancel: () => void;
+    /** Set when editing a saved entry, so the drawer can offer Delete. */
+    onRemove?: () => void;
 }) {
     const [draft, setDraft] = useState(entry);
     const [errors, setErrors] = useState<FieldErrors>({});
@@ -1025,6 +1232,9 @@ function EducationForm({
 
     return (
         <FormShell
+            title={onRemove ? 'Edit qualification' : 'Add qualification'}
+            description="Schools, diplomas, training."
+            onDelete={onRemove}
             onSave={() => {
                 const found = validate();
                 setErrors(found);
@@ -1039,31 +1249,32 @@ function EducationForm({
             onCancel={onCancel}
         >
             <FormField
+                label="Qualification"
+                required
+                value={draft.degree}
+                placeholder="BS Electrical Engineering"
+                error={errors.degree}
+                onChange={(degree) => setDraft({ ...draft, degree })}
+                testId="input-edu-degree"
+            />
+            <FormField
                 label="School or institution"
                 required
                 value={draft.school}
+                placeholder="School name"
                 error={errors.school}
                 onChange={(school) => setDraft({ ...draft, school })}
                 testId="input-edu-school"
             />
-            <div className="field-row">
-                <FormField
-                    label="Qualification"
-                    required
-                    value={draft.degree}
-                    placeholder="BS Electrical Engineering"
-                    error={errors.degree}
-                    onChange={(degree) => setDraft({ ...draft, degree })}
-                    testId="input-edu-degree"
-                />
-                <FormField
-                    label="Field"
-                    value={draft.field}
-                    onChange={(field) => setDraft({ ...draft, field })}
-                    testId="input-edu-field"
-                />
-            </div>
-            <div className="field-row">
+            <FormField
+                label="Field"
+                optional
+                value={draft.field}
+                placeholder="Electrical installation"
+                onChange={(field) => setDraft({ ...draft, field })}
+                testId="input-edu-field"
+            />
+            <div className="field-row is-paired">
                 <FormField
                     label="From (year)"
                     required
@@ -1185,6 +1396,10 @@ function CertificationCard() {
                             {editingId === entry.id && (
                                 <CertificationForm
                                     entry={entry}
+                                    onRemove={() => {
+                                        removeCertification(entry.id);
+                                        setEditingId(null);
+                                    }}
                                     onCancel={() => setEditingId(null)}
                                     onSave={(next) => {
                                         updateCertification(entry.id, next);
@@ -1204,19 +1419,30 @@ function CertificationForm({
     entry,
     onSave,
     onCancel,
+    onRemove,
 }: {
     entry: ResumeCertification;
     onSave: (entry: ResumeCertification) => void;
     onCancel: () => void;
+    /** Set when editing a saved entry, so the drawer can offer Delete. */
+    onRemove?: () => void;
 }) {
     const [draft, setDraft] = useState(entry);
+    // Only a saved certificate with no expiry date starts ticked.
+    const [noExpiry, setNoExpiry] = useState(
+        Boolean(onRemove) && entry.expiryDate === '',
+    );
     const [errors, setErrors] = useState<FieldErrors>({});
 
     const validate = (): FieldErrors => {
         const found: FieldErrors = {};
         if (!draft.name.trim()) found.name = 'Enter the certificate name.';
         if (!draft.issuer.trim()) found.issuer = 'Enter who issued it.';
-        if (
+        if (!noExpiry && !draft.expiryDate) {
+            found.expiryDate =
+                'Choose the expiry date, or tick "Doesn\'t expire".';
+        } else if (
+            !noExpiry &&
             draft.issueDate &&
             draft.expiryDate &&
             draft.expiryDate < draft.issueDate
@@ -1235,6 +1461,9 @@ function CertificationForm({
 
     return (
         <FormShell
+            title={onRemove ? 'Edit certificate' : 'Add certificate'}
+            description="Safety and trade licences."
+            onDelete={onRemove}
             onSave={() => {
                 const found = validate();
                 setErrors(found);
@@ -1243,6 +1472,7 @@ function CertificationForm({
                         ...draft,
                         name: draft.name.trim(),
                         issuer: draft.issuer.trim(),
+                        expiryDate: noExpiry ? '' : draft.expiryDate,
                         credentialUrl: draft.credentialUrl.trim(),
                     });
                 }
@@ -1253,32 +1483,21 @@ function CertificationForm({
                 label="Certificate name"
                 required
                 value={draft.name}
+                placeholder="e.g. Electrical Installation NC II"
                 error={errors.name}
                 onChange={(name) => setDraft({ ...draft, name })}
                 testId="input-cert-name"
             />
-            <div className="field-row">
-                <FormField
-                    label="Issued by"
-                    required
-                    value={draft.issuer}
-                    error={errors.issuer}
-                    onChange={(issuer) => setDraft({ ...draft, issuer })}
-                    testId="input-cert-issuer"
-                />
-                <FormField
-                    label="Credential link"
-                    type="url"
-                    value={draft.credentialUrl}
-                    placeholder="Optional"
-                    error={errors.credentialUrl}
-                    onChange={(credentialUrl) =>
-                        setDraft({ ...draft, credentialUrl })
-                    }
-                    testId="input-cert-url"
-                />
-            </div>
-            <div className="field-row">
+            <FormField
+                label="Issued by"
+                required
+                value={draft.issuer}
+                placeholder="e.g. TESDA"
+                error={errors.issuer}
+                onChange={(issuer) => setDraft({ ...draft, issuer })}
+                testId="input-cert-issuer"
+            />
+            <div className="field-row is-paired">
                 <FormField
                     label="Issued"
                     type="date"
@@ -1288,8 +1507,11 @@ function CertificationForm({
                 />
                 <FormField
                     label="Expires"
-                    type="date"
-                    value={draft.expiryDate}
+                    // A disabled date box shows dashes; text lets it say so.
+                    type={noExpiry ? 'text' : 'date'}
+                    disabled={noExpiry}
+                    value={noExpiry ? '' : draft.expiryDate}
+                    placeholder={noExpiry ? 'No expiry' : undefined}
                     error={errors.expiryDate}
                     onChange={(expiryDate) =>
                         setDraft({ ...draft, expiryDate })
@@ -1297,6 +1519,27 @@ function CertificationForm({
                     testId="input-cert-expiry"
                 />
             </div>
+            <DrawerCheckbox
+                label="Doesn't expire"
+                checked={noExpiry}
+                onChange={setNoExpiry}
+                testId="checkbox-cert-no-expiry"
+            />
+            <FormField
+                label="Credential link"
+                optional
+                type="url"
+                value={draft.credentialUrl}
+                placeholder="Optional"
+                error={errors.credentialUrl}
+                onChange={(credentialUrl) =>
+                    setDraft({ ...draft, credentialUrl })
+                }
+                testId="input-cert-url"
+            />
+            <p className="m-0 rounded-lg bg-[#FDF5E3] p-4 text-[15px] text-[#17334B]">
+                Only current certificates count in the match report.
+            </p>
         </FormShell>
     );
 }
@@ -1349,62 +1592,68 @@ function SkillsCard() {
             }
         >
             {profile.skills.length > 0 && (
-                <ul className="profile-chips">
-                    {profile.skills.map((skill) => (
-                        <li className="profile-chip" key={skill.id}>
-                            <span className="profile-chip-name">
-                                {skill.name}
-                            </span>
-                            <span
-                                className="profile-skill-dots"
-                                role="img"
-                                aria-label={`${skill.name}: ${skill.level}`}
+                <ul className="m-0 mt-4 grid list-none grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3 p-0">
+                    {profile.skills.map((skill) => {
+                        const dots = SKILL_LEVEL_DOTS[skill.level];
+
+                        return (
+                            <li
+                                key={skill.id}
+                                className="flex flex-col gap-2.5 rounded-lg border border-[#DBE3E5] bg-white pt-3.5 pr-2 pb-4 pl-4"
                             >
-                                {[1, 2, 3, 4].map((dot) => (
-                                    <span
-                                        key={dot}
-                                        className={
-                                            dot <= SKILL_LEVEL_DOTS[skill.level]
-                                                ? 'is-on'
-                                                : ''
+                                <div className="flex items-start gap-2">
+                                    <span className="min-w-0 flex-1 pt-1.5 text-[15px] leading-[1.35] font-bold [overflow-wrap:anywhere] text-[#102A43]">
+                                        {skill.name}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[#1F6F66] hover:bg-[#F3F7F5]"
+                                        aria-label={`Edit ${skill.name}`}
+                                        aria-pressed={editingId === skill.id}
+                                        onClick={() =>
+                                            setEditingId(
+                                                editingId === skill.id
+                                                    ? null
+                                                    : skill.id,
+                                            )
                                         }
+                                        data-testid={`button-edit-skill-${skill.id}`}
+                                    >
+                                        <Pencil size={16} aria-hidden="true" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[#5D7180] hover:bg-[#F3F7F5] hover:text-[#C4373C]"
+                                        aria-label={`Remove ${skill.name}`}
+                                        onClick={() => remove(skill.id)}
+                                        data-testid={`button-remove-skill-${skill.id}`}
+                                    >
+                                        <Trash2 size={16} aria-hidden="true" />
+                                    </button>
+                                </div>
+                                <div className="flex items-center gap-3 pr-2">
+                                    <span
+                                        role="img"
+                                        aria-label={`${skill.name}: ${skill.level}, level ${dots} of 4`}
+                                        className="flex flex-1 gap-1"
+                                    >
+                                        {[1, 2, 3, 4].map((step) => (
+                                            <span
+                                                key={step}
+                                                className={`h-1.5 flex-1 rounded-full ${step <= dots ? 'bg-[#379F9A]' : 'bg-[#E7ECEC]'}`}
+                                            />
+                                        ))}
+                                    </span>
+                                    <span
+                                        className={`shrink-0 rounded-full px-2.5 py-[3px] text-xs font-bold ${dots >= 3 ? 'bg-[#D9EEEB] text-[#1F6F66]' : 'bg-[#ECEEF2] text-[#4B5B6B]'}`}
                                         aria-hidden="true"
-                                    />
-                                ))}
-                            </span>
-                            <span
-                                className="profile-chip-level"
-                                aria-hidden="true"
-                            >
-                                {skill.level}
-                            </span>
-                            <button
-                                type="button"
-                                className="profile-icon-button"
-                                aria-label={`Edit ${skill.name}`}
-                                aria-pressed={editingId === skill.id}
-                                onClick={() =>
-                                    setEditingId(
-                                        editingId === skill.id
-                                            ? null
-                                            : skill.id,
-                                    )
-                                }
-                                data-testid={`button-edit-skill-${skill.id}`}
-                            >
-                                <Pencil size={13} aria-hidden="true" />
-                            </button>
-                            <button
-                                type="button"
-                                className="profile-icon-button"
-                                aria-label={`Remove ${skill.name}`}
-                                onClick={() => remove(skill.id)}
-                                data-testid={`button-remove-skill-${skill.id}`}
-                            >
-                                <X size={14} aria-hidden="true" />
-                            </button>
-                        </li>
-                    ))}
+                                    >
+                                        {skill.level}
+                                    </span>
+                                </div>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
 
@@ -1423,6 +1672,9 @@ function SkillsCard() {
                         .map((skill) => skill.name.toLowerCase())}
                     onSave={save}
                     onCancel={() => setEditingId(null)}
+                    onRemove={
+                        editingSkill ? () => remove(editingSkill.id) : undefined
+                    }
                 />
             )}
         </Section>
@@ -1434,18 +1686,23 @@ function SkillForm({
     takenNames,
     onSave,
     onCancel,
+    onRemove,
 }: {
     skill: ResumeSkill;
     /** Lower-cased names of the applicant's other skills. */
     takenNames: string[];
     onSave: (skill: ResumeSkill) => void;
     onCancel: () => void;
+    onRemove?: () => void;
 }) {
     const [draft, setDraft] = useState(skill);
     const [error, setError] = useState('');
 
     return (
         <FormShell
+            title={onRemove ? 'Edit skill' : 'Add skill'}
+            description="One skill at a time."
+            onDelete={onRemove}
             onSave={() => {
                 const name = draft.name.trim();
 
@@ -1459,43 +1716,44 @@ function SkillForm({
             }}
             onCancel={onCancel}
         >
-            <div className="field-row">
-                <FormField
-                    label="Skill"
-                    required
-                    value={draft.name}
-                    placeholder="LV switchgear"
-                    error={error}
-                    onChange={(name) => setDraft({ ...draft, name })}
-                    testId="input-skill-name"
-                />
-                <div className="field">
-                    <label className="field-label" htmlFor="select-skill-level">
-                        Level
-                    </label>
-                    <Select
-                        value={draft.level}
-                        onValueChange={(level) =>
-                            setDraft({ ...draft, level: level as SkillLevel })
-                        }
-                    >
-                        <SelectTrigger
-                            id="select-skill-level"
-                            className="w-full rounded-[4px] border-[var(--line)] bg-white px-[13px] text-[13px]! text-[var(--navy)] shadow-none focus-visible:border-[var(--teal)] focus-visible:ring-[3px] focus-visible:ring-[var(--teal)]/15 data-[size=default]:h-11"
-                            data-testid="select-skill-level"
+            <FormField
+                label="Skill"
+                required
+                value={draft.name}
+                placeholder="LV switchgear"
+                hint="Use the words job posts use."
+                error={error}
+                onChange={(name) => setDraft({ ...draft, name })}
+                testId="input-skill-name"
+            />
+            <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
+                <legend className="mb-2.5 p-0 font-bold text-[#102A43]">
+                    Level
+                </legend>
+                <div className="grid grid-cols-2 gap-2">
+                    {SKILL_LEVELS.map((level) => (
+                        <label
+                            key={level}
+                            className={`flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-lg px-3.5 ${
+                                draft.level === level
+                                    ? 'border-2 border-[#379F9A] bg-[#F3FAF8] font-bold'
+                                    : 'border border-[#C9D3D6]'
+                            }`}
                         >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {SKILL_LEVELS.map((level) => (
-                                <SelectItem key={level} value={level}>
-                                    {level}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                            <input
+                                type="radio"
+                                name="skill-level"
+                                value={level}
+                                checked={draft.level === level}
+                                onChange={() => setDraft({ ...draft, level })}
+                                className="size-5 accent-[#379F9A]"
+                                data-testid={`radio-skill-level-${level.toLowerCase()}`}
+                            />
+                            {level}
+                        </label>
+                    ))}
                 </div>
-            </div>
+            </fieldset>
         </FormShell>
     );
 }
@@ -1784,39 +2042,116 @@ function EntryActions({
     );
 }
 
-/** Save and cancel, shared by every inline edit form. */
-function FormShell({
-    children,
-    onSave,
-    onCancel,
+/** A large tick box for a drawer, e.g. "I still work here". */
+function DrawerCheckbox({
+    label,
+    checked,
+    onChange,
+    testId,
 }: {
-    children: ReactNode;
-    onSave: () => void;
-    onCancel: () => void;
+    label: string;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+    testId: string;
 }) {
     return (
-        <div className="profile-form">
-            <div className="apply-field-stack">{children}</div>
-            <div className="profile-form-actions">
-                <Button
-                    type="button"
-                    size="sm"
-                    onClick={onSave}
-                    data-testid="button-save-entry"
-                >
-                    Save
-                </Button>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={onCancel}
-                    data-testid="button-cancel-entry"
-                >
-                    Cancel
-                </Button>
-            </div>
-        </div>
+        <label className="flex min-h-12 cursor-pointer items-center gap-3 font-semibold">
+            <input
+                type="checkbox"
+                className="size-[22px] shrink-0 accent-[#379F9A]"
+                checked={checked}
+                onChange={(event) => onChange(event.target.checked)}
+                data-testid={testId}
+            />
+            {label}
+        </label>
+    );
+}
+
+/**
+ * Every add and edit form opens in a side drawer: the page stays in view
+ * behind it, and Save, Cancel and Delete sit in a bar that never scrolls away.
+ */
+function FormShell({
+    children,
+    title,
+    description,
+    onSave,
+    onCancel,
+    onDelete,
+}: {
+    children: ReactNode;
+    title: string;
+    description: string;
+    onSave: () => void;
+    onCancel: () => void;
+    /** Shown only when editing an entry that already exists. */
+    onDelete?: () => void;
+}) {
+    return (
+        <Sheet open onOpenChange={(open) => !open && onCancel()}>
+            <SheetContent
+                className="w-full gap-0 bg-white text-base text-[#17334B] sm:max-w-[520px] [&>button:last-child]:hidden"
+                data-testid="profile-drawer"
+                onEscapeKeyDown={(event) => {
+                    // Escape inside an open list (the phone code picker) closes only that list.
+                    if (
+                        event.target instanceof Element &&
+                        event.target.closest('[data-popup-open]')
+                    ) {
+                        event.preventDefault();
+                    }
+                }}
+            >
+                <SheetHeader className="flex-row items-start gap-3 border-b border-[#E7ECEC] px-6 py-5">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <SheetTitle className="font-serif text-2xl leading-tight font-extrabold tracking-[-0.03em] text-[#102A43]">
+                            {title}
+                        </SheetTitle>
+                        <SheetDescription className="text-[15px] text-[#5D7180]">
+                            {description}
+                        </SheetDescription>
+                    </div>
+                    <SheetClose
+                        className="-mt-1.5 -mr-2.5 inline-flex size-12 shrink-0 items-center justify-center rounded-lg text-[#17334B] hover:bg-[#F3F7F5]"
+                        aria-label="Close"
+                    >
+                        <X size={24} aria-hidden="true" />
+                    </SheetClose>
+                </SheetHeader>
+                <div className="profile-drawer-body min-h-0 flex-1 overflow-y-auto p-6">
+                    <div className="apply-field-stack">{children}</div>
+                </div>
+                <div className="flex items-center gap-3 border-t border-[#E7ECEC] px-6 py-4">
+                    {onDelete && (
+                        <button
+                            type="button"
+                            className="h-[52px] px-2 font-bold! text-[#C4373C] hover:underline"
+                            onClick={onDelete}
+                            data-testid="button-delete-entry"
+                        >
+                            Delete
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        className="ml-auto h-[52px] rounded-lg border-2 border-[#183B56] bg-white px-5 font-bold! text-[#183B56] hover:bg-[#F3F7F5]"
+                        onClick={onCancel}
+                        data-testid="button-cancel-entry"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        className="h-[52px] rounded-lg bg-[#F3B344] px-7 font-bold! text-[#102A43] hover:bg-[#E5A32B]"
+                        onClick={onSave}
+                        data-testid="button-save-entry"
+                    >
+                        Save
+                    </button>
+                </div>
+            </SheetContent>
+        </Sheet>
     );
 }
 
@@ -1827,6 +2162,7 @@ function FormField({
     testId,
     error,
     hint,
+    optional = false,
     type = 'text',
     ...input
 }: {
@@ -1836,10 +2172,12 @@ function FormField({
     testId: string;
     error?: string;
     hint?: string;
+    /** Marks the label "(optional)", as the drawers do. */
+    optional?: boolean;
     type?: 'text' | 'month' | 'date' | 'url' | 'tel';
 } & Pick<
     InputHTMLAttributes<HTMLInputElement>,
-    'placeholder' | 'required' | 'inputMode' | 'maxLength'
+    'placeholder' | 'required' | 'inputMode' | 'maxLength' | 'disabled'
 >) {
     const describedBy = error
         ? `${testId}-error`
@@ -1851,7 +2189,12 @@ function FormField({
         <div className="field">
             <label className="field-label" htmlFor={testId}>
                 {label}
-                {input.required && <span aria-hidden="true"> *</span>}
+                {optional && (
+                    <span className="font-normal text-[#5D7180]">
+                        {' '}
+                        (optional)
+                    </span>
+                )}
             </label>
             <input
                 {...input}

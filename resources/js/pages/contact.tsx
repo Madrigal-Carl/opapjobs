@@ -1,5 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
-import { ArrowRight, Check, Send } from 'lucide-react';
+import { Check, ChevronRight, Clock3, Mail, Phone, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -37,30 +37,81 @@ export default function Contact() {
                 </title>
             </Head>
 
-            <section className="contact-hero">
-                <div className="shell contact-hero-inner">
-                    <div>
-                        <div className="eyebrow">
-                            <span className="eyebrow-rule" /> CONTACT
-                        </div>
-                        <h1>
-                            Ask before you apply,
-                            <br />
-                            <span className="contact-hero-accent">
-                                not after.
-                            </span>
-                        </h1>
-                    </div>
-                    <p>
-                        Most questions are answered on this page. If yours is
-                        not, send it to the desk that handles it — you will not
-                        be passed between three people.
-                    </p>
-                </div>
-            </section>
-
             <section className="contact-body">
                 <div className="shell">
+                    <section
+                        aria-label="Contact"
+                        className="mb-6 flex flex-wrap items-center gap-x-12 gap-y-7 rounded-lg border border-[#DBE3E5] bg-white p-[clamp(24px,4vw,48px)]"
+                    >
+                        <div className="flex flex-[1_1_380px] flex-col gap-3.5">
+                            <span className="text-[15px] font-bold text-[#1F6F66]">
+                                Contact us
+                            </span>
+                            <h1 className="m-0 font-serif text-[clamp(34px,4.4vw,52px)] leading-[1.05] font-extrabold tracking-[-0.045em] text-[#102A43]">
+                                Ask before you apply,
+                                <br />
+                                <span className="text-[#379F9A]">
+                                    not after.
+                                </span>
+                            </h1>
+                            <p className="m-0 max-w-[460px] text-[17px] leading-relaxed text-[#17334B]">
+                                Check the answers below first. If yours isn't
+                                there, write to the right desk — one reply, no
+                                runaround.
+                            </p>
+                        </div>
+                        <ul className="m-0 flex flex-[1_1_320px] list-none flex-col gap-3 p-0">
+                            <li>
+                                <a
+                                    className="flex min-h-16 items-center gap-3.5 rounded-lg bg-[#F3F7F5] px-4 py-3 text-[#102A43] hover:bg-[#E8F3F1]"
+                                    href={`tel:${CONTACT_DETAILS.phone.replaceAll(' ', '')}`}
+                                >
+                                    <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-[#379F9A]">
+                                        <Phone size={20} aria-hidden="true" />
+                                    </span>
+                                    <span className="flex-1">
+                                        <span className="block text-[13px] text-[#5D7180]">
+                                            Call
+                                        </span>
+                                        <b className="text-[17px]">
+                                            {CONTACT_DETAILS.phone}
+                                        </b>
+                                    </span>
+                                </a>
+                            </li>
+                            <li>
+                                <a
+                                    className="flex min-h-16 items-center gap-3.5 rounded-lg bg-[#F3F7F5] px-4 py-3 text-[#102A43] hover:bg-[#E8F3F1]"
+                                    href={`mailto:${CONTACT_DETAILS.email}`}
+                                >
+                                    <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-[#379F9A]">
+                                        <Mail size={20} aria-hidden="true" />
+                                    </span>
+                                    <span className="flex-1">
+                                        <span className="block text-[13px] text-[#5D7180]">
+                                            Email
+                                        </span>
+                                        <b className="text-[17px]">
+                                            {CONTACT_DETAILS.email}
+                                        </b>
+                                    </span>
+                                </a>
+                            </li>
+                            <li className="flex min-h-16 items-center gap-3.5 rounded-lg bg-[#F3F7F5] px-4 py-3 text-[#102A43]">
+                                <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-[#379F9A]">
+                                    <Clock3 size={20} aria-hidden="true" />
+                                </span>
+                                <span className="flex-1">
+                                    <span className="block text-[13px] text-[#5D7180]">
+                                        Open
+                                    </span>
+                                    <b className="text-[17px]">
+                                        {CONTACT_DETAILS.hours}
+                                    </b>
+                                </span>
+                            </li>
+                        </ul>
+                    </section>
                     <div className="contact-columns">
                         <div>
                             <div className="contact-card">
@@ -73,92 +124,6 @@ export default function Contact() {
                                     defaultEmail={user?.email ?? ''}
                                     signedIn={Boolean(user)}
                                 />
-                            </div>
-
-                            <div className="contact-card">
-                                <h3 className="contact-card-title">
-                                    Reach a desk directly
-                                </h3>
-                                <div className="contact-desks">
-                                    {CONTACT_DESKS.map(
-                                        ({
-                                            id,
-                                            label,
-                                            email,
-                                            phone,
-                                            icon: Icon,
-                                            blurb,
-                                        }) => (
-                                            <div
-                                                className="contact-desk"
-                                                key={id}
-                                            >
-                                                <span className="contact-desk-icon">
-                                                    <Icon
-                                                        size={16}
-                                                        aria-hidden="true"
-                                                    />
-                                                </span>
-                                                <div>
-                                                    <p className="contact-desk-label">
-                                                        {label}
-                                                    </p>
-                                                    <p className="contact-desk-blurb">
-                                                        {blurb}
-                                                    </p>
-                                                    <p className="contact-desk-links">
-                                                        <a
-                                                            href={`mailto:${email}`}
-                                                        >
-                                                            {email}
-                                                        </a>
-                                                        <span aria-hidden="true">
-                                                            ·
-                                                        </span>
-                                                        <a
-                                                            href={`tel:${phone.replaceAll(
-                                                                ' ',
-                                                                '',
-                                                            )}`}
-                                                        >
-                                                            {phone}
-                                                        </a>
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        ),
-                                    )}
-                                </div>
-
-                                <dl className="contact-details">
-                                    <div>
-                                        <dt>Office</dt>
-                                        <dd>{CONTACT_DETAILS.address}</dd>
-                                    </div>
-                                    <div>
-                                        <dt>Hours</dt>
-                                        <dd>{CONTACT_DETAILS.hours}</dd>
-                                    </div>
-                                    <div>
-                                        <dt>General</dt>
-                                        <dd>
-                                            <a
-                                                href={`mailto:${CONTACT_DETAILS.email}`}
-                                            >
-                                                {CONTACT_DETAILS.email}
-                                            </a>{' '}
-                                            ·{' '}
-                                            <a
-                                                href={`tel:${CONTACT_DETAILS.phone.replaceAll(
-                                                    ' ',
-                                                    '',
-                                                )}`}
-                                            >
-                                                {CONTACT_DETAILS.phone}
-                                            </a>
-                                        </dd>
-                                    </div>
-                                </dl>
                             </div>
                         </div>
 
@@ -191,7 +156,7 @@ export default function Contact() {
                                 <Button asChild size="sm">
                                     <a href={jobsIndex.url()}>
                                         Browse verified jobs{' '}
-                                        <ArrowRight
+                                        <ChevronRight
                                             size={14}
                                             aria-hidden="true"
                                         />

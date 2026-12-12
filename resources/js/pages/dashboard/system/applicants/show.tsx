@@ -4,32 +4,30 @@ import {
     ArchiveRestore,
     Award,
     Briefcase,
+    Banknote,
     BriefcaseBusiness,
+    CalendarCheck,
     CalendarClock,
+    CalendarDays,
+    ChevronRight,
+    Clock,
     Contact,
     FileText,
     GraduationCap,
+    MapPin,
     Pencil,
     Target,
     Users,
+    Zap,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
-import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
-import { PathwayBadge, StatusPill } from '@/components/dashboard/badges';
+import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { SystemPage } from '@/components/system/system-page';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
-import {
-    EntitySheet,
-    SheetSaveActions,
-} from '@/components/system/entity-sheet';
-import { TextAreaField, TextField } from '@/components/system/form-text-field';
-import { LockedField } from '@/components/system/locked-field';
-import { SuperAdminChip } from '@/components/system/super-admin-chip';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { DetailCard, DetailFact } from '@/components/dashboard/detail-card';
 import { SystemTabs } from '@/components/system/system-tabs';
 import {
     SystemRowMenu,
@@ -37,19 +35,9 @@ import {
 } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { useFormChanges } from '@/hooks/use-form-changes';
 import { todayIso } from '@/data/system/selectors';
 import {
     commitSystemChange,
-    popAuditEntry,
     updateSystemState,
     useSystemState,
 } from '@/data/system/store';
@@ -59,14 +47,19 @@ import {
     DOCUMENT_TYPE_LABELS,
     SKILL_LEVEL_LABELS,
     type ApplicationStage,
-    type ApplicantProfileRecord,
-    type Availability,
     type SkillLevel,
 } from '@/data/system/types';
 import * as system from '@/routes/dashboard/system';
 import { show as jobPostShow } from '@/routes/dashboard/system/job-posts';
 import { cn } from '@/lib/utils';
-import type { Pathway } from '@/types/agency';
+import {
+    PageHeaderMeta,
+    PageHeaderTile,
+} from '@/components/dashboard/page-header';
+import { SystemPageHeader } from '@/components/system/system-page-header';
+import { ApplicantEditSheet } from '@/components/system/applicant-edit-sheet';
+import { plural } from '@/lib/format';
+import { offerUndo } from '@/data/system/helpers';
 
 /**
  * One Applicant, in full (§9.1–§9.3).
@@ -97,23 +90,6 @@ type PendingAction = 'archive' | 'restore';
 type ApplicantShowProps = {
     applicantId: string;
 };
-
-const PATHWAY_OPTIONS = [
-    { value: 'none', label: 'No preference' },
-    { value: 'landbased', label: 'Land-based' },
-    { value: 'seabased', label: 'Sea-based' },
-];
-
-const AVAILABILITY_OPTIONS = [
-    { value: 'none', label: 'Any availability' },
-    { value: 'immediately', label: AVAILABILITY_LABELS.immediately },
-    { value: 'within_2_weeks', label: AVAILABILITY_LABELS.within_2_weeks },
-    { value: 'within_1_month', label: AVAILABILITY_LABELS.within_1_month },
-    {
-        value: 'more_than_1_month',
-        label: AVAILABILITY_LABELS.more_than_1_month,
-    },
-];
 
 const STAGE_TONE: Record<ApplicationStage, StatusPillTone> = {
     applied: 'info',
@@ -151,14 +127,6 @@ function formatBytes(bytes: number): string {
         : `${Math.round(bytes / 1024)} KB`;
 }
 
-function plural(count: number, noun: string): string {
-    return `${count} ${count === 1 ? noun : `${noun}s`}`;
-}
-
-function pathwayLabel(pathway: Pathway): string {
-    return pathway === 'landbased' ? 'Land-based' : 'Sea-based';
-}
-
 /**
  * Total credited experience in years. A role with no end date counts up to
  * today, and overlapping roles are not de-duplicated — this is a reading
@@ -180,119 +148,6 @@ function experienceYears(
     }, 0);
 
     return Math.round((totalMonths / 12) * 10) / 10;
-}
-
-/** Success toast with a six-second Undo that also drops the audit row. */
-function offerUndo(message: string, revert: () => void): void {
-    toast.success(message, {
-        duration: 6000,
-        action: {
-            label: 'Undo',
-            onClick: () => {
-                revert();
-                popAuditEntry();
-            },
-        },
-    });
-}
-
-type ApplicantDraft = {
-    headline: string;
-    phoneNumber: string;
-    currentLocation: string;
-    professionalSummary: string;
-    availability: Availability | 'none';
-    preferredPathway: Pathway | 'none';
-};
-
-type ApplicantErrors = Partial<Record<keyof ApplicantDraft, string>>;
-
-function toDraft(profile: ApplicantProfileRecord): ApplicantDraft {
-    return {
-        headline: profile.headline ?? '',
-        phoneNumber: profile.phoneNumber ?? '',
-        currentLocation: profile.currentLocation ?? '',
-        professionalSummary: profile.professionalSummary ?? '',
-        availability: profile.availability ?? 'none',
-        preferredPathway: profile.preferredPathway ?? 'none',
-    };
-}
-
-function validateDraft(draft: ApplicantDraft): ApplicantErrors {
-    const errors: ApplicantErrors = {};
-
-    if (draft.headline.trim() === '') {
-        errors.headline = 'Enter a headline.';
-    }
-
-    if (draft.headline.trim().length > 160) {
-        errors.headline = 'Keep the headline under 160 characters.';
-    }
-
-    if (
-        draft.phoneNumber.trim() !== '' &&
-        draft.phoneNumber.replace(/\D/g, '').length < 7
-    ) {
-        errors.phoneNumber =
-            'Enter at least 7 digits, or leave the phone empty.';
-    }
-
-    if (draft.professionalSummary.length > 2_000) {
-        errors.professionalSummary = 'Keep the summary under 2,000 characters.';
-    }
-
-    return errors;
-}
-
-/** Pairs the editable fields with their labels for the audit diff. */
-const EDIT_FIELDS: { key: keyof ApplicantDraft; label: string }[] = [
-    { key: 'headline', label: 'Headline' },
-    { key: 'phoneNumber', label: 'Phone' },
-    { key: 'currentLocation', label: 'Location' },
-    { key: 'professionalSummary', label: 'Summary' },
-    { key: 'availability', label: 'Availability' },
-    { key: 'preferredPathway', label: 'Preferred pathway' },
-];
-
-/** Readable before/after values for the audit diff. */
-function auditValue(
-    key: keyof ApplicantDraft,
-    value: ApplicantDraft[keyof ApplicantDraft],
-): string | null {
-    if (value === 'none') {
-        return null;
-    }
-
-    if (key === 'availability' && value !== 'all') {
-        return AVAILABILITY_LABELS[value as Availability];
-    }
-
-    if (key === 'preferredPathway' && value !== 'all') {
-        return pathwayLabel(value as Pathway);
-    }
-
-    const text = String(value).trim();
-
-    return text === '' ? null : text;
-}
-
-function DetailRow({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--line)] py-3 last:border-b-0">
-            <dt className="w-40 shrink-0 text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                {label}
-            </dt>
-            <dd className="min-w-0 flex-1 text-sm break-words text-[var(--navy)]">
-                {children}
-            </dd>
-        </div>
-    );
 }
 
 /** Section switcher — shared console tab strip. */
@@ -320,250 +175,6 @@ function SectionTabs({
  * locked email. Mounted only while open and keyed by user id, so the form
  * hook always starts from the record's current values.
  */
-function ApplicantEditSheet({
-    profile,
-    email,
-    subjectLabel,
-    onClose,
-}: {
-    profile: ApplicantProfileRecord;
-    email: string;
-    subjectLabel: string;
-    onClose: () => void;
-}) {
-    const form = useFormChanges<ApplicantDraft>(toDraft(profile));
-    const [errors, setErrors] = useState<ApplicantErrors>({});
-
-    const clearError = (key: keyof ApplicantErrors) => {
-        setErrors((current) =>
-            current[key] === undefined
-                ? current
-                : { ...current, [key]: undefined },
-        );
-    };
-
-    function save() {
-        const found = validateDraft(form.values);
-
-        setErrors(found);
-
-        if (Object.keys(found).length > 0) {
-            return;
-        }
-
-        const original = toDraft(profile);
-
-        const changes = EDIT_FIELDS.filter(
-            (field) => form.values[field.key] !== original[field.key],
-        ).map((field) => ({
-            field: field.label,
-            from: auditValue(field.key, original[field.key]),
-            to: auditValue(field.key, form.values[field.key]),
-        }));
-
-        if (changes.length === 0) {
-            onClose();
-            return;
-        }
-
-        const headline = form.values.headline.trim() || null;
-        const phoneNumber = form.values.phoneNumber.trim() || null;
-        const currentLocation = form.values.currentLocation.trim() || null;
-        const professionalSummary =
-            form.values.professionalSummary.trim() || null;
-        const availability =
-            form.values.availability === 'none'
-                ? null
-                : form.values.availability;
-        const preferredPathway =
-            form.values.preferredPathway === 'none'
-                ? null
-                : form.values.preferredPathway;
-
-        commitSystemChange({
-            action: 'update',
-            subjectType: 'applicant',
-            subjectId: profile.userId,
-            subjectLabel,
-            changes,
-            apply: (current) => ({
-                ...current,
-                applicantProfiles: current.applicantProfiles.map((entry) =>
-                    entry.userId === profile.userId
-                        ? {
-                              ...entry,
-                              headline,
-                              phoneNumber,
-                              currentLocation,
-                              professionalSummary,
-                              availability,
-                              preferredPathway,
-                          }
-                        : entry,
-                ),
-            }),
-        });
-
-        offerUndo(`Changes to “${subjectLabel}” saved.`, () => {
-            updateSystemState((current) => ({
-                ...current,
-                applicantProfiles: current.applicantProfiles.map((entry) =>
-                    entry.userId === profile.userId
-                        ? {
-                              ...entry,
-                              headline: profile.headline,
-                              phoneNumber: profile.phoneNumber,
-                              currentLocation: profile.currentLocation,
-                              professionalSummary: profile.professionalSummary,
-                              availability: profile.availability,
-                              preferredPathway: profile.preferredPathway,
-                          }
-                        : entry,
-                ),
-            }));
-        });
-
-        onClose();
-    }
-
-    return (
-        <EntitySheet
-            open
-            onOpenChange={(open) => {
-                if (!open) {
-                    onClose();
-                }
-            }}
-            title="Edit applicant"
-            description="What Agencies see on the candidate directory, and how to reach the applicant."
-            data-testid="sheet-applicant-edit"
-            footer={
-                <SheetSaveActions
-                    onCancel={onClose}
-                    onSave={save}
-                    saveLabel="Save changes"
-                    saveDisabled={!form.isDirty}
-                    data-testid="sheet-save-applicant"
-                />
-            }
-        >
-            <LockedField
-                label="Email"
-                value={
-                    <span className="font-mono text-xs break-all">{email}</span>
-                }
-                reason="The sign-in email is verified at signup, so it cannot be edited here — the applicant changes it from their own account, and Support can re-send the verification link from Accounts."
-                data-testid="locked-applicant-email"
-            />
-            <TextField
-                id="edit-applicant-headline"
-                label="Headline"
-                required
-                value={form.values.headline}
-                onChange={(value) => {
-                    form.setValue('headline', value);
-                    clearError('headline');
-                }}
-                error={errors.headline}
-                data-testid="input-edit-applicant-headline"
-            />
-            <div className="grid gap-5 sm:grid-cols-2">
-                <TextField
-                    id="edit-applicant-phone"
-                    label="Phone"
-                    type="tel"
-                    value={form.values.phoneNumber}
-                    onChange={(value) => {
-                        form.setValue('phoneNumber', value);
-                        clearError('phoneNumber');
-                    }}
-                    error={errors.phoneNumber}
-                />
-                <TextField
-                    id="edit-applicant-location"
-                    label="Current location"
-                    value={form.values.currentLocation}
-                    onChange={(value) => {
-                        form.setValue('currentLocation', value);
-                        clearError('currentLocation');
-                    }}
-                />
-            </div>
-            <TextAreaField
-                id="edit-applicant-summary"
-                label="Professional summary"
-                value={form.values.professionalSummary}
-                onChange={(value) => {
-                    form.setValue('professionalSummary', value);
-                    clearError('professionalSummary');
-                }}
-                error={errors.professionalSummary}
-                maxLength={2_000}
-                hint="Plain text."
-            />
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="edit-applicant-availability">
-                    Availability
-                </Label>
-                <Select
-                    value={form.values.availability}
-                    onValueChange={(next) =>
-                        form.setValue(
-                            'availability',
-                            next as ApplicantDraft['availability'],
-                        )
-                    }
-                >
-                    <SelectTrigger
-                        id="edit-applicant-availability"
-                        data-testid="select-edit-applicant-availability"
-                    >
-                        <SelectValue placeholder="Any availability" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {AVAILABILITY_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="edit-applicant-pathway">
-                    Preferred pathway
-                </Label>
-                <Select
-                    value={form.values.preferredPathway}
-                    onValueChange={(next) =>
-                        form.setValue(
-                            'preferredPathway',
-                            next as ApplicantDraft['preferredPathway'],
-                        )
-                    }
-                >
-                    <SelectTrigger
-                        id="edit-applicant-pathway"
-                        data-testid="select-edit-applicant-pathway"
-                    >
-                        <SelectValue placeholder="No preference" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {PATHWAY_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                <p className="text-xs text-[var(--slate)]">
-                    Used to file the applicant under Land-based or Sea-based job
-                    posts.
-                </p>
-            </div>
-        </EntitySheet>
-    );
-}
 
 export default function SystemApplicantShow({
     applicantId,
@@ -706,17 +317,13 @@ export default function SystemApplicantShow({
             <>
                 <Head title="Applicant" />
                 <SystemPage>
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <h1 className="font-serif text-[32px] leading-tight font-bold tracking-[-0.02em] text-[var(--navy-deep)]">
-                            Applicant not found
-                        </h1>
-                        <SuperAdminChip />
-                    </div>
+                    <SystemPageHeader title="Applicant not found" />
                     <DashboardEmptyState
                         icon={Users}
                         title="That applicant is no longer in the console"
                         message="Demo data resets whenever the page reloads, so a link opened later will not resolve."
                         onReset={() => router.get(system.applicants().url)}
+                        resetLabel="Back to applicants"
                     />
                 </SystemPage>
             </>
@@ -725,6 +332,13 @@ export default function SystemApplicantShow({
 
     const archived = account.deletedAt !== null;
     const latestApplication = applications[0];
+    const latestSalary = latestApplication?.expectedMonthlySalary ?? null;
+    const latestPost = state.jobPosts.find(
+        (entry) => entry.id === latestApplication?.jobPostId,
+    );
+    const latestAgency = state.agencies.find(
+        (entry) => entry.id === latestPost?.agencyId,
+    );
 
     function mutateArchive(verb: 'archive' | 'restore') {
         // Re-checked here: narrowing from the branch above does not reach
@@ -793,7 +407,7 @@ export default function SystemApplicantShow({
         if (pending === 'archive') {
             return {
                 title: 'Archive this applicant?',
-                description: `“${account?.name ?? 'This applicant'}” disappears from the candidate directory straight away.`,
+                description: `“${account?.name ?? 'This applicant'}” disappears from the applicant directory straight away.`,
                 consequences: [
                     plural(apps, 'application') +
                         ' stay attached to their job posts and keep the stage they already have.',
@@ -809,7 +423,7 @@ export default function SystemApplicantShow({
 
         return {
             title: 'Restore this applicant?',
-            description: `“${account?.name ?? 'This applicant'}” returns to the candidate directory and every picker.`,
+            description: `“${account?.name ?? 'This applicant'}” returns to the applicant directory and every picker.`,
             consequences: [
                 plural(apps, 'application') + ' need no change of their own.',
                 `Their ${docs} documents become visible again.`,
@@ -846,10 +460,21 @@ export default function SystemApplicantShow({
 
             <SystemPage>
                 <SystemPageHeader
+                    data-testid="header-applicant"
+                    leading={
+                        <PageHeaderTile round>
+                            {account.name
+                                .split(/\s+/)
+                                .filter(Boolean)
+                                .slice(0, 2)
+                                .map((word) => word[0])
+                                .join('')
+                                .toUpperCase()}
+                        </PageHeaderTile>
+                    }
                     title={account.name}
-                    subtitle={`${record.headline ?? 'No headline yet'} · Joined ${formatDate(account.createdAt)}`}
-                    actions={
-                        <div className="flex flex-wrap items-center gap-3">
+                    badges={
+                        <>
                             <StatusPill
                                 tone={archived ? 'neutral' : 'success'}
                                 dot
@@ -857,23 +482,49 @@ export default function SystemApplicantShow({
                             >
                                 {archived ? 'Archived' : 'Active'}
                             </StatusPill>
+                        </>
+                    }
+                    subtitle={record.headline ?? 'No headline yet'}
+                    meta={
+                        <>
+                            {record.currentLocation && (
+                                <PageHeaderMeta icon={MapPin}>
+                                    {record.currentLocation}
+                                </PageHeaderMeta>
+                            )}
+                            <PageHeaderMeta icon={CalendarDays}>
+                                Joined {formatDate(account.createdAt)}
+                            </PageHeaderMeta>
+                            <PageHeaderMeta icon={Clock}>
+                                {account.lastActiveAt === null
+                                    ? 'Not active yet'
+                                    : `Last active ${formatDate(account.lastActiveAt)}`}
+                            </PageHeaderMeta>
+                        </>
+                    }
+                    actions={
+                        <>
                             <Button
-                                type="button"
                                 variant="secondary"
-                                className="h-10 rounded-lg px-5 text-sm font-semibold"
+                                size="md"
+                                type="button"
                                 onClick={() => setEditOpen(true)}
                                 data-testid="button-applicant-edit"
                             >
-                                <Pencil className="size-4" aria-hidden="true" />
+                                <Pencil
+                                    className="size-4"
+                                    strokeWidth={2}
+                                    aria-hidden="true"
+                                />
                                 Edit applicant
                             </Button>
                             <SystemRowMenu
                                 actions={menuActions}
                                 label={`More actions for ${account.name}`}
+                                triggerClassName="size-11 rounded-md border border-[#DBE3E5] bg-white text-[#102A43]"
                             />
-                        </div>
+                        </>
                     }
-                    data-testid="header-applicant"
                 />
 
                 <KpiGrid>
@@ -899,7 +550,7 @@ export default function SystemApplicantShow({
                     />
                     <KpiCard
                         label="Experience"
-                        value={experienceYears(experiences)}
+                        value={`${experienceYears(experiences)} years`}
                         caption={
                             experiences.length === 0
                                 ? 'No experience entries yet'
@@ -925,125 +576,219 @@ export default function SystemApplicantShow({
                     <div
                         role="tabpanel"
                         aria-label="Overview"
-                        className="grid gap-5 lg:grid-cols-2"
+                        className="flex flex-wrap items-start gap-5"
                     >
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2 text-base font-semibold text-[var(--navy)]">
+                        <div className="flex min-w-0 flex-[2_1_560px] flex-col gap-5">
+                            <DetailCard
+                                title="Profile"
+                                icon={
                                     <Contact
-                                        className="size-4 text-[var(--slate)]"
+                                        className="size-[18px] text-[#1F6F66]"
+                                        strokeWidth={1.8}
                                         aria-hidden="true"
                                     />
-                                    Profile
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <dl>
-                                    <DetailRow label="Headline">
-                                        {record.headline ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Pathway">
-                                        {record.preferredPathway === null ? (
-                                            'No preference'
-                                        ) : (
-                                            <PathwayBadge
-                                                pathway={
-                                                    record.preferredPathway
-                                                }
-                                            />
-                                        )}
-                                    </DetailRow>
-                                    <DetailRow label="Availability">
-                                        {record.availability === null
-                                            ? 'Not set'
-                                            : AVAILABILITY_LABELS[
-                                                  record.availability
-                                              ]}
-                                    </DetailRow>
-                                    <DetailRow label="Expected salary">
-                                        {latestApplication === undefined ||
-                                        latestApplication.expectedMonthlySalary ===
-                                            null
-                                            ? '—'
-                                            : `${numberFormat.format(latestApplication.expectedMonthlySalary)} per month`}
-                                        {latestApplication !== undefined &&
-                                            latestApplication.expectedMonthlySalary !==
-                                                null && (
-                                                <span className="ml-2 text-xs text-[var(--slate)]">
-                                                    from the latest application
-                                                </span>
-                                            )}
-                                    </DetailRow>
-                                    <DetailRow label="Location">
-                                        {record.currentLocation ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Last active">
-                                        {account.lastActiveAt === null
-                                            ? 'Not yet'
-                                            : formatDate(account.lastActiveAt)}
-                                    </DetailRow>
-                                </dl>
-                                {record.professionalSummary && (
-                                    <p className="mt-4 border-t border-[var(--line)] pt-4 text-sm leading-relaxed whitespace-pre-line text-[var(--slate)]">
-                                        {record.professionalSummary}
-                                    </p>
-                                )}
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2 text-base font-semibold text-[var(--navy)]">
-                                    <Users
-                                        className="size-4 text-[var(--slate)]"
-                                        aria-hidden="true"
-                                    />
-                                    Contact and account
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <LockedField
-                                    label="Email"
-                                    value={
-                                        <span className="font-mono text-xs break-all">
-                                            {account.email}
-                                        </span>
-                                    }
-                                    reason="The sign-in email is verified at signup, so it cannot be edited here — the applicant changes it from their own account, and Support can re-send the verification link from Accounts."
-                                    data-testid="locked-applicant-email"
-                                />
-                                <dl className="mt-4">
-                                    <DetailRow label="Phone">
-                                        {record.phoneNumber ?? '—'}
-                                    </DetailRow>
-                                    <DetailRow label="Applicant ID">
-                                        <span className="font-mono text-xs tabular-nums">
-                                            {record.userId}
-                                        </span>
-                                    </DetailRow>
-                                    <DetailRow label="Directory">
-                                        {record.isVisibleToAgencies
-                                            ? 'Visible to Agencies'
-                                            : 'Hidden from Agencies'}
-                                    </DetailRow>
-                                    <DetailRow label="Default cover letter">
-                                        {record.defaultCoverLetter === null
-                                            ? 'None saved'
-                                            : 'Saved'}
-                                    </DetailRow>
-                                    <DetailRow label="Account status">
-                                        <StatusPill
-                                            tone={
-                                                archived ? 'neutral' : 'success'
+                                }
+                            >
+                                <div className="flex flex-col gap-[18px] p-5">
+                                    {record.professionalSummary && (
+                                        <p className="text-[15px] leading-[1.65] whitespace-pre-line text-[#17334B]">
+                                            {record.professionalSummary}
+                                        </p>
+                                    )}
+                                    <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2.5">
+                                        <DetailFact
+                                            icon={
+                                                <CalendarCheck
+                                                    className="size-[17px]"
+                                                    strokeWidth={1.8}
+                                                />
                                             }
-                                            dot
+                                            label="Availability"
+                                            value={
+                                                record.availability === null
+                                                    ? 'Not set'
+                                                    : AVAILABILITY_LABELS[
+                                                          record.availability
+                                                      ]
+                                            }
+                                        />
+                                        <DetailFact
+                                            icon={
+                                                <Banknote
+                                                    className="size-[17px]"
+                                                    strokeWidth={1.8}
+                                                />
+                                            }
+                                            label="Expected salary"
+                                            value={
+                                                latestSalary === null
+                                                    ? 'Not given'
+                                                    : `${numberFormat.format(latestSalary)} per month`
+                                            }
+                                            note={
+                                                latestSalary === null
+                                                    ? undefined
+                                                    : 'From the latest application'
+                                            }
+                                        />
+                                        <DetailFact
+                                            icon={
+                                                <MapPin
+                                                    className="size-[17px]"
+                                                    strokeWidth={1.8}
+                                                />
+                                            }
+                                            label="Location"
+                                            value={
+                                                record.currentLocation ??
+                                                'Not set'
+                                            }
+                                        />
+                                        <DetailFact
+                                            icon={
+                                                <Clock
+                                                    className="size-[17px]"
+                                                    strokeWidth={1.8}
+                                                />
+                                            }
+                                            label="Last active"
+                                            value={
+                                                account.lastActiveAt === null
+                                                    ? 'Not yet'
+                                                    : formatDate(
+                                                          account.lastActiveAt,
+                                                      )
+                                            }
+                                        />
+                                    </div>
+                                </div>
+                            </DetailCard>
+
+                            <DetailCard
+                                title="Latest application"
+                                icon={
+                                    <BriefcaseBusiness
+                                        className="size-[18px] text-[#1F6F66]"
+                                        strokeWidth={1.8}
+                                        aria-hidden="true"
+                                    />
+                                }
+                                aside={
+                                    <button
+                                        type="button"
+                                        onClick={() => setTab('applications')}
+                                        className="inline-flex min-h-8 cursor-pointer items-center gap-1 text-sm! font-semibold! text-[#1F6F66] hover:text-[#102A43]"
+                                    >
+                                        All applications
+                                        <ChevronRight
+                                            className="size-4"
+                                            strokeWidth={2}
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                }
+                            >
+                                {latestApplication === undefined ? (
+                                    <p className="px-5 py-4 text-sm text-[#5D7180]">
+                                        No applications yet.
+                                    </p>
+                                ) : (
+                                    <div className="flex flex-wrap items-center gap-3.5 px-5 py-4">
+                                        <span
+                                            aria-hidden="true"
+                                            className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-[#183B56] text-[#F3B344]"
                                         >
-                                            {archived ? 'Archived' : 'Active'}
-                                        </StatusPill>
-                                    </DetailRow>
-                                </dl>
-                            </CardContent>
-                        </Card>
+                                            <Zap
+                                                className="size-5"
+                                                strokeWidth={1.8}
+                                            />
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                            <b className="block text-base font-semibold text-[#102A43]">
+                                                {latestPost?.jobTitle ??
+                                                    'Job post removed'}
+                                            </b>
+                                            <span className="text-[13px] text-[#5D7180]">
+                                                {[
+                                                    latestAgency?.agencyName,
+                                                    latestPost?.workLocation,
+                                                    `Applied ${formatDate(latestApplication.submittedAt)}`,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </span>
+                                        </span>
+                                        <span className="rounded-[5px] bg-[#ECE8FA] px-2.5 py-[3px] text-xs font-semibold text-[#5B45B8]">
+                                            {
+                                                APPLICATION_STAGE_LABELS[
+                                                    latestApplication.stage
+                                                ]
+                                            }
+                                        </span>
+                                    </div>
+                                )}
+                            </DetailCard>
+                        </div>
+
+                        <DetailCard
+                            title="Contact and account"
+                            icon={
+                                <Users
+                                    className="size-[18px] text-[#1F6F66]"
+                                    strokeWidth={1.8}
+                                    aria-hidden="true"
+                                />
+                            }
+                            className="flex-[1_1_340px]"
+                        >
+                            <div className="flex flex-col gap-1.5 px-5 pt-4">
+                                <span className="text-sm font-semibold text-[#17334B]">
+                                    Email
+                                </span>
+                                <span
+                                    className="rounded-lg border border-dashed border-[#C9D3D8] bg-[#F4F7F8] px-3 py-2.5 font-mono text-sm font-bold break-all text-[#17334B]"
+                                    data-testid="locked-applicant-email"
+                                >
+                                    {account.email}
+                                </span>
+                                <p className="text-xs leading-relaxed text-[#5D7180]">
+                                    The sign-in email is verified at signup, so
+                                    it cannot be edited here — the applicant
+                                    changes it from their own account, and
+                                    Support can re-send the verification link
+                                    from Accounts.
+                                </p>
+                            </div>
+                            <dl className="mx-5 mt-4 grid grid-cols-[140px_1fr] gap-x-3 gap-y-3 border-t border-[#EEF2F4] pt-4 pb-5 text-[15px] [&_dd]:min-w-0 [&_dd]:text-[#17334B] [&_dt]:text-[#5D7180]">
+                                <dt>Phone</dt>
+                                <dd>{record.phoneNumber ?? 'Not given'}</dd>
+                                <dt>Applicant ID</dt>
+                                <dd className="tabular-nums">
+                                    {record.userId}
+                                </dd>
+                                <dt>Directory</dt>
+                                <dd>
+                                    {record.isVisibleToAgencies
+                                        ? 'Visible to Agencies'
+                                        : 'Hidden from Agencies'}
+                                </dd>
+                                <dt>Default cover letter</dt>
+                                <dd>
+                                    {record.defaultCoverLetter === null
+                                        ? 'None saved'
+                                        : 'Saved'}
+                                </dd>
+                                <dt>Account status</dt>
+                                <dd>
+                                    <StatusPill
+                                        tone={archived ? 'neutral' : 'success'}
+                                        dot
+                                    >
+                                        {archived ? 'Archived' : 'Active'}
+                                    </StatusPill>
+                                </dd>
+                            </dl>
+                        </DetailCard>
                     </div>
                 )}
 

@@ -365,7 +365,8 @@ body {
     color: var(--ink);
 }
 
-button,
+/* The shared Button is left out so its own size and weight classes apply. */
+button:not([data-slot='button']),
 input,
 select {
     font: inherit;

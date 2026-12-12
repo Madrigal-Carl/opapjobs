@@ -52,7 +52,7 @@ $pages = [
     'new job post' => ['dashboard.jobs.create', 'agency', 'dashboard/jobs/new'],
     'dashboard applications' => ['dashboard.applications', 'agency', 'dashboard/applications'],
     'dashboard schedule' => ['dashboard.schedule', 'agency', 'dashboard/schedule'],
-    'candidates' => ['dashboard.candidates', 'agency', 'dashboard/candidates'],
+    'applicants' => ['dashboard.applicants', 'agency', 'dashboard/applicants'],
     'accounts' => ['dashboard.accounts', 'admin', 'dashboard/accounts'],
     'profile settings' => ['profile.edit', 'admin', 'settings/profile'],
     'security settings' => ['security.edit', 'admin', 'settings/security'],
@@ -81,6 +81,7 @@ $notPlainPages = [
     'dashboard', // redirects by role: RedirectControllerTest
     'dashboard.jobs.duplicates', // JSON: JobPostDuplicatesTest
     'dashboard.jobs.edit', // needs a record: the job post flow below
+    'dashboard.jobs.show', // needs a record: the job post flow below
     'dashboard.applications.show', // needs a record: the application flow below
     'dashboard.applications.documents', // a file download: ApplicationShowTest
     'profile.avatar', // an image: ApplicantProfileTest
@@ -176,6 +177,8 @@ test('a job post published from the dashboard reaches the public pages until it 
         ->where('countryOptions', ['Saudi Arabia']));
     $this->get(route('home'))->assertOk();
 
+    $this->actingAs($staff)->get(route('dashboard.jobs.show', $post->id))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('dashboard/jobs/show'));
     $this->actingAs($staff)->get(route('dashboard.jobs.edit', $post->id))
         ->assertOk()->assertInertia(fn (Assert $page) => $page->component('dashboard/jobs/new'));
     $this->put(route('dashboard.jobs.update', $post->id), [...$input, 'job_title' => 'Master Electrician'])

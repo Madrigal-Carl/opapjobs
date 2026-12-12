@@ -1,0 +1,31 @@
+<?php
+
+use App\Models\Agency;
+use App\Models\Application;
+use App\Models\JobPost;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+
+test('the job detail page shows the post and its applicants to staff in scope', function () {
+    $poster = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
+    $post = JobPost::factory()->forPoster($poster)->create(['job_title' => 'Welder']);
+    $application = Application::factory()->for($post)->create();
+
+    $this->actingAs($poster)->get(route('dashboard.jobs.show', $post))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('dashboard/jobs/show')
+        ->where('jobPost.id', $post->id)
+        ->where('jobPost.job_title', 'Welder')
+        ->has('applicants', 1)
+        ->where('applicants.0.id', $application->id)
+        ->where('canManage', true));
+});
+
+test('job posts outside the viewer scope return not found', function () {
+    $viewer = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
+    $foreignPoster = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
+    $post = JobPost::factory()->forPoster($foreignPoster)->create();
+
+    $this->actingAs($viewer)->get(route('dashboard.jobs.show', $post))->assertNotFound();
+    $this->actingAs($viewer)->get(route('dashboard.jobs.show', 999999))->assertNotFound();
+});

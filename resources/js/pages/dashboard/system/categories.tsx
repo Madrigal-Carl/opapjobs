@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { FolderTree, Plus, SearchX } from 'lucide-react';
+import { Archive, FolderTree, Pencil, SearchX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
@@ -14,7 +14,6 @@ import {
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { SystemPage } from '@/components/system/system-page';
 import { SystemPageHeader } from '@/components/system/system-page-header';
-import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
     categorySubcategories,
@@ -24,14 +23,14 @@ import {
 import { commitSystemChange, useSystemState } from '@/data/system/store';
 import * as systemRoutes from '@/routes/dashboard/system';
 import type { Pathway } from '@/types/agency';
-import type { JobSubcategoryRecord } from '@/data/system/types';
 import type { SystemState } from '@/data/system/store';
+import { Button } from '@/components/ui/button';
 
 /**
  * Categories and subcategories (§4.8).
  *
- * The only two lookups the app maintains (§6), so both are renamed inline,
- * reordered by drag or move buttons, and archived — never deleted. The two
+ * The only two lookups the app maintains (§6), so both are renamed inline
+ * and archived — never deleted. The two
  * panes are linked: the left selects a category and the right shows its
  * subcategories. Uniqueness is per pathway, which is why switching the
  * segmented control can reveal a name that was fine on the other side.
@@ -349,74 +348,6 @@ export default function SystemCategories() {
      * buttons and by drop, which resolves to a target index first so both
      * paths share one code path.
      */
-    function reorder(
-        mode: PaneMode,
-        ordered: { id: number }[],
-        fromId: number,
-        targetIndex: number,
-    ) {
-        const fromIndex = ordered.findIndex((entry) => entry.id === fromId);
-
-        if (fromIndex === -1 || targetIndex === fromIndex) {
-            return;
-        }
-
-        const next = [...ordered];
-        const [moved] = next.splice(fromIndex, 1);
-
-        if (!moved) {
-            return;
-        }
-
-        next.splice(targetIndex, 0, moved);
-
-        const ids = new Set(next.map((entry) => entry.id));
-
-        commitSystemChange({
-            action: 'reorder',
-            subjectType: mode === 'category' ? 'category' : 'subcategory',
-            subjectId: fromId,
-            subjectLabel: `Position ${targetIndex + 1} of ${next.length}`,
-            changes: [
-                {
-                    field: 'Sort order',
-                    from: fromIndex + 1,
-                    to: targetIndex + 1,
-                },
-            ],
-            apply: (current) => ({
-                ...current,
-                categories:
-                    mode === 'category'
-                        ? current.categories.map((category) =>
-                              ids.has(category.id)
-                                  ? {
-                                        ...category,
-                                        sortOrder: next.findIndex(
-                                            (entry) => entry.id === category.id,
-                                        ),
-                                    }
-                                  : category,
-                          )
-                        : current.categories,
-                subcategories:
-                    mode === 'subcategory'
-                        ? current.subcategories.map((subcategory) =>
-                              ids.has(subcategory.id)
-                                  ? {
-                                        ...subcategory,
-                                        sortOrder: next.findIndex(
-                                            (entry) =>
-                                                entry.id === subcategory.id,
-                                        ),
-                                    }
-                                  : subcategory,
-                          )
-                        : current.subcategories,
-            }),
-        });
-    }
-
     function archive(mode: PaneMode, id: number, name: string, usage: number) {
         commitSystemChange({
             action: 'archive',
@@ -500,60 +431,6 @@ export default function SystemCategories() {
      * pathway (§4.8), so the menu offers the sibling categories of the
      * current one and nothing else.
      */
-    function moveSubcategory(
-        subcategory: JobSubcategoryRecord,
-        targetId: number,
-    ) {
-        const target = state.categories.find(
-            (category) => category.id === targetId,
-        );
-
-        if (!target) {
-            return;
-        }
-
-        commitSystemChange({
-            action: 'move',
-            subjectType: 'subcategory',
-            subjectId: subcategory.id,
-            subjectLabel: `${subcategory.subcategoryName} → ${target.categoryName}`,
-            changes: [
-                {
-                    field: 'Parent category',
-                    from:
-                        state.categories.find(
-                            (category) =>
-                                category.id === subcategory.jobCategoryId,
-                        )?.categoryName ?? '—',
-                    to: target.categoryName,
-                },
-            ],
-            apply: (current) => ({
-                ...current,
-                subcategories: current.subcategories.map((entry) =>
-                    entry.id === subcategory.id
-                        ? { ...entry, jobCategoryId: targetId }
-                        : entry,
-                ),
-            }),
-        });
-
-        toast.success(
-            `“${subcategory.subcategoryName}” moved to ${target.categoryName}.`,
-        );
-    }
-
-    const otherCategories = categories
-        .filter(
-            (category) =>
-                category.deletedAt === null &&
-                category.id !== selectedCategory?.id,
-        )
-        .map((category) => ({
-            id: category.id,
-            name: category.categoryName,
-        }));
-
     return (
         <>
             <Head title="Categories" />
@@ -561,74 +438,58 @@ export default function SystemCategories() {
             <SystemPage>
                 <SystemPageHeader
                     title="Categories"
-                    subtitle="Job posts can only pick a subcategory of their Agency's pathway."
-                    action={{
-                        label: 'Add category',
-                        icon: Plus,
-                        onClick: () => startAdd('category'),
-                        testId: 'button-category-add',
-                    }}
+                    subtitle="The job categories and sub-categories Agencies file their job posts under, split by pathway."
                     data-testid="header-categories"
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-white px-4 py-3 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <span className="font-mono text-[10px] font-bold tracking-[0.12em] text-[var(--slate)] uppercase">
-                            Pathway
-                        </span>
-                        <SegmentedControl<Pathway>
-                            value={pathway}
-                            onValueChange={(next) => {
-                                setPathway(next);
-                                setSelectedCategoryId(null);
-                                cancelAdd();
-                                cancelEdit();
-                            }}
-                            options={[
-                                { value: 'landbased', label: 'Land-based' },
-                                { value: 'seabased', label: 'Sea-based' },
-                            ]}
-                            aria-label="Pathway"
-                            data-testid="segmented-pathway"
-                        />
-                    </div>
-                    <p className="text-sm text-[var(--slate)]">
+                <div className="flex flex-wrap items-center gap-4">
+                    <SegmentedControl<Pathway>
+                        value={pathway}
+                        onValueChange={(next) => {
+                            setPathway(next);
+                            setSelectedCategoryId(null);
+                            cancelAdd();
+                            cancelEdit();
+                        }}
+                        options={[
+                            { value: 'landbased', label: 'Land-based' },
+                            { value: 'seabased', label: 'Sea-based' },
+                        ]}
+                        aria-label="Pathway"
+                        data-testid="segmented-pathway"
+                    />
+                    <span className="text-sm text-[#5D7180]">
                         {labelForPathway(pathway)} · {activeCategories.length}{' '}
                         {activeCategories.length === 1
                             ? 'category'
                             : 'categories'}
-                    </p>
+                    </span>
                 </div>
 
-                <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] items-start gap-5">
                     {/* ---------- Left pane: categories ---------- */}
                     <section
-                        className="flex flex-col overflow-hidden rounded-lg border border-[var(--line)] bg-white shadow-sm"
+                        className="overflow-hidden rounded-[10px] border border-[#DBE3E5] bg-white"
                         data-testid="pane-categories"
                     >
-                        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
-                            <div className="min-w-0">
-                                <h2 className="font-serif text-lg font-bold tracking-[-0.02em] text-[var(--navy)]">
-                                    Categories
-                                </h2>
-                                <p className="text-xs text-[var(--slate)]">
-                                    Pick a category to edit its subcategories.
-                                </p>
-                            </div>
+                        <header className="flex items-center gap-3 border-b border-[#DBE3E5] p-4">
+                            <h2 className="text-[17px] font-semibold text-[#102A43]">
+                                Categories
+                            </h2>
                             <Button
+                                variant="primary"
+                                size="md"
+                                className="ml-auto"
                                 type="button"
-                                variant="secondary"
-                                size="sm"
                                 onClick={() => startAdd('category')}
-                                data-testid="button-pane-category-add"
+                                data-testid="button-category-add"
                             >
-                                <Plus className="size-4" aria-hidden="true" />
-                                Add
+                                + Add category
                             </Button>
                         </header>
 
-                        <div className="flex flex-col gap-3 p-4">
-                            {addingTo === 'category' && (
+                        {addingTo === 'category' && (
+                            <div className="border-b border-[#E3E9EC] p-4">
                                 <InlineAddRow
                                     ref={draftInputRef}
                                     label="Category name"
@@ -638,238 +499,235 @@ export default function SystemCategories() {
                                     onSave={() => commitAdd('category')}
                                     onCancel={cancelAdd}
                                 />
-                            )}
+                            </div>
+                        )}
 
-                            <ul className="flex flex-col gap-1.5">
-                                {activeCategories.map((category, index) => (
-                                    <CategoryRow
-                                        key={category.id}
-                                        category={category}
-                                        index={index}
-                                        total={activeCategories.length}
-                                        usage={categoryUsage(
+                        <ul>
+                            {activeCategories.map((category) => (
+                                <CategoryRow
+                                    key={category.id}
+                                    category={category}
+                                    usage={categoryUsage(state, category.id)}
+                                    subcategoryCount={
+                                        categorySubcategories(
                                             state,
                                             category.id,
-                                        )}
-                                        subcategoryCount={
-                                            categorySubcategories(
-                                                state,
-                                                category.id,
-                                            ).length
-                                        }
-                                        selected={
-                                            selectedCategory?.id === category.id
-                                        }
-                                        editing={editingId === category.id}
-                                        editName={editName}
-                                        editError={editError}
-                                        onSelect={() =>
-                                            setSelectedCategoryId(category.id)
-                                        }
-                                        onStartEdit={() =>
-                                            startEdit(
-                                                category.id,
-                                                category.categoryName,
-                                            )
-                                        }
-                                        onEditChange={setEditName}
-                                        onCommitEdit={() =>
-                                            commitEdit(
-                                                'category',
-                                                category.id,
-                                                category.categoryName,
-                                            )
-                                        }
-                                        onCancelEdit={cancelEdit}
-                                        onMove={(targetIndex) =>
-                                            reorder(
-                                                'category',
-                                                activeCategories,
-                                                category.id,
-                                                targetIndex,
-                                            )
-                                        }
-                                        onArchive={() =>
-                                            setArchiving({
-                                                mode: 'category',
-                                                id: category.id,
-                                                name: category.categoryName,
-                                                usage: categoryUsage(
-                                                    state,
-                                                    category.id,
-                                                ),
-                                            })
-                                        }
-                                    />
-                                ))}
-                            </ul>
+                                        ).length
+                                    }
+                                    selected={
+                                        selectedCategory?.id === category.id
+                                    }
+                                    editing={editingId === category.id}
+                                    editName={editName}
+                                    editError={editError}
+                                    onSelect={() =>
+                                        setSelectedCategoryId(category.id)
+                                    }
+                                    onStartEdit={() =>
+                                        startEdit(
+                                            category.id,
+                                            category.categoryName,
+                                        )
+                                    }
+                                    onEditChange={setEditName}
+                                    onCommitEdit={() =>
+                                        commitEdit(
+                                            'category',
+                                            category.id,
+                                            category.categoryName,
+                                        )
+                                    }
+                                    onCancelEdit={cancelEdit}
+                                />
+                            ))}
+                        </ul>
 
-                            {activeCategories.length === 0 && (
+                        {activeCategories.length === 0 && (
+                            <div className="p-4">
                                 <DashboardEmptyState
                                     icon={FolderTree}
                                     title={`No ${labelForPathway(pathway)} categories yet`}
                                     message="Add the first category to start grouping job posts."
                                 />
-                            )}
+                            </div>
+                        )}
 
-                            {archivedCategories.length > 0 && (
-                                <ArchivedSection
-                                    count={archivedCategories.length}
-                                    open={showArchived}
-                                    onToggle={() =>
-                                        setShowArchived((current) => !current)
-                                    }
-                                >
-                                    <ul className="flex flex-col gap-1.5">
-                                        {archivedCategories.map((category) => (
-                                            <ArchivedRow
-                                                key={category.id}
-                                                name={category.categoryName}
-                                                usage={categoryUsage(
-                                                    state,
+                        {archivedCategories.length > 0 && (
+                            <ArchivedSection
+                                count={archivedCategories.length}
+                                open={showArchived}
+                                onToggle={() =>
+                                    setShowArchived((current) => !current)
+                                }
+                            >
+                                <ul className="flex flex-col gap-1.5">
+                                    {archivedCategories.map((category) => (
+                                        <ArchivedRow
+                                            key={category.id}
+                                            name={category.categoryName}
+                                            usage={categoryUsage(
+                                                state,
+                                                category.id,
+                                            )}
+                                            onRestore={() =>
+                                                restore(
+                                                    'category',
                                                     category.id,
-                                                )}
-                                                onRestore={() =>
-                                                    restore(
-                                                        'category',
-                                                        category.id,
-                                                        category.categoryName,
-                                                    )
-                                                }
-                                            />
-                                        ))}
-                                    </ul>
-                                </ArchivedSection>
-                            )}
-                        </div>
+                                                    category.categoryName,
+                                                )
+                                            }
+                                        />
+                                    ))}
+                                </ul>
+                            </ArchivedSection>
+                        )}
                     </section>
 
                     {/* ---------- Right pane: subcategories ---------- */}
                     <section
-                        className="flex flex-col overflow-hidden rounded-lg border border-[var(--line)] bg-white shadow-sm"
+                        className="overflow-hidden rounded-[10px] border border-[#DBE3E5] bg-white"
                         data-testid="pane-subcategories"
                     >
-                        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
-                            <div className="min-w-0">
-                                <h2 className="font-serif text-lg font-bold tracking-[-0.02em] text-[var(--navy)]">
-                                    {selectedCategory?.categoryName ??
-                                        'Subcategories'}
-                                </h2>
-                                <p className="text-xs text-[var(--slate)]">
-                                    {matchingSubcategoryCount}{' '}
-                                    {matchingSubcategoryCount === 1
-                                        ? 'subcategory'
-                                        : 'subcategories'}
-                                </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <SearchBox
-                                    value={search}
-                                    onChange={setSearch}
-                                    label="Search subcategories"
-                                />
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => startAdd('subcategory')}
-                                    disabled={!selectedCategory}
-                                    data-testid="button-pane-subcategory-add"
-                                >
-                                    <Plus
-                                        className="size-4"
-                                        aria-hidden="true"
+                        {selectedCategory ? (
+                            <>
+                                <header className="flex flex-wrap items-center gap-3 border-b border-[#DBE3E5] p-4">
+                                    <div className="min-w-0 flex-[1_1_200px]">
+                                        <h2 className="text-[17px] font-semibold text-[#102A43]">
+                                            {selectedCategory.categoryName}
+                                        </h2>
+                                        <span className="text-[13px] text-[#5D7180]">
+                                            Sub-categories (
+                                            {matchingSubcategoryCount})
+                                        </span>
+                                    </div>
+                                    <Button
+                                        variant="secondary"
+                                        size="icon"
+                                        type="button"
+                                        aria-label="Rename category"
+                                        title="Rename category"
+                                        onClick={() =>
+                                            startEdit(
+                                                selectedCategory.id,
+                                                selectedCategory.categoryName,
+                                            )
+                                        }
+                                        data-testid="button-category-rename"
+                                    >
+                                        <Pencil
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    </Button>
+                                    <Button
+                                        variant="secondary"
+                                        size="icon"
+                                        type="button"
+                                        aria-label="Archive category"
+                                        title="Archive category"
+                                        onClick={() =>
+                                            setArchiving({
+                                                mode: 'category',
+                                                id: selectedCategory.id,
+                                                name: selectedCategory.categoryName,
+                                                usage: categoryUsage(
+                                                    state,
+                                                    selectedCategory.id,
+                                                ),
+                                            })
+                                        }
+                                        data-testid="button-category-archive"
+                                    >
+                                        <Archive
+                                            className="size-4"
+                                            strokeWidth={1.8}
+                                            aria-hidden="true"
+                                        />
+                                    </Button>
+                                </header>
+
+                                <div className="flex gap-2 border-b border-[#DBE3E5] p-4">
+                                    <SearchBox
+                                        value={search}
+                                        onChange={setSearch}
+                                        label="Search sub-categories"
                                     />
-                                    Add
-                                </Button>
-                            </div>
-                        </header>
+                                    <Button
+                                        variant="secondary"
+                                        size="md"
+                                        className="shrink-0"
+                                        type="button"
+                                        onClick={() => startAdd('subcategory')}
+                                        data-testid="button-pane-subcategory-add"
+                                    >
+                                        + Add
+                                    </Button>
+                                </div>
 
-                        <div className="flex flex-col gap-3 p-4">
-                            {addingTo === 'subcategory' && (
-                                <InlineAddRow
-                                    ref={draftInputRef}
-                                    label="Subcategory name"
-                                    value={draftName}
-                                    error={draftError}
-                                    onChange={setDraftName}
-                                    onSave={() => commitAdd('subcategory')}
-                                    onCancel={cancelAdd}
-                                />
-                            )}
+                                {addingTo === 'subcategory' && (
+                                    <div className="border-b border-[#E3E9EC] p-4">
+                                        <InlineAddRow
+                                            ref={draftInputRef}
+                                            label="Sub-category name"
+                                            value={draftName}
+                                            error={draftError}
+                                            onChange={setDraftName}
+                                            onSave={() =>
+                                                commitAdd('subcategory')
+                                            }
+                                            onCancel={cancelAdd}
+                                        />
+                                    </div>
+                                )}
 
-                            {selectedCategory ? (
-                                <>
-                                    <ul className="flex flex-col gap-1.5">
-                                        {filteredActiveSubcategories.map(
-                                            (subcategory, index) => (
-                                                <SubcategoryRow
-                                                    key={subcategory.id}
-                                                    subcategory={subcategory}
-                                                    index={index}
-                                                    total={
-                                                        filteredActiveSubcategories.length
-                                                    }
-                                                    usage={subcategoryUsage(
-                                                        state,
+                                <ul>
+                                    {filteredActiveSubcategories.map(
+                                        (subcategory) => (
+                                            <SubcategoryRow
+                                                key={subcategory.id}
+                                                subcategory={subcategory}
+                                                usage={subcategoryUsage(
+                                                    state,
+                                                    subcategory.id,
+                                                )}
+                                                editing={
+                                                    editingId === subcategory.id
+                                                }
+                                                editName={editName}
+                                                editError={editError}
+                                                onStartEdit={() =>
+                                                    startEdit(
                                                         subcategory.id,
-                                                    )}
-                                                    editing={
-                                                        editingId ===
-                                                        subcategory.id
-                                                    }
-                                                    editName={editName}
-                                                    editError={editError}
-                                                    moveTargets={
-                                                        otherCategories
-                                                    }
-                                                    onStartEdit={() =>
-                                                        startEdit(
+                                                        subcategory.subcategoryName,
+                                                    )
+                                                }
+                                                onEditChange={setEditName}
+                                                onCommitEdit={() =>
+                                                    commitEdit(
+                                                        'subcategory',
+                                                        subcategory.id,
+                                                        subcategory.subcategoryName,
+                                                    )
+                                                }
+                                                onCancelEdit={cancelEdit}
+                                                onArchive={() =>
+                                                    setArchiving({
+                                                        mode: 'subcategory',
+                                                        id: subcategory.id,
+                                                        name: subcategory.subcategoryName,
+                                                        usage: subcategoryUsage(
+                                                            state,
                                                             subcategory.id,
-                                                            subcategory.subcategoryName,
-                                                        )
-                                                    }
-                                                    onEditChange={setEditName}
-                                                    onCommitEdit={() =>
-                                                        commitEdit(
-                                                            'subcategory',
-                                                            subcategory.id,
-                                                            subcategory.subcategoryName,
-                                                        )
-                                                    }
-                                                    onCancelEdit={cancelEdit}
-                                                    onMove={(targetIndex) =>
-                                                        reorder(
-                                                            'subcategory',
-                                                            filteredActiveSubcategories,
-                                                            subcategory.id,
-                                                            targetIndex,
-                                                        )
-                                                    }
-                                                    onMoveTo={(categoryId) =>
-                                                        moveSubcategory(
-                                                            subcategory,
-                                                            categoryId,
-                                                        )
-                                                    }
-                                                    onArchive={() =>
-                                                        setArchiving({
-                                                            mode: 'subcategory',
-                                                            id: subcategory.id,
-                                                            name: subcategory.subcategoryName,
-                                                            usage: subcategoryUsage(
-                                                                state,
-                                                                subcategory.id,
-                                                            ),
-                                                        })
-                                                    }
-                                                />
-                                            ),
-                                        )}
-                                    </ul>
+                                                        ),
+                                                    })
+                                                }
+                                            />
+                                        ),
+                                    )}
+                                </ul>
 
-                                    {filteredActiveSubcategories.length ===
-                                        0 && (
+                                {filteredActiveSubcategories.length === 0 && (
+                                    <div className="p-4">
                                         <DashboardEmptyState
                                             icon={
                                                 search.trim()
@@ -878,13 +736,13 @@ export default function SystemCategories() {
                                             }
                                             title={
                                                 search.trim()
-                                                    ? 'No matching subcategories'
-                                                    : 'No subcategories yet'
+                                                    ? 'No matching sub-categories'
+                                                    : 'No sub-categories yet'
                                             }
                                             message={
                                                 search.trim()
-                                                    ? 'Clear the search to see every subcategory of this category.'
-                                                    : 'Add the first subcategory applicants will pick from.'
+                                                    ? 'Clear the search to see every sub-category of this category.'
+                                                    : 'Add the first sub-category job posts will be filed under.'
                                             }
                                             onReset={
                                                 search.trim()
@@ -892,52 +750,54 @@ export default function SystemCategories() {
                                                     : undefined
                                             }
                                         />
-                                    )}
+                                    </div>
+                                )}
 
-                                    {archivedSubcategories.length > 0 && (
-                                        <ArchivedSection
-                                            count={archivedSubcategories.length}
-                                            open={showArchived}
-                                            onToggle={() =>
-                                                setShowArchived(
-                                                    (current) => !current,
-                                                )
-                                            }
-                                        >
-                                            <ul className="flex flex-col gap-1.5">
-                                                {archivedSubcategories.map(
-                                                    (subcategory) => (
-                                                        <ArchivedRow
-                                                            key={subcategory.id}
-                                                            name={
-                                                                subcategory.subcategoryName
-                                                            }
-                                                            usage={subcategoryUsage(
-                                                                state,
+                                {archivedSubcategories.length > 0 && (
+                                    <ArchivedSection
+                                        count={archivedSubcategories.length}
+                                        open={showArchived}
+                                        onToggle={() =>
+                                            setShowArchived(
+                                                (current) => !current,
+                                            )
+                                        }
+                                    >
+                                        <ul className="flex flex-col gap-1.5">
+                                            {archivedSubcategories.map(
+                                                (subcategory) => (
+                                                    <ArchivedRow
+                                                        key={subcategory.id}
+                                                        name={
+                                                            subcategory.subcategoryName
+                                                        }
+                                                        usage={subcategoryUsage(
+                                                            state,
+                                                            subcategory.id,
+                                                        )}
+                                                        onRestore={() =>
+                                                            restore(
+                                                                'subcategory',
                                                                 subcategory.id,
-                                                            )}
-                                                            onRestore={() =>
-                                                                restore(
-                                                                    'subcategory',
-                                                                    subcategory.id,
-                                                                    subcategory.subcategoryName,
-                                                                )
-                                                            }
-                                                        />
-                                                    ),
-                                                )}
-                                            </ul>
-                                        </ArchivedSection>
-                                    )}
-                                </>
-                            ) : (
+                                                                subcategory.subcategoryName,
+                                                            )
+                                                        }
+                                                    />
+                                                ),
+                                            )}
+                                        </ul>
+                                    </ArchivedSection>
+                                )}
+                            </>
+                        ) : (
+                            <div className="p-4">
                                 <DashboardEmptyState
                                     icon={FolderTree}
                                     title="Pick a category"
-                                    message="Choose a category on the left to see and edit its subcategories."
+                                    message="Choose a category on the left to see and edit its sub-categories."
                                 />
-                            )}
-                        </div>
+                            </div>
+                        )}
                     </section>
                 </div>
             </SystemPage>

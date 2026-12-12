@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\Overview\BuildPlatformOverviewAction;
+use App\Actions\Overview\BuildSystemOverviewAction;
 use App\Http\Controllers\Controller;
 use App\Support\DashboardOverview;
 use Illuminate\Http\Request;
@@ -11,7 +12,10 @@ use Inertia\Response;
 
 class OverviewController extends Controller
 {
-    public function __construct(private BuildPlatformOverviewAction $overview) {}
+    public function __construct(
+        private BuildPlatformOverviewAction $overview,
+        private BuildSystemOverviewAction $systemOverview,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -27,12 +31,9 @@ class OverviewController extends Controller
             abort(403);
         }
 
-        // Only the platform overview reads the database. The hiring and
-        // system overviews deliberately keep their reference data so no
-        // other role's screen changes.
-        $props = $component === 'dashboard/overview/platform'
-            ? ['platformOverview' => $this->overview->execute($user)]
-            : [];
+        $props = $component === 'dashboard/overview/system'
+            ? ['overview' => $this->systemOverview->execute()]
+            : ['overview' => $this->overview->execute($user, $request->integer('period', 30))];
 
         return Inertia::render($component, $props);
     }

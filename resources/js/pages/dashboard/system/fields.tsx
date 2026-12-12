@@ -4,7 +4,6 @@ import {
     ArchiveRestore,
     Inbox,
     ListChecks,
-    Lock,
     Pencil,
     Plus,
     SearchX,
@@ -35,13 +34,12 @@ import {
     ArchivedSection,
     InlineAddRow,
     RenameableBody,
-    RenameArchiveMenu,
-    ReorderControls,
-    SearchBox,
+    RowActions,
     UsageCount,
 } from '@/components/system/inline-list-row';
 import { LockedField } from '@/components/system/locked-field';
 import { SystemPageHeader } from '@/components/system/system-page-header';
+import { SystemTabs } from '@/components/system/system-tabs';
 import type { SystemPageAction } from '@/components/system/system-page-header';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
@@ -56,7 +54,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormChanges } from '@/hooks/use-form-changes';
 import { useRowSelection } from '@/hooks/use-row-selection';
@@ -387,14 +384,9 @@ function optionUsage(
     }
 }
 
-const optionRowClasses =
-    'group flex items-center gap-2 rounded-lg border border-[var(--line)] bg-white px-2.5 py-2 transition-colors hover:border-[var(--teal)] focus-within:border-[var(--teal)] motion-reduce:transition-none';
-
-/** One editable option: reorder, rename inline, usage pill, archive. */
+/** One editable option: rename inline, usage count, rename and archive. */
 function OptionRow({
     option,
-    index,
-    total,
     usage,
     noun,
     editing,
@@ -404,12 +396,9 @@ function OptionRow({
     onEditChange,
     onCommitEdit,
     onCancelEdit,
-    onMove,
     onArchive,
 }: {
     option: OptionRecord;
-    index: number;
-    total: number;
     usage: number;
     noun: string;
     editing: boolean;
@@ -419,32 +408,13 @@ function OptionRow({
     onEditChange: (value: string) => void;
     onCommitEdit: () => void;
     onCancelEdit: () => void;
-    onMove: (targetIndex: number) => void;
     onArchive: () => void;
 }) {
-    const [dragOver, setDragOver] = useState(false);
-
     return (
         <li
             data-testid={`row-option-${option.value}`}
-            className={optionRowClasses}
+            className="flex min-h-[52px] items-center gap-3 border-b border-[#E3E9EC] px-4 last:border-b-0"
         >
-            <ReorderControls
-                index={index}
-                total={total}
-                onMove={onMove}
-                onDragStart={() => undefined}
-                onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragOver(true);
-                }}
-                onDrop={() => {
-                    setDragOver(false);
-                    onMove(index);
-                }}
-                canDrop={dragOver}
-            />
-
             <RenameableBody
                 name={option.label}
                 editing={editing}
@@ -456,21 +426,16 @@ function OptionRow({
                 onCancelEdit={onCancelEdit}
             />
 
-            <span
-                title={
-                    option.inUse
-                        ? 'Records already store this key, so only the label can change.'
-                        : 'Stored key for this option.'
-                }
-                className="hidden shrink-0 items-center gap-1 text-[11px] text-[var(--slate)] sm:flex"
-            >
-                {option.inUse && <Lock className="size-3" aria-hidden="true" />}
-                {option.value}
-            </span>
-
-            <UsageCount count={usage} noun={noun} />
-
-            <RenameArchiveMenu onRename={onStartEdit} onArchive={onArchive} />
+            {!editing && (
+                <>
+                    <UsageCount count={usage} noun={noun} />
+                    <RowActions
+                        name={option.label}
+                        onRename={onStartEdit}
+                        onArchive={onArchive}
+                    />
+                </>
+            )}
         </li>
     );
 }
@@ -519,16 +484,9 @@ function ArchivedOptionRow({
 }
 
 /** Area 1: pick an option list, then edit its options inline. */
-function OptionListsPane({
-    state,
-    addSignal,
-}: {
-    state: SystemState;
-    addSignal: number;
-}) {
+function OptionListsPane({ state }: { state: SystemState }) {
     const [selectedKey, setSelectedKey] =
         useState<OptionListKey>('contract_types');
-    const [search, setSearch] = useState('');
     const [adding, setAdding] = useState(false);
     const [draftLabel, setDraftLabel] = useState('');
     const [draftError, setDraftError] = useState<string | null>(null);
@@ -570,15 +528,6 @@ function OptionListsPane({
     const archivedOptions = options.filter((option) => !option.active);
     const usageNoun = OPTION_USAGE_NOUNS[selectedKey];
 
-    const needle = search.trim().toLowerCase();
-    const filteredOptions = needle
-        ? activeOptions.filter(
-              (option) =>
-                  option.label.toLowerCase().includes(needle) ||
-                  option.value.toLowerCase().includes(needle),
-          )
-        : activeOptions;
-
     const usageByValue = useMemo(() => {
         const counts = new Map<string, number>();
 
@@ -605,21 +554,8 @@ function OptionListsPane({
         }
     }, [adding]);
 
-    // The header's "Add option" button reaches into this pane.
-    useEffect(() => {
-        if (addSignal === 0) {
-            return;
-        }
-
-        setAdding(true);
-        setDraftLabel('');
-        setDraftError(null);
-        setEditingValue(null);
-    }, [addSignal]);
-
     function selectList(key: OptionListKey) {
         setSelectedKey(key);
-        setSearch('');
         setShowArchived(false);
         setAdding(false);
         setEditingValue(null);
@@ -764,75 +700,6 @@ function OptionListsPane({
      * buttons and a drop both resolve to a target index, so they share
      * this one code path.
      */
-    function reorderOptions(
-        ordered: OptionRecord[],
-        fromValue: string,
-        targetIndex: number,
-    ) {
-        const fromIndex = ordered.findIndex(
-            (option) => option.value === fromValue,
-        );
-
-        if (fromIndex === -1 || targetIndex === fromIndex) {
-            return;
-        }
-
-        const next = [...ordered];
-        const [moved] = next.splice(fromIndex, 1);
-
-        if (!moved) {
-            return;
-        }
-
-        next.splice(targetIndex, 0, moved);
-
-        const order = new Map(
-            next.map((option, index) => [option.value, index]),
-        );
-
-        commitSystemChange({
-            action: 'reorder',
-            subjectType: 'option',
-            subjectId: fromValue,
-            subjectLabel: `${moved.label} → position ${targetIndex + 1}`,
-            changes: [
-                {
-                    field: 'Sort order',
-                    from: fromIndex + 1,
-                    to: targetIndex + 1,
-                },
-            ],
-            apply: (current) => {
-                const optionLists = { ...current.optionLists };
-
-                optionLists[selectedKey] = optionLists[selectedKey].map(
-                    (option) =>
-                        order.has(option.value)
-                            ? {
-                                  ...option,
-                                  sortOrder:
-                                      order.get(option.value) ??
-                                      option.sortOrder,
-                              }
-                            : option,
-                );
-
-                return { ...current, optionLists };
-            },
-        });
-
-        toast.success(
-            `“${moved.label}” moved to position ${targetIndex + 1}.`,
-            {
-                duration: 6000,
-                action: {
-                    label: 'Undo',
-                    onClick: () => reorderOptions(next, fromValue, fromIndex),
-                },
-            },
-        );
-    }
-
     function archiveOption(value: string, label: string, usage: number) {
         commitSystemChange({
             action: 'archive',
@@ -898,181 +765,162 @@ function OptionListsPane({
 
     return (
         <>
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                 {/* ---------- Left pane: the lists ---------- */}
                 <section
-                    className="flex flex-col gap-3"
+                    className="overflow-hidden rounded-[10px] border border-[#DBE3E5] bg-white"
                     data-testid="pane-option-lists"
                 >
-                    <header className="min-w-0">
-                        <h2 className="font-serif text-lg font-bold tracking-[-0.02em] text-[var(--navy)]">
-                            Option lists
-                        </h2>
-                        <p className="text-xs text-[var(--slate)]">
-                            The vocabulary behind every dropdown on the
-                            platform. Pick a list to edit its options.
-                        </p>
-                    </header>
+                    <h2 className="border-b border-[#DBE3E5] p-4 text-[17px] font-semibold text-[#102A43]">
+                        Option lists
+                    </h2>
 
-                    <ul className="flex flex-col gap-1.5">
-                        {lists.map((list) => (
-                            <li key={list.key}>
-                                <button
-                                    type="button"
-                                    onClick={() => selectList(list.key)}
-                                    aria-pressed={selectedKey === list.key}
-                                    data-testid={`button-option-list-${list.key}`}
-                                    className={cn(
-                                        'flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none motion-reduce:transition-none',
-                                        selectedKey === list.key
-                                            ? 'border-[var(--teal)] bg-[var(--teal-light)]/40 text-[var(--navy)]'
-                                            : 'border-[var(--line)] bg-white text-[var(--slate)] hover:border-[var(--teal)] hover:text-[var(--navy)]',
-                                    )}
+                    <ul>
+                        {lists.map((list) => {
+                            const selected = selectedKey === list.key;
+
+                            return (
+                                <li
+                                    key={list.key}
+                                    className="border-b border-[#E3E9EC] last:border-b-0"
                                 >
-                                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                                        {list.label}
-                                    </span>
-                                    <span className="shrink-0 text-xs text-[var(--slate)] tabular-nums">
-                                        {list.active}
-                                    </span>
-                                </button>
-                            </li>
-                        ))}
+                                    <button
+                                        type="button"
+                                        onClick={() => selectList(list.key)}
+                                        aria-pressed={selected}
+                                        data-testid={`button-option-list-${list.key}`}
+                                        className={cn(
+                                            'flex min-h-[52px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[15px]! text-[#17334B] hover:bg-[#F8FAFB] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none focus-visible:ring-inset',
+                                            selected &&
+                                                'bg-[#E6F4F2] font-semibold! shadow-[inset_3px_0_0_#379F9A] hover:bg-[#E6F4F2]',
+                                        )}
+                                    >
+                                        <span className="min-w-0 flex-1 truncate">
+                                            {list.label}
+                                        </span>
+                                        <span
+                                            className={cn(
+                                                'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-normal text-[#5D7180] tabular-nums',
+                                                selected
+                                                    ? 'bg-white'
+                                                    : 'bg-[#EEF2F4]',
+                                            )}
+                                        >
+                                            {list.active}
+                                        </span>
+                                    </button>
+                                </li>
+                            );
+                        })}
                     </ul>
                 </section>
 
                 {/* ---------- Right pane: the options ---------- */}
                 <section
-                    className="flex flex-col gap-3"
+                    className="overflow-hidden rounded-[10px] border border-[#DBE3E5] bg-white"
                     data-testid="pane-options"
                 >
-                    <header className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="min-w-0">
-                            <h2 className="font-serif text-lg font-bold tracking-[-0.02em] text-[var(--navy)]">
+                    <header className="flex flex-wrap items-center gap-3 border-b border-[#DBE3E5] p-4">
+                        <div className="min-w-0 flex-[1_1_220px]">
+                            <h2 className="text-[17px] font-semibold text-[#102A43]">
                                 {OPTION_LIST_LABELS[selectedKey]}
                             </h2>
-                            <p className="text-xs text-[var(--slate)]">
+                            <p className="text-[13px] text-[#5D7180]">
                                 {activeOptions.length} active ·{' '}
                                 {archivedOptions.length} archived
                             </p>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <SearchBox
-                                value={search}
-                                onChange={setSearch}
-                                label="Search options"
-                            />
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                onClick={startAdd}
-                                data-testid="button-option-add"
-                            >
-                                <Plus className="size-4" aria-hidden="true" />
-                                Add
-                            </Button>
-                        </div>
+                        <Button
+                            variant="primary"
+                            size="md"
+                            type="button"
+                            onClick={startAdd}
+                            data-testid="button-option-add"
+                        >
+                            + Add option
+                        </Button>
                     </header>
 
                     {adding && (
-                        <InlineAddRow
-                            ref={draftInputRef}
-                            label="Option label"
-                            value={draftLabel}
-                            error={draftError}
-                            onChange={setDraftLabel}
-                            onSave={commitAdd}
-                            onCancel={cancelAdd}
-                        />
+                        <div className="border-b border-[#E3E9EC] p-4">
+                            <InlineAddRow
+                                ref={draftInputRef}
+                                label="Option label"
+                                value={draftLabel}
+                                error={draftError}
+                                onChange={setDraftLabel}
+                                onSave={commitAdd}
+                                onCancel={cancelAdd}
+                            />
+                        </div>
                     )}
 
-                    <>
-                        <ul className="flex flex-col gap-1.5">
-                            {filteredOptions.map((option, index) => (
-                                <OptionRow
-                                    key={option.value}
-                                    option={option}
-                                    index={index}
-                                    total={filteredOptions.length}
-                                    usage={usageOf(option.value)}
-                                    noun={usageNoun}
-                                    editing={editingValue === option.value}
-                                    editName={editLabel}
-                                    editError={editError}
-                                    onStartEdit={() =>
-                                        startEdit(option.value, option.label)
-                                    }
-                                    onEditChange={setEditLabel}
-                                    onCommitEdit={() =>
-                                        commitEdit(option.value, option.label)
-                                    }
-                                    onCancelEdit={cancelEdit}
-                                    onMove={(targetIndex) =>
-                                        reorderOptions(
-                                            filteredOptions,
-                                            option.value,
-                                            targetIndex,
-                                        )
-                                    }
-                                    onArchive={() =>
-                                        setArchiving({
-                                            value: option.value,
-                                            label: option.label,
-                                            usage: usageOf(option.value),
-                                        })
-                                    }
-                                />
-                            ))}
-                        </ul>
-
-                        {filteredOptions.length === 0 && (
-                            <DashboardEmptyState
-                                icon={needle ? SearchX : ListChecks}
-                                title={
-                                    needle
-                                        ? 'No matching options'
-                                        : 'No options yet'
+                    <ul>
+                        {activeOptions.map((option) => (
+                            <OptionRow
+                                key={option.value}
+                                option={option}
+                                usage={usageOf(option.value)}
+                                noun={usageNoun}
+                                editing={editingValue === option.value}
+                                editName={editLabel}
+                                editError={editError}
+                                onStartEdit={() =>
+                                    startEdit(option.value, option.label)
                                 }
-                                message={
-                                    needle
-                                        ? 'Clear the search to see every option in this list.'
-                                        : 'Add the first option applicants and agencies will pick from.'
+                                onEditChange={setEditLabel}
+                                onCommitEdit={() =>
+                                    commitEdit(option.value, option.label)
                                 }
-                                onReset={
-                                    needle ? () => setSearch('') : undefined
+                                onCancelEdit={cancelEdit}
+                                onArchive={() =>
+                                    setArchiving({
+                                        value: option.value,
+                                        label: option.label,
+                                        usage: usageOf(option.value),
+                                    })
                                 }
                             />
-                        )}
+                        ))}
+                    </ul>
 
-                        {archivedOptions.length > 0 && needle === '' && (
-                            <ArchivedSection
-                                count={archivedOptions.length}
-                                open={showArchived}
-                                onToggle={() =>
-                                    setShowArchived((current) => !current)
-                                }
-                            >
-                                <ul className="flex flex-col gap-1.5">
-                                    {archivedOptions.map((option) => (
-                                        <ArchivedOptionRow
-                                            key={option.value}
-                                            label={option.label}
-                                            usage={usageOf(option.value)}
-                                            noun={usageNoun}
-                                            onRestore={() =>
-                                                restoreOption(
-                                                    option.value,
-                                                    option.label,
-                                                    usageOf(option.value),
-                                                )
-                                            }
-                                        />
-                                    ))}
-                                </ul>
-                            </ArchivedSection>
-                        )}
-                    </>
+                    {activeOptions.length === 0 && (
+                        <div className="p-4">
+                            <DashboardEmptyState
+                                icon={ListChecks}
+                                title="No options yet"
+                                message="Add the first option applicants and agencies will pick from."
+                            />
+                        </div>
+                    )}
+
+                    {archivedOptions.length > 0 && (
+                        <ArchivedSection
+                            count={archivedOptions.length}
+                            open={showArchived}
+                            onToggle={() =>
+                                setShowArchived((current) => !current)
+                            }
+                        >
+                            <ul className="flex flex-col gap-1.5">
+                                {archivedOptions.map((option) => (
+                                    <ArchivedOptionRow
+                                        key={option.value}
+                                        label={option.label}
+                                        usage={usageOf(option.value)}
+                                        noun={usageNoun}
+                                        onRestore={() =>
+                                            restoreOption(
+                                                option.value,
+                                                option.label,
+                                                usageOf(option.value),
+                                            )
+                                        }
+                                    />
+                                ))}
+                            </ul>
+                        </ArchivedSection>
+                    )}
                 </section>
             </div>
 
@@ -1598,13 +1446,13 @@ function FormFieldsPane({
                         <DataTableField
                             label="Search"
                             htmlFor="filter-form-field-search"
-                            className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                            className="flex-[2_1_300px]"
                         >
                             <DataTableSearch
                                 id="filter-form-field-search"
                                 value={q}
                                 onChange={setQ}
-                                placeholder="Search fields by label, key or section..."
+                                placeholder="Search fields by label, key or section…"
                                 className="w-full"
                                 data-testid="input-search-form-fields"
                             />
@@ -2474,13 +2322,13 @@ function CustomFieldsPane({
                         <DataTableField
                             label="Search"
                             htmlFor="filter-custom-field-search"
-                            className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                            className="flex-[2_1_300px]"
                         >
                             <DataTableSearch
                                 id="filter-custom-field-search"
                                 value={q}
                                 onChange={setQ}
-                                placeholder="Search custom fields by label, key or section..."
+                                placeholder="Search custom fields by label, key or section…"
                                 className="w-full"
                                 data-testid="input-search-custom-fields"
                             />
@@ -2577,26 +2425,17 @@ export default function FieldsPage() {
     const state = useSystemState();
 
     const [area, setArea] = useState<Area>('options');
-    const [optionAddSignal, setOptionAddSignal] = useState(0);
     const [customFieldAddSignal, setCustomFieldAddSignal] = useState(0);
 
     const headerAction: SystemPageAction | undefined =
-        area === 'options'
+        area === 'custom_fields'
             ? {
-                  label: 'Add option',
+                  label: 'Add custom field',
                   icon: Plus,
-                  onClick: () => setOptionAddSignal((count) => count + 1),
-                  testId: 'button-add-option',
+                  onClick: () => setCustomFieldAddSignal((count) => count + 1),
+                  testId: 'button-add-custom-field',
               }
-            : area === 'custom_fields'
-              ? {
-                    label: 'Add custom field',
-                    icon: Plus,
-                    onClick: () =>
-                        setCustomFieldAddSignal((count) => count + 1),
-                    testId: 'button-add-custom-field',
-                }
-              : undefined;
+            : undefined;
 
     return (
         <>
@@ -2605,25 +2444,25 @@ export default function FieldsPage() {
             <SystemPage>
                 <SystemPageHeader
                     title="Fields and options"
-                    subtitle="The vocabulary behind every dropdown, the seeded fields on each form, and the custom fields your forms need."
+                    subtitle="The choices people pick from in forms — contract types, education levels, languages and more."
                     action={headerAction}
                     data-testid="header-fields"
                 />
 
-                <SegmentedControl<Area>
+                <SystemTabs
+                    tabs={AREA_OPTIONS.map((option) => ({
+                        id: option.value,
+                        label: option.label,
+                    }))}
                     value={area}
-                    onValueChange={setArea}
-                    options={AREA_OPTIONS}
-                    aria-label="Fields section"
+                    onChange={(next) => setArea(next as Area)}
+                    ariaLabel="Fields section"
+                    testIdPrefix="fields"
+                    className="self-start"
                     data-testid="segmented-area"
                 />
 
-                {area === 'options' && (
-                    <OptionListsPane
-                        state={state}
-                        addSignal={optionAddSignal}
-                    />
-                )}
+                {area === 'options' && <OptionListsPane state={state} />}
 
                 {area === 'form_fields' && (
                     <FormFieldsPane

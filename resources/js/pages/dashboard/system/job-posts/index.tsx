@@ -80,6 +80,8 @@ import {
     show as jobPostShow,
 } from '@/routes/dashboard/system/job-posts';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
+import { plural } from '@/lib/format';
+import { pathwayLabel } from '@/data/system/helpers';
 
 /**
  * Job posts, every post on the platform in one list (§8.2).
@@ -158,14 +160,6 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
     day: 'numeric',
     year: 'numeric',
 });
-
-function plural(count: number, noun: string): string {
-    return `${count} ${count === 1 ? noun : `${noun}s`}`;
-}
-
-function pathwayLabel(pathway: Pathway): string {
-    return pathway === 'landbased' ? 'Land-based' : 'Sea-based';
-}
 
 /** Formats an ISO date or timestamp as "Dec 31, 2026" without a TZ shift. */
 function formatDate(value: string): string {
@@ -1230,13 +1224,13 @@ export default function SystemJobPosts() {
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-job-post-search"
-                                className="basis-full sm:min-w-64 sm:flex-1 sm:basis-auto"
+                                className="flex-[2_1_300px]"
                             >
                                 <DataTableSearch
                                     id="filter-job-post-search"
                                     value={q}
                                     onChange={setQ}
-                                    placeholder="Search job posts by title or location..."
+                                    placeholder="Search job posts by title or location…"
                                     className="w-full"
                                     data-testid="input-search-job-posts"
                                 />

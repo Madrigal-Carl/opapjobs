@@ -32,6 +32,8 @@ import type {
     PublicAgencyReview,
     PublicJobPostCard,
 } from '@/types/public-catalog';
+import { StarRating } from '@/components/site/star-rating';
+import { Button } from '@/components/ui/button';
 
 type ProfileTab = 'overview' | 'jobs' | 'reviews';
 
@@ -40,24 +42,6 @@ const reviewInputClasses =
 
 const reviewLabelClasses =
     'mb-2 block text-xs font-semibold uppercase tracking-[0.08em] text-[var(--navy)]';
-
-function StarRating({ rating }: { rating: number }) {
-    return (
-        <span
-            className="inline-flex items-center gap-1 text-[var(--amber)]"
-            aria-label={`${rating} out of 5 stars`}
-        >
-            {Array.from({ length: 5 }).map((_, index) => (
-                <Star
-                    key={index}
-                    size={15}
-                    fill={index < Math.round(rating) ? 'currentColor' : 'none'}
-                    aria-hidden="true"
-                />
-            ))}
-        </span>
-    );
-}
 
 function XIcon({ size }: { size: number }) {
     return (
@@ -120,17 +104,6 @@ function SocialLinks({
                     ),
             )}
         </div>
-    );
-}
-
-function PathwayBadge({ pathway }: { pathway: 'landbased' | 'seabased' }) {
-    const PathwayIcon = pathway === 'landbased' ? Building2 : Ship;
-
-    return (
-        <span className="agency-pathway-tag" data-testid="badge-pathway">
-            <PathwayIcon size={13} aria-hidden="true" />
-            {pathway === 'landbased' ? 'Landbased' : 'Seabased'}
-        </span>
     );
 }
 
@@ -321,141 +294,186 @@ function AgencyProfile({
         <>
             <Head title={`${agency.name} | OPAP Job Abroad`} />
 
-            <section className="bg-[var(--navy-deep)] px-6 pt-[106px] pb-12 text-white sm:px-8 sm:pt-[122px] sm:pb-16">
-                <div className="mx-auto max-w-6xl">
-                    <div className="flex flex-col items-center gap-7 text-center lg:flex-row lg:items-end lg:justify-between lg:text-left">
-                        <div className="flex min-w-0 flex-col items-center gap-5 sm:flex-row sm:items-end">
-                            <AppLogo
-                                className="h-28 w-28 shrink-0 rounded-md border-4 border-white bg-white p-4 shadow-lg sm:h-32 sm:w-32"
-                                tone="navy"
-                            />
-                            <div className="min-w-0">
-                                <h1 className="max-w-3xl font-serif text-3xl leading-[0.98] font-bold tracking-[-0.06em] sm:text-5xl">
-                                    {agency.name}
-                                </h1>
-                                <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-white/70 sm:justify-start">
-                                    {agency.verified && (
-                                        <span className="verified-pill text-[var(--teal-light)]">
-                                            <BadgeCheck
-                                                size={13}
-                                                aria-hidden="true"
-                                            />{' '}
-                                            Verified
-                                        </span>
-                                    )}
-                                    <PathwayBadge pathway={agency.pathway} />
-                                    <span className="inline-flex items-center gap-2">
-                                        <MapPin
-                                            size={16}
-                                            className="text-[var(--teal)]"
-                                            aria-hidden="true"
-                                        />
-                                        {agency.location}
-                                    </span>
-                                    <span
-                                        className="inline-flex items-center gap-1.5 text-white/85"
-                                        data-testid="text-agency-rating"
-                                    >
-                                        <Star
-                                            size={15}
-                                            fill="currentColor"
-                                            className="text-[var(--amber)]"
-                                            aria-hidden="true"
-                                        />
-                                        <span>
-                                            {ratingSummary.average === null
-                                                ? 'No reviews yet'
-                                                : `${ratingDisplay} (${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})`}
-                                        </span>
-                                    </span>
-                                    {agency.topHirer && (
-                                        <span className="top-hirer-pill">
-                                            Top Hirer · {agency.hiredCount}{' '}
-                                            hired
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                        {primaryHref && (
-                            <div className="flex shrink-0 flex-wrap justify-center gap-3 lg:justify-start">
-                                <a
-                                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[var(--amber)] px-5 text-sm font-bold text-[var(--ink)] transition outline-none hover:brightness-105 focus:ring-2 focus:ring-[var(--amber)] focus:ring-offset-2 focus:ring-offset-[var(--navy-deep)]"
-                                    href={primaryHref}
-                                    target={
-                                        agency.social.website
-                                            ? '_blank'
-                                            : undefined
-                                    }
-                                    rel={
-                                        agency.social.website
-                                            ? 'noreferrer'
-                                            : undefined
-                                    }
-                                >
-                                    {agency.social.website
-                                        ? 'Visit Website'
-                                        : 'Message Agency'}
-                                    {agency.social.website ? (
-                                        <ExternalLink
-                                            size={15}
-                                            aria-hidden="true"
-                                        />
-                                    ) : (
-                                        <MessageCircle
-                                            size={16}
-                                            aria-hidden="true"
-                                        />
-                                    )}
-                                </a>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </section>
-
-            <div className="bg-[var(--cream)] px-6 py-6 sm:px-8 lg:py-8">
-                <div className="mx-auto max-w-6xl">
-                    <nav
-                        className="border-b border-[var(--line)] bg-white/95 px-4 py-2 backdrop-blur sm:px-6"
-                        aria-label="Agency profile sections"
+            <div className="bg-[var(--cream)] px-[clamp(16px,4vw,32px)] pt-8 pb-[72px]">
+                <div className="mx-auto max-w-[1152px]">
+                    <section
+                        aria-label="Agency summary"
+                        className="overflow-hidden rounded-lg border border-[#DBE3E5] bg-white"
                     >
-                        <div
-                            className="flex justify-center gap-7 overflow-x-auto sm:justify-start"
-                            role="tablist"
-                            aria-label="Agency profile tabs"
-                        >
-                            {[
-                                { id: 'overview' as const, label: 'Overview' },
-                                {
-                                    id: 'jobs' as const,
-                                    label: `Jobs (${agency.jobs})`,
-                                },
-                                {
-                                    id: 'reviews' as const,
-                                    label: `Reviews (${reviewCount})`,
-                                },
-                            ].map((tab) => (
-                                <button
-                                    key={tab.id}
-                                    className={`min-h-14 shrink-0 border-b-2 px-1 text-sm font-semibold transition outline-none ${
-                                        activeTab === tab.id
-                                            ? 'border-[var(--teal)] text-[var(--navy)]'
-                                            : 'border-transparent text-[var(--slate)] hover:text-[var(--navy)]'
-                                    }`}
-                                    type="button"
-                                    id={`tab-${tab.id}`}
-                                    role="tab"
-                                    aria-selected={activeTab === tab.id}
-                                    aria-controls={`panel-${tab.id}`}
-                                    onClick={() => setActiveTab(tab.id)}
-                                    data-testid={`tab-${tab.id}`}
-                                >
-                                    {tab.label}
-                                </button>
-                            ))}
+                        <div className="flex flex-col gap-6 p-[clamp(20px,3vw,36px)]">
+                            <div className="flex flex-wrap items-center gap-x-7 gap-y-5">
+                                <AppLogo
+                                    className="aspect-square w-[clamp(72px,8vw,104px)] shrink-0 rounded-xl bg-[#102A43]"
+                                    tone="amber"
+                                />
+                                <div className="flex flex-[1_1_380px] flex-col gap-2.5">
+                                    <div className="flex flex-wrap gap-2">
+                                        {agency.verified && (
+                                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D9EEEB] px-3 py-1.5 text-[13px] font-bold text-[#1F6F66]">
+                                                <BadgeCheck
+                                                    size={15}
+                                                    aria-hidden="true"
+                                                />
+                                                DMW verified
+                                            </span>
+                                        )}
+                                        <span
+                                            className="rounded-full bg-[#ECEEF2] px-3 py-1.5 text-[13px] font-bold text-[#4B5B6B]"
+                                            data-testid="badge-pathway"
+                                        >
+                                            {agency.pathway === 'landbased'
+                                                ? 'Landbased'
+                                                : 'Seabased'}
+                                        </span>
+                                        {agency.topHirer && (
+                                            <span className="rounded-full bg-[#FDF0D5] px-3 py-1.5 text-[13px] font-bold text-[#A86A0C]">
+                                                Top hirer
+                                            </span>
+                                        )}
+                                    </div>
+                                    <h1 className="m-0 font-serif text-[clamp(30px,3.6vw,44px)] leading-[1.1] font-extrabold tracking-[-0.04em] text-[#102A43]">
+                                        {agency.name}
+                                    </h1>
+                                    <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-base text-[#17334B]">
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <MapPin
+                                                size={18}
+                                                className="text-[#379F9A]"
+                                                aria-hidden="true"
+                                            />
+                                            {agency.location}
+                                        </span>
+                                        <span data-testid="text-agency-rating">
+                                            {ratingSummary.average === null ? (
+                                                'No reviews yet'
+                                            ) : (
+                                                <>
+                                                    <span className="text-[#C98A12]">
+                                                        ★
+                                                    </span>{' '}
+                                                    {ratingDisplay} ·{' '}
+                                                    {reviewCount}{' '}
+                                                    {reviewCount === 1
+                                                        ? 'review'
+                                                        : 'reviews'}
+                                                </>
+                                            )}
+                                        </span>
+                                    </div>
+                                </div>
+                                {primaryHref && (
+                                    <a
+                                        className="inline-flex h-[52px] items-center gap-2 rounded-lg border-2 border-[#183B56] px-[22px] text-base font-bold text-[#183B56] hover:bg-[#F3F7F5]"
+                                        href={primaryHref}
+                                        target={
+                                            agency.social.website
+                                                ? '_blank'
+                                                : undefined
+                                        }
+                                        rel={
+                                            agency.social.website
+                                                ? 'noreferrer'
+                                                : undefined
+                                        }
+                                    >
+                                        {agency.social.website
+                                            ? 'Visit website'
+                                            : 'Message agency'}
+                                        {agency.social.website ? (
+                                            <ExternalLink
+                                                size={18}
+                                                aria-hidden="true"
+                                            />
+                                        ) : (
+                                            <MessageCircle
+                                                size={18}
+                                                aria-hidden="true"
+                                            />
+                                        )}
+                                    </a>
+                                )}
+                            </div>
+                            <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+                                <div className="rounded-lg bg-[#F3F7F5] p-4">
+                                    <dt className="text-[13px] text-[#5D7180]">
+                                        Open jobs
+                                    </dt>
+                                    <dd className="mt-0.5 font-serif text-2xl font-extrabold text-[#102A43]">
+                                        {agency.jobs}
+                                    </dd>
+                                </div>
+                                <div className="rounded-lg bg-[#F3F7F5] p-4">
+                                    <dt className="text-[13px] text-[#5D7180]">
+                                        Workers hired
+                                    </dt>
+                                    <dd className="mt-0.5 font-serif text-2xl font-extrabold text-[#102A43]">
+                                        {agency.hiredCount}
+                                    </dd>
+                                </div>
+                                <div className="rounded-lg bg-[#F3F7F5] p-4">
+                                    <dt className="text-[13px] text-[#5D7180]">
+                                        In operation
+                                    </dt>
+                                    <dd className="mt-0.5 font-serif text-2xl font-extrabold text-[#102A43]">
+                                        {agency.yearsInOperation
+                                            ? `${agency.yearsInOperation} years`
+                                            : '—'}
+                                    </dd>
+                                </div>
+                                <div className="rounded-lg bg-[#F3F7F5] p-4">
+                                    <dt className="text-[13px] text-[#5D7180]">
+                                        DMW licence
+                                    </dt>
+                                    <dd className="mt-1.5 text-base font-bold text-[#102A43]">
+                                        {agency.license}
+                                    </dd>
+                                </div>
+                            </dl>
                         </div>
-                    </nav>
+                        <nav
+                            className="border-t border-[#E7ECEC] px-[clamp(12px,2.5vw,28px)]"
+                            aria-label="Agency profile sections"
+                        >
+                            <div
+                                className="flex gap-1 overflow-x-auto"
+                                role="tablist"
+                                aria-label="Agency profile tabs"
+                            >
+                                {[
+                                    {
+                                        id: 'overview' as const,
+                                        label: 'Overview',
+                                    },
+                                    {
+                                        id: 'jobs' as const,
+                                        label: `Jobs (${agency.jobs})`,
+                                    },
+                                    {
+                                        id: 'reviews' as const,
+                                        label: `Reviews (${reviewCount})`,
+                                    },
+                                ].map((tab) => (
+                                    <button
+                                        key={tab.id}
+                                        className={`h-14 shrink-0 px-3.5 text-base! outline-none focus-visible:ring-2 focus-visible:ring-[#379F9A] ${
+                                            activeTab === tab.id
+                                                ? 'font-bold! text-[#102A43] shadow-[inset_0_-3px_0_#379F9A]'
+                                                : 'font-semibold! text-[#5D7180] hover:text-[#102A43]'
+                                        }`}
+                                        type="button"
+                                        id={`tab-${tab.id}`}
+                                        role="tab"
+                                        aria-selected={activeTab === tab.id}
+                                        aria-controls={`panel-${tab.id}`}
+                                        onClick={() => setActiveTab(tab.id)}
+                                        data-testid={`tab-${tab.id}`}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </nav>
+                    </section>
 
                     <div className="mt-6 grid gap-12 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-16">
                         <div className="min-w-0">
@@ -1006,14 +1024,16 @@ function AgencyProfile({
                                                     </span>
                                                 </div>
                                             )}
-                                            <button
-                                                className="mt-6 inline-flex min-h-11 items-center justify-center rounded-md bg-[var(--amber)] px-5 text-sm font-bold text-[var(--ink)] transition outline-none hover:brightness-105 focus:ring-2 focus:ring-[var(--amber)] focus:ring-offset-2 focus:ring-offset-white disabled:cursor-not-allowed disabled:opacity-50"
+                                            <Button
+                                                variant="primary"
+                                                size="md"
+                                                className="mt-6 ml-auto"
                                                 type="submit"
                                                 disabled={!selectedRating}
                                                 data-testid="button-submit-review"
                                             >
                                                 Write a Review
-                                            </button>
+                                            </Button>
                                         </form>
                                         <div className="mt-7 space-y-4">
                                             {submittedReviews.map((review) =>

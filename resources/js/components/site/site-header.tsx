@@ -1,9 +1,9 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
-    ArrowRight,
     BriefcaseBusiness,
     Building2,
     ChevronDown,
+    ChevronRight,
     Clock3,
     Compass,
     FileText,
@@ -285,7 +285,10 @@ export function SiteHeader() {
                                     data-testid="link-nav-cta"
                                 >
                                     Get Started{' '}
-                                    <ArrowRight size={16} aria-hidden="true" />
+                                    <ChevronRight
+                                        size={16}
+                                        aria-hidden="true"
+                                    />
                                 </a>
                             </>
                         )}
@@ -343,14 +346,14 @@ export function SiteHeader() {
                             onClick={closeMobile}
                             data-testid="link-mobile-home"
                         >
-                            Home <ArrowRight size={18} />
+                            Home <ChevronRight size={18} />
                         </a>
                         <a
                             href={agenciesIndex.url()}
                             onClick={closeMobile}
                             data-testid="link-mobile-agencies"
                         >
-                            Agencies <ArrowRight size={18} />
+                            Agencies <ChevronRight size={18} />
                         </a>
                         <button
                             type="button"
@@ -413,7 +416,7 @@ export function SiteHeader() {
                             onClick={closeMobile}
                             data-testid="link-mobile-contact"
                         >
-                            Contact Us <ArrowRight size={18} />
+                            Contact Us <ChevronRight size={18} />
                         </a>
                     </div>
                     {!user && (
@@ -426,7 +429,7 @@ export function SiteHeader() {
                                 href="/register"
                                 onClick={closeMobile}
                             >
-                                Get Started <ArrowRight size={16} />
+                                Get Started <ChevronRight size={16} />
                             </a>
                         </div>
                     )}

@@ -20,10 +20,13 @@ class ApplicantApplicationController extends Controller
         $submitted = false;
 
         try {
-            $data = $request->safe()->except(['resume', 'documents']);
+            $data = $request->safe()->except(['resume', 'cover_letter_file', 'documents']);
             $uploads = [];
             if ($file = $request->file('resume')) {
                 $uploads['resume'] = $file;
+            }
+            if ($file = $request->file('cover_letter_file')) {
+                $uploads['cover_letter_file'] = $file;
             }
             foreach ($request->validated('documents', []) as $index => $document) {
                 $data['documents'][$index]['name'] = $document['name'];
