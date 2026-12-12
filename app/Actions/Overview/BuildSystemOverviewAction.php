@@ -105,7 +105,7 @@ class BuildSystemOverviewAction
                 'rating' => ($average = AgencyReview::query()->avg('rating')) !== null ? round((float) $average, 1) : null,
                 'reviews' => (int) $agencies->sum('reviews_count'),
             ],
-            'agency_rows' => $agencies->sortByDesc('applications_count')->take(8)->map(fn (Agency $agency): array => [
+            'agency_rows' => array_values($agencies->sortByDesc('applications_count')->take(8)->map(fn (Agency $agency): array => [
                 'id' => $agency->id,
                 'name' => $agency->agency_name,
                 'city' => $agency->headquarters_city,
@@ -113,14 +113,14 @@ class BuildSystemOverviewAction
                 'suspended' => $agency->suspended_at !== null,
                 'staff' => $agency->staff_users_count,
                 'seats' => $agency->agency_user_limit,
-                'active_posts' => $agency->active_posts_count,
+                'active_posts' => (int) $agency->getAttribute('active_posts_count'),
                 'posts' => $agency->job_posts_count,
                 'applications' => $agency->applications_count,
-                'rating' => $agency->reviews_avg_rating !== null ? round((float) $agency->reviews_avg_rating, 1) : null,
+                'rating' => ($rating = $agency->getAttribute('reviews_avg_rating')) !== null ? round((float) $rating, 1) : null,
                 'reviews' => $agency->reviews_count,
-            ])->values()->all(),
+            ])->all()),
             'applicants' => $this->applicants(),
-            'recent' => AuditLog::query()->with('actor:id,name')->latest('created_at')->latest('id')->limit(4)->get()
+            'recent' => array_values(AuditLog::query()->with('actor:id,name')->latest('created_at')->latest('id')->limit(4)->get()
                 ->map(fn (AuditLog $entry): array => [
                     'id' => $entry->id,
                     'action' => Str::headline(Str::afterLast($entry->action, '.')),
@@ -129,7 +129,7 @@ class BuildSystemOverviewAction
                     'actor' => $entry->actor?->name,
                     'change' => $this->describeChange($entry->changes),
                     'created_at' => $entry->created_at->toIso8601String(),
-                ])->all(),
+                ])->all()),
         ];
     }
 

@@ -156,7 +156,7 @@ class PlatformOverviewRepository
      */
     public function reviewQueue(User $user, int $limit): array
     {
-        return Application::query()->visibleTo($user)
+        return array_values(Application::query()->visibleTo($user)
             ->where('stage', ApplicationStage::Pending)
             ->with(['applicant:id,name', 'jobPost:id,job_title,work_location'])
             ->orderBy('submitted_at')
@@ -169,7 +169,7 @@ class PlatformOverviewRepository
                 'place' => $this->city($application->jobPost),
                 'submitted_at' => $application->submitted_at->toIso8601String(),
             ])
-            ->all();
+            ->all());
     }
 
     /**
@@ -196,7 +196,7 @@ class PlatformOverviewRepository
             $week[] = ['date' => $date, 'count' => (int) ($counts[$date] ?? 0)];
         }
 
-        $today = $this->interviews($user)
+        $today = array_values($this->interviews($user)
             ->whereNotIn('status', [InterviewStatus::Cancelled, InterviewStatus::Rescheduled])
             ->whereBetween('scheduled_at', [$now->startOfDay(), $now->endOfDay()])
             ->with(['application:id,applicant_user_id,job_post_id', 'application.applicant:id,name', 'application.jobPost:id,job_title'])
@@ -210,7 +210,7 @@ class PlatformOverviewRepository
                 'job' => $this->shortTitle($interview->application?->jobPost),
                 'mode' => $interview->mode->label(),
             ])
-            ->all();
+            ->all());
 
         return ['week' => $week, 'today' => $today];
     }
@@ -222,7 +222,7 @@ class PlatformOverviewRepository
      */
     public function openJobs(User $user, int $limit): array
     {
-        return JobPost::query()->visibleTo($user)->active()
+        return array_values(JobPost::query()->visibleTo($user)->active()
             ->withCount([
                 'applications as filled' => fn (Builder $query) => $query->where('stage', ApplicationStage::Endorsed),
                 'applications as new' => fn (Builder $query) => $query->where('stage', ApplicationStage::Pending),
@@ -241,7 +241,7 @@ class PlatformOverviewRepository
                 'new' => (int) $post->getAttribute('new'),
                 'closing_date' => $post->closing_date?->toDateString(),
             ])
-            ->all();
+            ->all());
     }
 
     /**
@@ -301,7 +301,7 @@ class PlatformOverviewRepository
             ->pluck('total', 'changed_by_user_id');
 
         return [
-            'members' => $members
+            'members' => array_values($members
                 ->map(fn (User $member): array => [
                     'id' => $member->id,
                     'name' => $member->name,
@@ -310,7 +310,7 @@ class PlatformOverviewRepository
                 ])
                 ->sortByDesc('reviewed')
                 ->values()
-                ->all(),
+                ->all()),
             'used' => $members->count(),
             'limit' => $agency?->agency_user_limit,
         ];
