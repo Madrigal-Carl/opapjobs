@@ -4,12 +4,18 @@ namespace App\Repositories\Agency;
 
 use App\Enums\Role;
 use App\Models\Agency;
+use App\Models\AgencyReview;
+use App\Models\Application;
+use App\Models\AuditLog;
+use App\Models\JobPost;
 use App\Models\User;
 use App\Repositories\Site\Concerns\SearchesPublicText;
 use App\Support\AgencyIndexFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class SystemAgencyRepository
 {
@@ -58,6 +64,12 @@ class SystemAgencyRepository
         return Agency::withTrashed()->whereKey($agencyId)->value('logo_path');
     }
 
+    /** Includes archived agencies. */
+    public function findWithTrashed(int $agencyId): Agency
+    {
+        return Agency::withTrashed()->findOrFail($agencyId);
+    }
+
     /** Includes archived agencies, locked for the rest of the transaction. */
     public function findForUpdate(int $agencyId): Agency
     {
@@ -71,6 +83,93 @@ class SystemAgencyRepository
     public function lockCurrent(array $agencyIds): Collection
     {
         return Agency::query()->whereKey($agencyIds)->lockForUpdate()->get();
+    }
+
+    /** Accounts with role `agency`; the admin does not use a seat. */
+    public function seatCount(int $agencyId): int
+    {
+        return User::query()->where('agency_id', $agencyId)->role(Role::Agency->value)->count();
+    }
+
+    /** @param array<string, mixed> $attributes */
+    public function create(array $attributes): Agency
+    {
+        return Agency::query()->create($attributes);
+    }
+
+    /** A new agency admin, verified, with an unusable password until they set one from the emailed link. */
+    public function createAdmin(Agency $agency, User $actor, string $name, string $email): User
+    {
+        $user = User::query()->create([
+            'name' => trim($name),
+            'email' => mb_strtolower(trim($email)),
+            'password' => Hash::make(Str::random(32)),
+            'agency_id' => $agency->id,
+            'created_by_user_id' => $actor->id,
+        ]);
+        $user->forceFill(['email_verified_at' => now()])->save();
+        $user->syncRoles([Role::Admin->value]);
+        $user->staffProfile()->create([]);
+
+        return $user;
+    }
+
+    /** One of the agency's own active, non-archived staff (role `agency`), or null. */
+    public function findAdminCandidate(int $agencyId, int $userId): ?User
+    {
+        return User::query()->whereKey($userId)->where('agency_id', $agencyId)
+            ->whereNull('suspended_at')->role(Role::Agency->value)->first();
+    }
+
+    /**
+     * Everything the Agency detail page shows besides the agency itself.
+     *
+     * @return array{admin: ?User, createdBy: ?User, staff: Collection<int, User>, posts: Collection<int, JobPost>, applicationCount: int, rating: ?float, reviews: Collection<int, AgencyReview>, activity: Collection<int, AuditLog>}
+     */
+    public function details(Agency $agency): array
+    {
+        $staff = User::query()->where('agency_id', $agency->id)->role(Role::Agency->value)
+            ->orderBy('name')->get(['id', 'name', 'email', 'suspended_at']);
+        $status = JobPost::displayStatusExpression();
+        $posts = JobPost::query()->where('agency_id', $agency->id)->notArchived()
+            ->select(['id', 'job_title', 'closing_date'])
+            ->selectRaw("{$status['sql']} as listed_status", $status['bindings'])
+            ->latest('created_at')->latest('id')->get();
+        $postIds = JobPost::query()->where('agency_id', $agency->id)->pluck('id');
+        $staffIds = User::withTrashed()->where('agency_id', $agency->id)->pluck('id');
+        $average = AgencyReview::query()->where('agency_id', $agency->id)->avg('rating');
+
+        return [
+            'admin' => $agency->admin_user_id === null ? null : User::withTrashed()->find($agency->admin_user_id),
+            'createdBy' => User::withTrashed()->find($agency->created_by_user_id),
+            'staff' => $staff,
+            'posts' => $posts,
+            'applicationCount' => Application::query()->whereIn('job_post_id', $postIds)->count(),
+            'rating' => $average === null ? null : round((float) $average, 1),
+            'reviews' => AgencyReview::query()->where('agency_id', $agency->id)->latest('created_at')->latest('id')->get(),
+            'activity' => AuditLog::query()->with('actor:id,name')
+                ->where(fn (Builder $query) => $query
+                    ->where(fn (Builder $own) => $own->where('subject_type', Agency::class)->where('subject_id', $agency->id))
+                    ->orWhere(fn (Builder $jobs) => $jobs->where('subject_type', JobPost::class)->whereIn('subject_id', $postIds))
+                    ->orWhere(fn (Builder $users) => $users->where('subject_type', User::class)->whereIn('subject_id', $staffIds)))
+                ->latest('created_at')->latest('id')->limit(50)->get(),
+        ];
+    }
+
+    /**
+     * Display names for audit subjects: job titles and user names, archived ones included.
+     *
+     * @param  Collection<int, AuditLog>  $entries
+     * @return array{job_posts: array<int, string>, users: array<int, string>}
+     */
+    public function subjectLabels(Collection $entries): array
+    {
+        $ids = fn (string $type) => $entries->where('subject_type', $type)->pluck('subject_id')->unique()->all();
+
+        return [
+            'job_posts' => JobPost::query()->whereKey($ids(JobPost::class))->pluck('job_title', 'id')->all(),
+            'users' => User::withTrashed()->whereKey($ids(User::class))->pluck('name', 'id')->all(),
+        ];
     }
 
     /** @return Builder<Agency> */

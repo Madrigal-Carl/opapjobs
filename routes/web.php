@@ -199,8 +199,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::prefix('system')
                 ->middleware('can:'.Permission::ViewSystemOverview->value)
                 ->group(function () {
-                    Route::get('agencies/new', [ViewController::class, 'systemAgenciesCreate'])->name('dashboard.system.agencies.create');
-                    Route::get('agencies/{agency}', [ViewController::class, 'systemAgenciesShow'])->name('dashboard.system.agencies.show');
+                    Route::get('agencies/new', [SystemAgencyController::class, 'create'])->name('dashboard.system.agencies.create');
+                    Route::post('agencies', [SystemAgencyController::class, 'store'])->name('dashboard.system.agencies.store');
+                    Route::get('agencies/{agency}', [SystemAgencyController::class, 'show'])->whereNumber('agency')->name('dashboard.system.agencies.show');
+                    // POST, not PUT: the form uploads a logo as multipart data.
+                    Route::post('agencies/{agency}', [SystemAgencyController::class, 'update'])->whereNumber('agency')->name('dashboard.system.agencies.update');
+                    Route::post('agencies/{agency}/verify', [SystemAgencyController::class, 'verify'])->whereNumber('agency')->name('dashboard.system.agencies.verify');
+                    Route::post('agencies/{agency}/admin', [SystemAgencyController::class, 'changeAdmin'])->whereNumber('agency')->name('dashboard.system.agencies.admin');
                     Route::get('agencies', [SystemAgencyController::class, 'index'])->name('dashboard.system.agencies');
                     Route::post('agencies/archive', [SystemAgencyController::class, 'bulkArchive'])->name('dashboard.system.agencies.bulk-archive');
                     Route::post('agencies/{agency}/suspend', [SystemAgencyController::class, 'suspend'])->whereNumber('agency')->name('dashboard.system.agencies.suspend');

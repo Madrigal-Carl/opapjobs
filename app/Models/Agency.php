@@ -10,8 +10,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
-/** @property Pathway $pathway */
+/**
+ * @property Pathway $pathway
+ * @property Carbon|null $verified_at
+ * @property Carbon|null $suspended_at
+ */
 class Agency extends Model
 {
     /** @use HasFactory<AgencyFactory> */

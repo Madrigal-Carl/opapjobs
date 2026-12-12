@@ -2,12 +2,23 @@
 
 namespace App\Services\Agency;
 
+use App\Enums\Role;
+use App\Events\StaffAccountCreated;
 use App\Models\Agency;
+use App\Models\AgencyReview;
+use App\Models\AuditLog;
+use App\Models\JobPost;
 use App\Models\User;
 use App\Repositories\Agency\SystemAgencyRepository;
 use App\Repositories\AuditLogRepository;
 use App\Support\AgencyIndexFilters;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /** The superadmin console's agency management. */
 class SystemAgencyService
@@ -48,6 +59,160 @@ class SystemAgencyService
         foreach ($this->agencies->lockCurrent($agencyIds) as $agency) {
             $this->apply($actor, $agency, 'archive', $ipAddress);
         }
+    }
+
+    /**
+     * Creates the agency and its admin, who is emailed a link to set a password.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function create(User $actor, array $attributes, string $adminName, string $adminEmail, bool $verified, bool $active, ?UploadedFile $logo, ?string $ipAddress): Agency
+    {
+        $agency = $this->agencies->create([
+            ...$attributes,
+            'verified_at' => $verified ? now() : null,
+            'suspended_at' => $active ? null : now(),
+            'created_by_user_id' => $actor->id,
+        ]);
+        $admin = $this->agencies->createAdmin($agency, $actor, $adminName, $adminEmail);
+        $agency->forceFill(['admin_user_id' => $admin->id, 'logo_path' => $logo ? $this->storeLogo($agency, $logo) : null])->save();
+
+        $this->auditLogs->recordAgencyChange($actor, 'created', $agency, ['changed' => array_keys(array_filter($attributes, fn ($value) => $value !== null))], $ipAddress);
+        StaffAccountCreated::dispatch($admin);
+
+        return $agency;
+    }
+
+    /** @param array<string, mixed> $attributes */
+    public function update(User $actor, int $agencyId, array $attributes, ?UploadedFile $logo, ?string $ipAddress): Agency
+    {
+        $agency = $this->agencies->findForUpdate($agencyId);
+        $seats = $this->agencies->seatCount($agency->id);
+
+        if ((int) $attributes['agency_user_limit'] < $seats) {
+            throw ValidationException::withMessages(['agency_user_limit' => "{$seats} staff already hold seats."]);
+        }
+
+        $agency->fill($attributes);
+        $changed = array_keys($agency->getDirty());
+        $oldLogo = $agency->logo_path;
+
+        if ($logo !== null) {
+            $agency->logo_path = $this->storeLogo($agency, $logo);
+            $changed[] = 'logo';
+        }
+
+        if ($changed === []) {
+            return $agency;
+        }
+
+        $agency->save();
+        $this->auditLogs->recordAgencyChange($actor, 'updated', $agency, ['changed' => $changed], $ipAddress);
+
+        if ($logo !== null && $oldLogo !== null) {
+            DB::afterCommit(fn () => Storage::disk('local')->delete($oldLogo));
+        }
+
+        return $agency;
+    }
+
+    public function verify(User $actor, int $agencyId, ?string $ipAddress): void
+    {
+        $agency = $this->agencies->findForUpdate($agencyId);
+
+        if ($agency->verified_at === null) {
+            $agency->forceFill(['verified_at' => now()])->save();
+            $this->auditLogs->recordAgencyChange($actor, 'verified', $agency, [], $ipAddress);
+        }
+    }
+
+    /** The new admin must be one of the agency's own active staff; the old admin becomes staff. */
+    public function changeAdmin(User $actor, int $agencyId, int $userId, ?string $ipAddress): void
+    {
+        $agency = $this->agencies->findForUpdate($agencyId);
+        $next = $this->agencies->findAdminCandidate($agency->id, $userId);
+
+        if ($next === null) {
+            throw ValidationException::withMessages(['user_id' => 'Pick an active staff member of this agency.']);
+        }
+
+        $previous = $agency->adminUser;
+        $previous?->syncRoles([Role::Agency->value]);
+        $next->syncRoles([Role::Admin->value]);
+        $agency->forceFill(['admin_user_id' => $next->id])->save();
+
+        $this->auditLogs->recordAgencyChange($actor, 'admin_changed', $agency, ['from' => $previous?->name, 'to' => $next->name], $ipAddress);
+    }
+
+    /** @return array<string, mixed> */
+    public function show(int $agencyId): array
+    {
+        $agency = $this->agencies->findWithTrashed($agencyId);
+        $details = $this->agencies->details($agency);
+        $labels = $this->agencies->subjectLabels($details['activity']);
+        $iso = fn (?\DateTimeInterface $date): ?string => $date?->format(DATE_ATOM);
+
+        return [
+            'agency' => [
+                'id' => $agency->id, 'slug' => $agency->slug, 'agencyName' => $agency->agency_name,
+                'pathway' => $agency->pathway->value, 'dmwLicenseNumber' => $agency->dmw_license_number,
+                'agencySize' => $agency->agency_size, 'headquartersCity' => $agency->headquarters_city,
+                'about' => $agency->about, 'logoUrl' => $agency->logoUrl(), 'yearEstablished' => $agency->year_established,
+                'publicPhone' => $agency->public_phone, 'publicEmail' => $agency->public_email,
+                'publicAddress' => $agency->public_address, 'facebookUrl' => $agency->facebook_url,
+                'instagramUrl' => $agency->instagram_url, 'xUrl' => $agency->x_url, 'websiteUrl' => $agency->website_url,
+                'verifiedAt' => $iso($agency->verified_at), 'agencyUserLimit' => $agency->agency_user_limit,
+                'suspendedAt' => $iso($agency->suspended_at), 'deletedAt' => $iso($agency->deleted_at),
+                'createdAt' => $iso($agency->created_at), 'updatedAt' => $iso($agency->updated_at),
+            ],
+            'admin' => $details['admin'] === null ? null : [
+                'id' => $details['admin']->id, 'name' => $details['admin']->name,
+                'email' => $details['admin']->email, 'lastActiveAt' => $iso($details['admin']->last_login_at),
+            ],
+            'createdBy' => $details['createdBy'] === null ? null : ['name' => $details['createdBy']->name],
+            'staff' => $details['staff']->map(fn (User $user): array => [
+                'id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'suspendedAt' => $iso($user->suspended_at),
+            ])->values()->all(),
+            'seatsUsed' => $this->agencies->seatCount($agency->id),
+            'posts' => $details['posts']->map(fn (JobPost $post): array => [
+                'id' => $post->id, 'jobTitle' => $post->job_title,
+                'closingDate' => $post->closing_date?->toDateString(), 'status' => (string) $post->getAttribute('listed_status'),
+            ])->values()->all(),
+            'applicationCount' => $details['applicationCount'],
+            'rating' => $details['rating'],
+            'reviews' => $details['reviews']->map(fn (AgencyReview $review): array => [
+                'id' => $review->id, 'rating' => $review->rating, 'reviewText' => $review->review_text, 'createdAt' => $iso($review->created_at),
+            ])->values()->all(),
+            'activity' => $details['activity']->map(fn (AuditLog $entry): array => [
+                'id' => $entry->id,
+                'createdAt' => $entry->created_at->toIso8601String(),
+                'subjectType' => match ($entry->subject_type) {
+                    Agency::class => 'agency',
+                    JobPost::class => 'job_post',
+                    default => 'user',
+                },
+                'text' => sprintf('%s %s %s',
+                    $entry->actor->name ?? 'Someone',
+                    str_replace('_', ' ', Str::afterLast($entry->action, '.')),
+                    match ($entry->subject_type) {
+                        Agency::class => $agency->agency_name,
+                        JobPost::class => $labels['job_posts'][$entry->subject_id] ?? 'a job post',
+                        default => $labels['users'][$entry->subject_id] ?? 'an account',
+                    },
+                ),
+            ])->values()->all(),
+        ];
+    }
+
+    private function storeLogo(Agency $agency, UploadedFile $logo): string
+    {
+        $path = Storage::disk('local')->putFile("agencies/{$agency->id}/logo", $logo);
+
+        if ($path === false) {
+            throw new RuntimeException('Could not store the agency logo.');
+        }
+
+        return $path;
     }
 
     private function apply(User $actor, Agency $agency, string $verb, ?string $ipAddress): void

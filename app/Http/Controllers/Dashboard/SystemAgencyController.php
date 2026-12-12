@@ -3,10 +3,17 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\Agency\ChangeAgencyStatusAction;
+use App\Actions\Agency\CreateSystemAgencyAction;
 use App\Actions\Agency\ListSystemAgenciesAction;
+use App\Actions\Agency\ManageAgencyAction;
+use App\Actions\Agency\ShowSystemAgencyAction;
+use App\Actions\Agency\UpdateSystemAgencyAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\BulkArchiveAgenciesRequest;
+use App\Http\Requests\Dashboard\ChangeAgencyAdminRequest;
+use App\Http\Requests\Dashboard\StoreSystemAgencyRequest;
 use App\Http\Requests\Dashboard\SystemAgencyIndexRequest;
+use App\Http\Requests\Dashboard\UpdateSystemAgencyRequest;
 use App\Http\Resources\SystemAgencyRowResource;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +40,53 @@ class SystemAgencyController extends Controller
             'filters' => $filters->toArray(),
             'kpis' => Inertia::defer(fn (): array => $list->kpis()),
         ]);
+    }
+
+    public function create(): Response
+    {
+        return Inertia::render('dashboard/system/agencies/create');
+    }
+
+    public function store(StoreSystemAgencyRequest $request, CreateSystemAgencyAction $action): RedirectResponse
+    {
+        $agency = $action->execute(
+            $request->user(),
+            $request->agencyAttributes(),
+            (string) $request->validated('admin_name'),
+            (string) $request->validated('admin_email'),
+            $request->boolean('licence_verified'),
+            $request->boolean('active_on_create', true),
+            $request->logo(),
+            $request->ip(),
+        );
+
+        return to_route('dashboard.system.agencies.show', $agency->id);
+    }
+
+    public function show(int $agency, ShowSystemAgencyAction $action): Response
+    {
+        return Inertia::render('dashboard/system/agencies/show', $action->execute($agency));
+    }
+
+    public function update(UpdateSystemAgencyRequest $request, int $agency, UpdateSystemAgencyAction $action): RedirectResponse
+    {
+        $action->execute($request->user(), $agency, $request->agencyAttributes(), $request->logo(), $request->ip());
+
+        return back();
+    }
+
+    public function verify(Request $request, int $agency, ManageAgencyAction $action): RedirectResponse
+    {
+        $action->verify($request->user(), $agency, $request->ip());
+
+        return back();
+    }
+
+    public function changeAdmin(ChangeAgencyAdminRequest $request, int $agency, ManageAgencyAction $action): RedirectResponse
+    {
+        $action->changeAdmin($request->user(), $agency, $request->integer('user_id'), $request->ip());
+
+        return back();
     }
 
     public function suspend(Request $request, int $agency, ChangeAgencyStatusAction $action): RedirectResponse

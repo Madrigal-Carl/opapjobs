@@ -59,7 +59,6 @@ $pages = [
 
     'console agencies' => ['dashboard.system.agencies', 'superadmin', 'dashboard/system/agencies/index'],
     'console new agency' => ['dashboard.system.agencies.create', 'superadmin', 'dashboard/system/agencies/create'],
-    'console agency' => ['dashboard.system.agencies.show', 'superadmin', 'dashboard/system/agencies/show', ['agency' => 'any']],
     'console accounts' => ['dashboard.system.accounts', 'superadmin', 'dashboard/system/accounts'],
     'console job posts' => ['dashboard.system.job-posts', 'superadmin', 'dashboard/system/job-posts/index'],
     'console new job post' => ['dashboard.system.job-posts.create', 'superadmin', 'dashboard/system/job-posts/create'],
@@ -85,6 +84,7 @@ $notPlainPages = [
     'dashboard.applicants.show', // needs a record: covered by ApplicantProfileTest
     'dashboard.applicants.photo', // needs a record: covered by ApplicantProfileTest
     'agencies.logo', // a file download: covered by SystemAgencyIndexTest
+    'dashboard.system.agencies.show', // needs a record: covered by SystemAgencyShowTest
     'dashboard.applications.show', // needs a record: the application flow below
     'dashboard.applications.documents', // a file download: ApplicationShowTest
     'profile.avatar', // an image: ApplicantProfileTest
@@ -153,7 +153,6 @@ test('the console detail pages receive the id from the url', function (string $r
         ->get(route($route, [$parameter => 'record-7']))
         ->assertInertia(fn (Assert $page) => $page->where($prop, 'record-7'));
 })->with([
-    'agency' => ['dashboard.system.agencies.show', 'agency', 'agencyId'],
     'job post' => ['dashboard.system.job-posts.show', 'jobPost', 'jobPostId'],
     'applicant' => ['dashboard.system.applicants.show', 'applicant', 'applicantId'],
 ]);
