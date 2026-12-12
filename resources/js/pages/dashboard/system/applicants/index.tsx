@@ -31,7 +31,6 @@ import { SystemPageHeader } from '@/components/system/system-page-header';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Select } from '@/components/ui/select';
 import { useRowSelection } from '@/hooks/use-row-selection';
 import {
     commitSystemChange,

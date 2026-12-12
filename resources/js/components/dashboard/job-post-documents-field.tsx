@@ -55,7 +55,7 @@ export function JobPostDocumentsField({
                             <span className="w-6 text-sm font-semibold text-[#5D7180]">
                                 {index + 1}.
                             </span>
-                            <span className="flex-1 text-[15px] text-[#17334B] wrap-anywhere">
+                            <span className="flex-1 text-[15px] wrap-anywhere text-[#17334B]">
                                 {document}
                             </span>
                             <button

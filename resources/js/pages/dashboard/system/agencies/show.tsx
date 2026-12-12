@@ -265,7 +265,11 @@ function FactList({
 
 /** The confirm dialog renders from whichever verb is in flight. */
 type PendingAction =
-    'suspend' | 'reactivate' | 'archive' | 'restore' | 'replace-admin';
+    | 'suspend'
+    | 'reactivate'
+    | 'archive'
+    | 'restore'
+    | 'replace-admin';
 
 type AgencyShowProps = {
     agencyId: string;

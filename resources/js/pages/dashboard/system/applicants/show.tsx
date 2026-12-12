@@ -47,7 +47,6 @@ import {
     DOCUMENT_TYPE_LABELS,
     SKILL_LEVEL_LABELS,
     type ApplicationStage,
-    type Availability,
     type SkillLevel,
 } from '@/data/system/types';
 import * as system from '@/routes/dashboard/system';

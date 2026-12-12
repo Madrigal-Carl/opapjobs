@@ -3556,7 +3556,6 @@ select.field-control {
 }
 
 @media (max-width: 1023.98px) {
-
     .apply-rail {
         position: static;
         order: 0;
@@ -3675,7 +3674,6 @@ select.field-control {
 }
 
 @media (max-width: 1023.98px) {
-
     .apply-job-facts {
         display: none;
     }
@@ -3701,7 +3699,6 @@ select.field-control {
 }
 
 @media (max-width: 639.98px) {
-
     .apply-checklist-items {
         gap: 0 12px;
     }
@@ -3716,7 +3713,6 @@ select.field-control {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
     .apply-progress::-webkit-progress-value {
         transition: none;
     }

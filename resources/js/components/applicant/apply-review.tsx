@@ -78,7 +78,8 @@ export function ReviewStep({
                                     ? (draft.answers[question.id] as string)
                                     : ((
                                           draft.answers[question.id] as
-                                              string[] | undefined
+                                              | string[]
+                                              | undefined
                                       )?.join(', ') ?? '')
                             }
                             required={question.required}

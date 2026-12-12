@@ -800,7 +800,7 @@ function OptionListsPane({ state }: { state: SystemState }) {
                                         </span>
                                         <span
                                             className={cn(
-                                                'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-normal tabular-nums text-[#5D7180]',
+                                                'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-normal text-[#5D7180] tabular-nums',
                                                 selected
                                                     ? 'bg-white'
                                                     : 'bg-[#EEF2F4]',
