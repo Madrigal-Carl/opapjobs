@@ -8,7 +8,7 @@ import {
     Layers,
     SearchX,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StatusPill } from '@/components/dashboard/badges';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import {
@@ -37,6 +37,7 @@ import type {
     UserRole,
 } from '@/data/system/types';
 import { DetailRow } from '@/components/system/detail-row';
+import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 /**
  * Audit log (§4.11).
@@ -336,12 +337,12 @@ function AuditRowMenu({
 export default function SystemAuditLog() {
     const state = useSystemState();
 
-    const [search, setSearch] = useState('');
-    const [actionFilter, setActionFilter] = useState('all');
-    const [subjectFilter, setSubjectFilter] = useState<
+    const [search, setSearch] = useUrlState('q', '');
+    const [actionFilter, setActionFilter] = useUrlState('action', 'all');
+    const [subjectFilter, setSubjectFilter] = useUrlState<
         AuditSubjectType | 'all'
-    >('all');
-    const [page, setPage] = useState(1);
+    >('subject', 'all');
+    const [page, setPage] = useUrlState('page', 1);
     const [selected, setSelected] = useState<AuditEntry | null>(null);
 
     const accountsById = useMemo(
@@ -440,9 +441,7 @@ export default function SystemAuditLog() {
         currentPage * PER_PAGE,
     );
 
-    useEffect(() => {
-        setPage(1);
-    }, [search, actionFilter, subjectFilter]);
+    useResetPageOnChange([search, actionFilter, subjectFilter], setPage);
 
     function resetFilters() {
         setSearch('');

@@ -1,6 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
 import { Bookmark, BookmarkX, Check, MapPin, Wallet } from 'lucide-react';
-import { useState } from 'react';
 import { ApplicantScope } from '@/components/applicant/applicant-scope';
 import { Button } from '@/components/ui/button';
 import { useApplications } from '@/contexts/applications-context';
@@ -17,6 +16,7 @@ import {
     type ApplicationStageValue,
 } from '@/types/dashboard-application';
 import type { ApplicantJobPost } from '@/types/public-catalog';
+import { useUrlState } from '@/hooks/use-url-state';
 
 type MyJobsTab = Exclude<ApplicationTab, 'archived'>;
 
@@ -85,7 +85,7 @@ export default function MyJobs(props: MyJobsProps) {
 }
 
 function MyJobsBody(rows: MyJobsProps) {
-    const [tab, setTab] = useState<MyJobsTab>('applied');
+    const [tab, setTab] = useUrlState<MyJobsTab>('tab', 'applied');
 
     const counts: Record<MyJobsTab, number> = {
         applied: rows.applied.length,

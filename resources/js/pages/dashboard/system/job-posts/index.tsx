@@ -13,7 +13,7 @@ import {
     RotateCcw,
     SearchX,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import {
@@ -82,6 +82,7 @@ import {
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
 import { plural } from '@/lib/format';
 import { pathwayLabel } from '@/data/system/helpers';
+import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 /**
  * Job posts, every post on the platform in one list (§8.2).
@@ -549,18 +550,16 @@ export default function SystemJobPosts() {
     const selection = useRowSelection();
     const today = todayIso();
 
-    const [q, setQ] = useState('');
-    const [status, setStatus] = useState<StatusFilter>('all');
-    const [agency, setAgency] = useState('all');
-    const [pathway, setPathway] = useState<PathwayFilter>('all');
-    const [sort, setSort] = useState<SortKey>('newest');
-    const [page, setPage] = useState(1);
+    const [q, setQ] = useUrlState('q', '');
+    const [status, setStatus] = useUrlState<StatusFilter>('status', 'all');
+    const [agency, setAgency] = useUrlState('agency', 'all');
+    const [pathway, setPathway] = useUrlState<PathwayFilter>('pathway', 'all');
+    const [sort, setSort] = useUrlState<SortKey>('sort', 'newest');
+    const [page, setPage] = useUrlState('page', 1);
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [editId, setEditId] = useState<number | null>(null);
 
-    useEffect(() => {
-        setPage(1);
-    }, [q, status, agency, pathway, sort]);
+    useResetPageOnChange([q, status, agency, pathway, sort], setPage);
 
     const rows = useMemo(() => {
         const needle = q.trim().toLowerCase();

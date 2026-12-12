@@ -11,7 +11,7 @@ import {
     ShieldCheck,
     Users,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { PathwayBadge, StatusPill } from '@/components/dashboard/badges';
@@ -57,6 +57,7 @@ import {
 } from '@/routes/dashboard/system/agencies';
 import type { Pathway } from '@/types/agency';
 import { pathwayLabel } from '@/data/system/helpers';
+import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 /**
  * Agencies, all agencies in one list (§4.4).
@@ -168,16 +169,14 @@ export default function SystemAgencies() {
     const state = useSystemState();
     const selection = useRowSelection();
 
-    const [q, setQ] = useState('');
-    const [pathway, setPathway] = useState<PathwayFilter>('all');
-    const [status, setStatus] = useState<StatusFilter>('all');
-    const [sort, setSort] = useState<SortKey>('name');
-    const [page, setPage] = useState(1);
+    const [q, setQ] = useUrlState('q', '');
+    const [pathway, setPathway] = useUrlState<PathwayFilter>('pathway', 'all');
+    const [status, setStatus] = useUrlState<StatusFilter>('status', 'all');
+    const [sort, setSort] = useUrlState<SortKey>('sort', 'name');
+    const [page, setPage] = useUrlState('page', 1);
     const [pending, setPending] = useState<PendingAction | null>(null);
 
-    useEffect(() => {
-        setPage(1);
-    }, [q, pathway, status, sort]);
+    useResetPageOnChange([q, pathway, status, sort], setPage);
 
     const rows = useMemo(() => {
         const needle = q.trim().toLowerCase();

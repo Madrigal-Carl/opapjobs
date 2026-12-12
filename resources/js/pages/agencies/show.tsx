@@ -34,6 +34,7 @@ import type {
 } from '@/types/public-catalog';
 import { StarRating } from '@/components/site/star-rating';
 import { Button } from '@/components/ui/button';
+import { useUrlState } from '@/hooks/use-url-state';
 
 type ProfileTab = 'overview' | 'jobs' | 'reviews';
 
@@ -156,10 +157,13 @@ function AgencyProfile({
     ratingSummary,
     reviews: reviewPage,
 }: Exclude<AgencyProfileProps, { agency: null }>) {
-    const [activeTab, setActiveTab] = useState<ProfileTab>('overview');
+    const [activeTab, setActiveTab] = useUrlState<ProfileTab>(
+        'tab',
+        'overview',
+    );
     const [selectedJobId, setSelectedJobId] = useState('');
     const { isSaved, toggleSaved } = useApplications();
-    const [currentPage, setCurrentPage] = useState(1);
+    const [currentPage, setCurrentPage] = useUrlState('page', 1);
     const [submittedReviews, setSubmittedReviews] = useState<LocalReview[]>([]);
     const [selectedRating, setSelectedRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);

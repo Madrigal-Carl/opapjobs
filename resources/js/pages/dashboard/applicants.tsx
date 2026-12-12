@@ -9,7 +9,7 @@ import {
     UserSearch,
     Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import {
     DataTable,
@@ -32,6 +32,7 @@ import {
 } from '@/data/selectors';
 import { cn } from '@/lib/utils';
 import { applicants } from '@/routes/dashboard';
+import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 type SortValue = 'experience' | 'name' | 'saved';
 type Applicant = ReturnType<typeof getApplicantPage>['items'][number];
@@ -40,15 +41,13 @@ const tag =
     'rounded-[5px] bg-[#EEF1F3] px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-[#3E5466]';
 
 export default function DashboardApplicants() {
-    const [keyword, setKeyword] = useState('');
-    const [availability, setAvailability] = useState('all');
-    const [sort, setSort] = useState<SortValue>('experience');
-    const [page, setPage] = useState(1);
+    const [keyword, setKeyword] = useUrlState('q', '');
+    const [availability, setAvailability] = useUrlState('availability', 'all');
+    const [sort, setSort] = useUrlState<SortValue>('sort', 'experience');
+    const [page, setPage] = useUrlState('page', 1);
     const [saved, setSaved] = useState<number[]>([]);
 
-    useEffect(() => {
-        setPage(1);
-    }, [keyword, availability, sort]);
+    useResetPageOnChange([keyword, availability, sort], setPage);
 
     const query = {
         q: keyword,

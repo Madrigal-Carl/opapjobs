@@ -10,7 +10,7 @@ import {
     Sparkles,
     Star,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
@@ -61,6 +61,7 @@ import * as system from '@/routes/dashboard/system';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
 import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import { DetailRow } from '@/components/system/detail-row';
+import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 /**
  * Reviews (§7.4): one review per applicant per Agency, in one list.
@@ -453,12 +454,12 @@ export default function SystemReviews() {
     const state = useSystemState();
     const selection = useRowSelection();
 
-    const [q, setQ] = useState('');
-    const [agency, setAgency] = useState('all');
-    const [rating, setRating] = useState('all');
-    const [status, setStatus] = useState<StatusFilter>('all');
-    const [sort, setSort] = useState<SortKey>('newest');
-    const [page, setPage] = useState(1);
+    const [q, setQ] = useUrlState('q', '');
+    const [agency, setAgency] = useUrlState('agency', 'all');
+    const [rating, setRating] = useUrlState('rating', 'all');
+    const [status, setStatus] = useUrlState<StatusFilter>('status', 'all');
+    const [sort, setSort] = useUrlState<SortKey>('sort', 'newest');
+    const [page, setPage] = useUrlState('page', 1);
     const [viewing, setViewing] = useState<AgencyReviewRecord | null>(null);
     const [editing, setEditing] = useState<AgencyReviewRecord | null>(null);
     const [pending, setPending] = useState<PendingAction | null>(null);
@@ -591,9 +592,7 @@ export default function SystemReviews() {
         };
     }, [state.reviews]);
 
-    useEffect(() => {
-        setPage(1);
-    }, [q, agency, rating, status, sort]);
+    useResetPageOnChange([q, agency, rating, status, sort], setPage);
 
     const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
     const currentPage = Math.min(page, totalPages);

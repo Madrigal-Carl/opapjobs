@@ -12,7 +12,7 @@ import {
     ShieldCheck,
     Users,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
@@ -68,6 +68,7 @@ import type {
 import * as system from '@/routes/dashboard/system';
 import { DetailRow } from '@/components/system/detail-row';
 import { plural } from '@/lib/format';
+import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 /**
  * Accounts — every person with a sign-in, and the Agency they belong to.
@@ -830,17 +831,15 @@ export default function SystemAccounts() {
     const state = useSystemState();
     const selection = useRowSelection();
 
-    const [q, setQ] = useState('');
-    const [role, setRole] = useState<RoleFilter>('all');
-    const [status, setStatus] = useState<StatusFilter>('all');
-    const [sort, setSort] = useState<SortKey>('name');
-    const [page, setPage] = useState(1);
+    const [q, setQ] = useUrlState('q', '');
+    const [role, setRole] = useUrlState<RoleFilter>('role', 'all');
+    const [status, setStatus] = useUrlState<StatusFilter>('status', 'all');
+    const [sort, setSort] = useUrlState<SortKey>('sort', 'name');
+    const [page, setPage] = useUrlState('page', 1);
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [sheet, setSheet] = useState<SheetState | null>(null);
 
-    useEffect(() => {
-        setPage(1);
-    }, [q, role, status, sort]);
+    useResetPageOnChange([q, role, status, sort], setPage);
 
     const rows = useMemo(() => {
         const needle = q.trim().toLowerCase();

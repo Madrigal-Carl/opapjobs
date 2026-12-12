@@ -74,6 +74,7 @@ import type {
 } from '@/data/system/types';
 import * as system from '@/routes/dashboard/system';
 import { cn } from '@/lib/utils';
+import { useUrlState } from '@/hooks/use-url-state';
 
 /**
  * Fields and options (§4.10).
@@ -485,8 +486,10 @@ function ArchivedOptionRow({
 
 /** Area 1: pick an option list, then edit its options inline. */
 function OptionListsPane({ state }: { state: SystemState }) {
-    const [selectedKey, setSelectedKey] =
-        useState<OptionListKey>('contract_types');
+    const [selectedKey, setSelectedKey] = useUrlState<OptionListKey>(
+        'list',
+        'contract_types',
+    );
     const [adding, setAdding] = useState(false);
     const [draftLabel, setDraftLabel] = useState('');
     const [draftError, setDraftError] = useState<string | null>(null);
@@ -1312,8 +1315,11 @@ function FormFieldsPane({
     state: SystemState;
     onAddCustomField: () => void;
 }) {
-    const [ownerFilter, setOwnerFilter] = useState<FieldOwnerFilter>('all');
-    const [q, setQ] = useState('');
+    const [ownerFilter, setOwnerFilter] = useUrlState<FieldOwnerFilter>(
+        'owner',
+        'all',
+    );
+    const [q, setQ] = useUrlState('q', '');
     const [editingId, setEditingId] = useState<string | null>(null);
 
     const rows = useMemo(() => {
@@ -2013,8 +2019,11 @@ function CustomFieldsPane({
 }) {
     const selection = useRowSelection();
 
-    const [ownerFilter, setOwnerFilter] = useState<FieldOwnerFilter>('all');
-    const [q, setQ] = useState('');
+    const [ownerFilter, setOwnerFilter] = useUrlState<FieldOwnerFilter>(
+        'owner',
+        'all',
+    );
+    const [q, setQ] = useUrlState('q', '');
     const [showArchived, setShowArchived] = useState(false);
     const [sheet, setSheet] = useState<
         { mode: 'add' } | { mode: 'edit'; field: CustomFieldRecord } | null
@@ -2424,7 +2433,7 @@ function CustomFieldsPane({
 export default function FieldsPage() {
     const state = useSystemState();
 
-    const [area, setArea] = useState<Area>('options');
+    const [area, setArea] = useUrlState<Area>('area', 'options');
     const [customFieldAddSignal, setCustomFieldAddSignal] = useState(0);
 
     const headerAction: SystemPageAction | undefined =
