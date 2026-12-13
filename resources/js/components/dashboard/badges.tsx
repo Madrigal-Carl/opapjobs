@@ -261,17 +261,6 @@ export function FeaturedBadge() {
     );
 }
 
-export function UrgentBadge() {
-    return (
-        <Badge
-            variant="outline"
-            className="border-transparent bg-destructive text-white"
-        >
-            Urgent
-        </Badge>
-    );
-}
-
 export function PostingTypeBadge({
     postingType,
     labels,

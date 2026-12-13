@@ -232,7 +232,20 @@ export function DataTable<T>({
                                     tabIndex={onRowClick ? 0 : undefined}
                                     onClick={
                                         onRowClick
-                                            ? () => onRowClick(row)
+                                            ? (event) => {
+                                                  // Links and buttons inside the row keep their own action.
+                                                  if (
+                                                      (
+                                                          event.target as HTMLElement
+                                                      ).closest(
+                                                          'a, button, input, select, textarea',
+                                                      )
+                                                  ) {
+                                                      return;
+                                                  }
+
+                                                  onRowClick(row);
+                                              }
                                             : undefined
                                     }
                                     onKeyDown={
@@ -260,7 +273,7 @@ export function DataTable<T>({
                                                     <div className="flex items-center gap-3">
                                                         <span
                                                             className={cn(
-                                                                'h-5 w-[3px] shrink-0 rounded-[2px]',
+                                                                'h-6 w-[5px] shrink-0 rounded-full',
                                                                 accentClasses[
                                                                     accent
                                                                 ],

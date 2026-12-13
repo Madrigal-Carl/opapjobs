@@ -85,6 +85,7 @@ await test('application KPIs count the entire dataset using today in local time'
 await test('application table uses server rows, pagination, stage labels and deferred KPIs', () => {
     let tableOptions;
     const filterChanges = [];
+    const visits = [];
     const filters = { q: null, stage: null, sort: 'newest', per_page: 10 };
     const serverTable = {
         values: filters,
@@ -109,12 +110,11 @@ await test('application table uses server rows, pagination, stage labels and def
                     reject: () => {},
                 }),
             },
-            '@/components/ui/dropdown-menu': {
-                DropdownMenu: ({ children }) =>
-                    jsxRuntime.jsx('div', { children }),
-                DropdownMenuTrigger: () => null,
-                DropdownMenuContent: () => null,
-                DropdownMenuItem: () => null,
+            '@inertiajs/react': {
+                router: { get: (url) => visits.push(url) },
+            },
+            '@/components/system/system-row-menu': {
+                SystemRowMenu: 'system-row-menu',
             },
             '@/hooks/use-server-table': {
                 useServerTable(options) {
@@ -216,32 +216,18 @@ await test('application table uses server rows, pagination, stage labels and def
     assert.ok(loaded[1].props.children.every((card) => !card.props.loading));
     assert.equal(loaded[1].props.children[2].props.label, 'Reviewed');
     const menu = table.renderRowActions(row);
-    const dropdown = menu.type(menu.props).props.children[0];
-    const [viewItem, proceedItem, rejectItem] = dropdown.type(dropdown.props)
-        .props.children[1].props.children;
-    assert.deepEqual(viewItem.props.children.props.href, {
-        url: '/dashboard/applications/42',
-    });
-    assert.equal(
-        viewItem.props.children.props['data-testid'],
-        'button-view-application-42',
-    );
-    assert.equal(
-        proceedItem.props['data-testid'],
-        'button-proceed-application-42',
-    );
-    assert.equal(
-        proceedItem.props.children
-            .filter((child) => typeof child === 'string')
-            .join(''),
-        'Proceed to Shortlisted',
-    );
-    assert.equal(proceedItem.props.disabled, false);
-    assert.equal(
-        rejectItem.props['data-testid'],
-        'button-reject-application-42',
-    );
-    assert.equal(rejectItem.props.variant, 'destructive');
+    const rowMenu = menu.type(menu.props).props.children[0];
+    assert.equal(rowMenu.type, 'system-row-menu');
+    const [viewItem, proceedItem, rejectItem] = rowMenu.props.actions;
+    assert.equal(viewItem.label, 'View application');
+    assert.equal(viewItem.testId, 'button-view-application-42');
+    viewItem.onSelect();
+    assert.deepEqual(visits, ['/dashboard/applications/42']);
+    assert.equal(proceedItem.testId, 'button-proceed-application-42');
+    assert.equal(proceedItem.label, 'Proceed to Shortlisted');
+    assert.equal(proceedItem.disabled, false);
+    assert.equal(rejectItem.testId, 'button-reject-application-42');
+    assert.equal(rejectItem.destructive, true);
 
     const terminalMenu = table.renderRowActions({
         ...row,
@@ -249,11 +235,9 @@ await test('application table uses server rows, pagination, stage labels and def
         next_stage: null,
         can_reject: false,
     });
-    const terminalDropdown = terminalMenu.type(terminalMenu.props).props
+    const terminalRowMenu = terminalMenu.type(terminalMenu.props).props
         .children[0];
-    const terminalItems = terminalDropdown.type(terminalDropdown.props).props
-        .children[1].props.children;
-    assert.equal(terminalItems.filter(Boolean).length, 1);
+    assert.equal(terminalRowMenu.props.actions.length, 1);
 });
 
 await test('application detail uses the server application prop and keeps hooks before the missing-application return', () => {

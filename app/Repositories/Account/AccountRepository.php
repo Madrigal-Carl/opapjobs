@@ -70,7 +70,7 @@ class AccountRepository
     {
         return User::query()
             ->where('agency_id', $agencyId)
-            ->role(Role::Agency->value)
+            ->role(Role::seatHolders())
             ->whereNull('deleted_at')
             ->count();
     }

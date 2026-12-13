@@ -54,7 +54,7 @@ test('shows the agency with its admin, staff, posts, reviews and activity', func
             ->where('agency.logoUrl', null)
             ->where('admin.name', 'Rosa Reyes')
             ->has('staff', 2)
-            ->where('seatsUsed', 2)
+            ->where('seatsUsed', 3)
             ->has('posts', 1)
             ->where('posts.0.jobTitle', 'Welder')
             ->where('posts.0.status', 'active')
@@ -80,7 +80,7 @@ test('updates the fields and writes an audit row listing the changed fields', fu
 
     $this->actingAs($this->superadmin)->post(route('dashboard.system.agencies.update', $agency->id), agencyEditPayload($agency, [
         'agency_name' => 'Renamed Agency', 'about' => 'New about text.',
-    ]))->assertRedirect();
+    ]))->assertRedirect(route('dashboard.system.agencies.show', $agency->id));
 
     expect($agency->fresh()->agency_name)->toBe('Renamed Agency')
         ->and($agency->fresh()->about)->toBe('New about text.')
@@ -93,8 +93,8 @@ test('rejects a seat limit below the seats in use', function () {
     User::factory()->count(3)->agency()->forAgency($agency)->create();
 
     $this->actingAs($this->superadmin)->post(route('dashboard.system.agencies.update', $agency->id), agencyEditPayload($agency, [
-        'agency_user_limit' => 2,
-    ]))->assertSessionHasErrors(['agency_user_limit' => '3 staff already hold seats.']);
+        'agency_user_limit' => 3,
+    ]))->assertSessionHasErrors(['agency_user_limit' => '4 seats are already in use, including the admin.']);
 });
 
 test('keeps its own slug and licence without a uniqueness error', function () {
@@ -164,4 +164,24 @@ test('agency admins cannot edit an agency', function () {
     $this->actingAs($admin)->post(route('dashboard.system.agencies.update', $agency->id), agencyEditPayload($agency, ['agency_name' => 'Hijacked']))
         ->assertForbidden();
     expect($agency->fresh()->agency_name)->not->toBe('Hijacked');
+});
+
+test('the edit page opens the add agency form filled in', function () {
+    [$agency] = agencyWithAdmin(['agency_user_limit' => 6]);
+    User::factory()->count(2)->agency()->forAgency($agency)->create();
+    JobPost::factory()->forPoster(User::factory()->agency()->forAgency($agency)->create())->create();
+
+    $this->actingAs($this->superadmin)->get(route('dashboard.system.agencies.edit', $agency->id))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('dashboard/system/agencies/create')
+            ->where('agency.id', $agency->id)
+            ->where('agency.agencyName', $agency->agency_name)
+            ->where('seatsUsed', 4)
+            ->where('pathwayLocked', true));
+});
+
+test('agency admins cannot open the edit page', function () {
+    [$agency, $admin] = agencyWithAdmin();
+
+    $this->actingAs($admin)->get(route('dashboard.system.agencies.edit', $agency->id))->assertForbidden();
 });

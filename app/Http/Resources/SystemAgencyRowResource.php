@@ -25,6 +25,8 @@ class SystemAgencyRowResource extends JsonResource
             'staff' => (int) $this->getAttribute('seats_used'),
             'seats' => $this->agency_user_limit,
             'posts' => (int) $this->getAttribute('posts_count'),
+            'rating' => ($average = $this->getAttribute('reviews_avg_rating')) === null ? null : round((float) $average, 1),
+            'reviewCount' => (int) $this->getAttribute('reviews_count'),
             'logoUrl' => $this->logoUrl(),
             'createdAt' => $this->created_at?->toIso8601String(),
         ];

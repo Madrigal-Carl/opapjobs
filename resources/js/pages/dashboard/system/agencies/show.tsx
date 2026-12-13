@@ -1,6 +1,7 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import {
     Archive,
+    ArrowLeftRight,
     ArchiveRestore,
     BriefcaseBusiness,
     CalendarDays,
@@ -24,20 +25,19 @@ import type { StatusPillTone } from '@/components/dashboard/badges';
 import { PathwayBadge, StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { SystemPage } from '@/components/system/system-page';
-import { ConfirmDialog } from '@/components/system/confirm-dialog';
+import { DashboardPage } from '@/components/dashboard/page';
 import {
-    EntitySheet,
-    SheetSaveActions,
-} from '@/components/system/entity-sheet';
-import { TextAreaField, TextField } from '@/components/system/form-text-field';
-import { LockedField } from '@/components/system/locked-field';
+    ModalConsequences,
+    ModalField,
+    ModalPerson,
+    modalSelectClasses,
+} from '@/components/modal';
+import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { SeatMeter } from '@/components/system/seat-meter';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { SystemTabs } from '@/components/system/system-tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -45,14 +45,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import { DISPLAY_STATUS_LABELS } from '@/data/system/selectors';
 import { AgencyLogo } from '@/components/site/agency-logo';
-import { AgencyLogoField } from '@/components/system/agency-logo-field';
 import type { JobPostDisplayStatus } from '@/types/job-post';
 import type {
     AgencyStatus,
-    SystemAgency,
     SystemAgencyShowProps,
 } from '@/types/system-agency';
 import { cn } from '@/lib/utils';
@@ -64,16 +61,15 @@ import {
     reactivate as reactivateRoute,
     restore as restoreRoute,
     suspend as suspendRoute,
-    update as updateRoute,
+    edit as editRoute,
     verify as verifyRoute,
 } from '@/routes/dashboard/system/agencies';
-import type { Pathway } from '@/types/agency';
 import {
     PageHeaderMeta,
     PageHeaderTile,
 } from '@/components/dashboard/page-header';
-import { SystemPageHeader } from '@/components/system/system-page-header';
-import { isSlug, looksLikeUrl, slugInput, withScheme } from '@/lib/format';
+import { PageHeader } from '@/components/dashboard/page-header';
+import { withScheme } from '@/lib/format';
 import { getNameInitials } from '@/lib/name-initials';
 
 /**
@@ -87,8 +83,6 @@ import { getNameInitials } from '@/lib/name-initials';
  * A refresh loses the in-memory store, so an id that no longer resolves gets
  * a real "not found" rather than an empty page.
  */
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const STATUS_LABELS: Record<AgencyStatus, string> = {
     active: 'Active',
@@ -252,27 +246,6 @@ type PendingAction =
     | 'restore'
     | 'replace-admin';
 
-type EditDraft = {
-    agencyName: string;
-    slug: string;
-    pathway: Pathway;
-    dmwLicenseNumber: string;
-    headquartersCity: string;
-    yearEstablished: string;
-    agencySize: string;
-    about: string;
-    publicEmail: string;
-    publicPhone: string;
-    publicAddress: string;
-    websiteUrl: string;
-    facebookUrl: string;
-    instagramUrl: string;
-    xUrl: string;
-    agencyUserLimit: string;
-};
-
-type EditErrors = Partial<Record<keyof EditDraft, string>>;
-
 function formatDate(value: string | null): string {
     if (value === null) {
         return '—';
@@ -284,115 +257,6 @@ function formatDate(value: string | null): string {
         day: 'numeric',
     });
 }
-
-function toDraft(agency: SystemAgency): EditDraft {
-    return {
-        agencyName: agency.agencyName,
-        slug: agency.slug,
-        pathway: agency.pathway,
-        dmwLicenseNumber: agency.dmwLicenseNumber,
-        headquartersCity: agency.headquartersCity,
-        yearEstablished:
-            agency.yearEstablished === null
-                ? ''
-                : String(agency.yearEstablished),
-        agencySize: agency.agencySize ?? '',
-        about: agency.about ?? '',
-        publicEmail: agency.publicEmail ?? '',
-        publicPhone: agency.publicPhone ?? '',
-        publicAddress: agency.publicAddress ?? '',
-        websiteUrl: agency.websiteUrl ?? '',
-        facebookUrl: agency.facebookUrl ?? '',
-        instagramUrl: agency.instagramUrl ?? '',
-        xUrl: agency.xUrl ?? '',
-        agencyUserLimit: String(agency.agencyUserLimit),
-    };
-}
-
-/** Format checks only; the server owns uniqueness and reports it per field. */
-function validateDraft(draft: EditDraft): EditErrors {
-    const errors: EditErrors = {};
-
-    if (draft.agencyName.trim() === '') {
-        errors.agencyName = 'Enter the Agency name.';
-    }
-
-    if (draft.slug.trim() === '') {
-        errors.slug = 'Enter a slug.';
-    } else if (!isSlug(draft.slug.trim())) {
-        errors.slug =
-            'Use lowercase letters, numbers and single hyphens, e.g. kalinaw-staffing.';
-    }
-
-    if (draft.dmwLicenseNumber.trim() === '') {
-        errors.dmwLicenseNumber = 'Enter the DMW licence number.';
-    }
-
-    if (draft.headquartersCity.trim() === '') {
-        errors.headquartersCity = 'Enter the city the Agency is based in.';
-    }
-
-    if (
-        draft.yearEstablished.trim() !== '' &&
-        !/^\d{4}$/.test(draft.yearEstablished.trim())
-    ) {
-        errors.yearEstablished = 'Enter a four-digit year, e.g. 2009.';
-    }
-
-    if (
-        draft.publicEmail.trim() !== '' &&
-        !EMAIL_PATTERN.test(draft.publicEmail.trim())
-    ) {
-        errors.publicEmail = 'Enter a valid email address, or leave it empty.';
-    }
-
-    for (const [key, label] of [
-        ['websiteUrl', 'Website'],
-        ['facebookUrl', 'Facebook'],
-        ['instagramUrl', 'Instagram'],
-        ['xUrl', 'X'],
-    ] as const) {
-        if (draft[key] !== '' && !looksLikeUrl(draft[key])) {
-            errors[key] = `Enter a full ${label} address, or leave it empty.`;
-        }
-    }
-
-    if (draft.about.length > 20_000) {
-        errors.about = 'Keep the description under 20,000 characters.';
-    }
-
-    const limit = Number(draft.agencyUserLimit);
-
-    if (
-        draft.agencyUserLimit.trim() === '' ||
-        !Number.isInteger(limit) ||
-        limit < 1
-    ) {
-        errors.agencyUserLimit = 'Enter a whole number of seats, at least 1.';
-    }
-
-    return errors;
-}
-
-/** The editable fields, compared to the record to enable Save. */
-const EDIT_FIELDS: { key: keyof EditDraft; label: string }[] = [
-    { key: 'agencyName', label: 'Agency name' },
-    { key: 'slug', label: 'Slug' },
-    { key: 'pathway', label: 'Pathway' },
-    { key: 'dmwLicenseNumber', label: 'DMW licence' },
-    { key: 'headquartersCity', label: 'City' },
-    { key: 'yearEstablished', label: 'Year established' },
-    { key: 'agencySize', label: 'Size' },
-    { key: 'about', label: 'About' },
-    { key: 'publicEmail', label: 'Public email' },
-    { key: 'publicPhone', label: 'Public phone' },
-    { key: 'publicAddress', label: 'Public address' },
-    { key: 'websiteUrl', label: 'Website' },
-    { key: 'facebookUrl', label: 'Facebook' },
-    { key: 'instagramUrl', label: 'Instagram' },
-    { key: 'xUrl', label: 'X' },
-    { key: 'agencyUserLimit', label: 'Staff seats' },
-];
 
 function SectionTabs({
     value,
@@ -429,11 +293,6 @@ export default function SystemAgencyShow({
     activity,
 }: SystemAgencyShowProps) {
     const [tab, setTab] = useState<TabId>('overview');
-    const [editOpen, setEditOpen] = useState(false);
-    const [draft, setDraft] = useState<EditDraft | null>(null);
-    const [errors, setErrors] = useState<EditErrors>({});
-    const [logo, setLogo] = useState<File | null>(null);
-    const [logoError, setLogoError] = useState<string | undefined>();
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [replacementId, setReplacementId] = useState('');
     const [saving, setSaving] = useState(false);
@@ -455,7 +314,6 @@ export default function SystemAgencyShow({
         : record.suspendedAt
           ? 'suspended'
           : 'active';
-    const pathwayLocked = posts.length > 0;
     const openPosts = posts.filter((post) => post.status === 'active');
     const weekAhead = new Date(Date.now() + 7 * 86_400_000)
         .toISOString()
@@ -538,88 +396,6 @@ export default function SystemAgencyShow({
         );
     }
 
-    function openEdit() {
-        setDraft(toDraft(record));
-        setErrors({});
-        setLogo(null);
-        setLogoError(undefined);
-        setEditOpen(true);
-    }
-
-    function update(key: keyof EditDraft, value: string) {
-        setDraft((current) =>
-            current ? { ...current, [key]: value } : current,
-        );
-        setErrors((current) =>
-            current[key] === undefined
-                ? current
-                : { ...current, [key]: undefined },
-        );
-    }
-
-    function saveEdit() {
-        if (!draft) {
-            return;
-        }
-
-        const found = validateDraft(draft);
-
-        if (Object.keys(found).length > 0) {
-            setErrors(found);
-            return;
-        }
-
-        const url = (value: string) =>
-            value.trim() === '' ? null : withScheme(value);
-
-        post(
-            updateRoute(record.id).url,
-            {
-                agency_name: draft.agencyName.trim(),
-                slug: draft.slug.trim(),
-                pathway: draft.pathway,
-                dmw_license_number: draft.dmwLicenseNumber.trim(),
-                headquarters_city: draft.headquartersCity.trim(),
-                year_established: draft.yearEstablished.trim() || null,
-                agency_size: draft.agencySize.trim() || null,
-                about: draft.about.trim() || null,
-                public_email: draft.publicEmail.trim() || null,
-                public_phone: draft.publicPhone.trim() || null,
-                public_address: draft.publicAddress.trim() || null,
-                website_url: url(draft.websiteUrl),
-                facebook_url: url(draft.facebookUrl),
-                instagram_url: url(draft.instagramUrl),
-                x_url: url(draft.xUrl),
-                agency_user_limit: draft.agencyUserLimit.trim(),
-                logo,
-            },
-            `Changes to “${record.agencyName}” saved.`,
-            {
-                forceFormData: true,
-                onDone: () => setEditOpen(false),
-                onFail: (serverErrors) => {
-                    const mapped: EditErrors = {};
-
-                    for (const [key, message] of Object.entries(serverErrors)) {
-                        const draftKey = key.replace(
-                            /_([a-z])/g,
-                            (_, letter: string) => letter.toUpperCase(),
-                        ) as keyof EditDraft;
-                        mapped[draftKey] = message;
-                    }
-
-                    setErrors(mapped);
-                    setLogoError(serverErrors.logo);
-
-                    // Pathway is a toggle with no message slot of its own.
-                    if (serverErrors.pathway) {
-                        toast.error(serverErrors.pathway);
-                    }
-                },
-            },
-        );
-    }
-
     function confirmPending() {
         if (!pending) {
             return;
@@ -674,11 +450,12 @@ export default function SystemAgencyShow({
         if (pending === 'replace-admin') {
             return {
                 title: 'Replace this Agency’s admin?',
-                description: `${admin?.name ?? 'The current admin'} moves onto a staff seat.`,
+                description:
+                    'The two accounts swap roles. Nobody loses access.',
                 consequences: [
                     'An Agency has exactly one admin, so the two accounts swap roles.',
-                    `${admin?.name ?? 'The current admin'} keeps their account and stays on this Agency's team.`,
-                    `Staff seats stay at ${seatsUsed} of ${record.agencyUserLimit} — one seat is handed over, not added, because the admin seat is not counted.`,
+                    `${admin?.name ?? 'The current admin'} keeps their account and stays on this Agency’s team.`,
+                    `Seats stay at ${seatsUsed} of ${record.agencyUserLimit}; the admin uses one, like every staff member.`,
                 ],
                 confirmLabel: 'Replace admin',
                 destructive: false,
@@ -696,8 +473,9 @@ export default function SystemAgencyShow({
                     `${posts.length} job posts keep the status they already have.`,
                     'You can reactivate it at any time.',
                 ],
-                confirmLabel: 'Suspend',
-                destructive: true,
+                confirmLabel: 'Suspend agency',
+                pause: true,
+                destructive: false,
                 testId: 'confirm-agency-suspend',
             };
         }
@@ -725,7 +503,7 @@ export default function SystemAgencyShow({
                     'Its staff can’t post or edit jobs while it is archived.',
                     'Restore it at any time.',
                 ],
-                confirmLabel: 'Archive',
+                confirmLabel: 'Archive agency',
                 destructive: true,
                 testId: 'confirm-agency-archive',
             };
@@ -746,20 +524,12 @@ export default function SystemAgencyShow({
 
     const copy = pendingCopy();
 
-    /** Nothing to save until a field actually differs from the record. */
-    const draftDirty =
-        logo !== null ||
-        (draft !== null &&
-            EDIT_FIELDS.some(
-                (field) => draft[field.key] !== toDraft(record)[field.key],
-            ));
-
     return (
         <>
             <Head title={record.agencyName} />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     leading={
                         record.logoUrl ? (
                             <AgencyLogo
@@ -820,15 +590,17 @@ export default function SystemAgencyShow({
                                     aria-hidden="true"
                                 />
                             </a>
-                            <Button
-                                variant="secondary"
-                                size="md"
-                                type="button"
-                                onClick={openEdit}
-                                data-testid="button-agency-edit"
-                            >
-                                <Pencil className="size-4" aria-hidden="true" />
-                                Edit
+                            <Button asChild variant="secondary" size="md">
+                                <Link
+                                    href={editRoute(record.id)}
+                                    data-testid="button-agency-edit"
+                                >
+                                    <Pencil
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    Edit
+                                </Link>
                             </Button>
                             <SystemRowMenu
                                 triggerClassName="size-12 rounded-lg border border-[#DBE3E5] bg-white"
@@ -911,7 +683,7 @@ export default function SystemAgencyShow({
                     <KpiCard
                         label="Staff seats"
                         value={`${seatsUsed} / ${record.agencyUserLimit}`}
-                        caption="Admin not counted"
+                        caption="Admin included"
                         icon={Users}
                         tone="teal"
                         data-testid="kpi-agency-seats"
@@ -1276,7 +1048,7 @@ export default function SystemAgencyShow({
                                                 <>
                                                     {record.agencyUserLimit}{' '}
                                                     <span className="text-sm text-[#5D7180]">
-                                                        · admin not counted
+                                                        · admin included
                                                     </span>
                                                 </>
                                             ),
@@ -1371,11 +1143,14 @@ export default function SystemAgencyShow({
                                     </p>
                                 )}
                                 <p className="mt-3 text-xs text-[var(--slate)]">
-                                    The admin seat is not counted towards{' '}
-                                    {record.agencyUserLimit}, so{' '}
-                                    {record.agencyUserLimit - seatsUsed} of{' '}
-                                    {record.agencyUserLimit} staff seats remain
-                                    for the team.
+                                    The admin uses one of the{' '}
+                                    {record.agencyUserLimit} seats, so{' '}
+                                    {Math.max(
+                                        0,
+                                        record.agencyUserLimit - seatsUsed,
+                                    )}{' '}
+                                    of {record.agencyUserLimit} seats remain for
+                                    the team.
                                 </p>
                             </CardContent>
                         </Card>
@@ -1540,217 +1315,7 @@ export default function SystemAgencyShow({
                         </Card>
                     </div>
                 )}
-            </SystemPage>
-
-            {draft && (
-                <EntitySheet
-                    open={editOpen}
-                    onOpenChange={setEditOpen}
-                    title="Edit agency"
-                    description="What applicants see, and how many staff seats the Agency holds."
-                    data-testid="sheet-agency-edit"
-                    footer={
-                        <SheetSaveActions
-                            onCancel={() => setEditOpen(false)}
-                            onSave={saveEdit}
-                            saveLabel="Save changes"
-                            saveDisabled={!draftDirty || saving}
-                            data-testid="sheet-save-agency"
-                        />
-                    }
-                >
-                    <AgencyLogoField
-                        currentUrl={record.logoUrl}
-                        initials={getNameInitials(record.agencyName)}
-                        file={logo}
-                        onChange={(file) => {
-                            setLogo(file);
-                            setLogoError(undefined);
-                        }}
-                        error={logoError}
-                    />
-                    <TextField
-                        id="edit-agency-name"
-                        label="Agency name"
-                        required
-                        value={draft.agencyName}
-                        onChange={(value) => update('agencyName', value)}
-                        error={errors.agencyName}
-                        data-testid="input-edit-agency-name"
-                    />
-                    <TextField
-                        id="edit-agency-slug"
-                        label="Slug"
-                        required
-                        value={draft.slug}
-                        onChange={(value) => {
-                            setDraft((current) =>
-                                current
-                                    ? { ...current, slug: slugInput(value) }
-                                    : current,
-                            );
-                            setErrors((current) => ({
-                                ...current,
-                                slug: undefined,
-                            }));
-                        }}
-                        error={errors.slug}
-                        data-testid="input-edit-agency-slug"
-                    />
-
-                    {pathwayLocked ? (
-                        <LockedField
-                            label="Pathway"
-                            value={<PathwayBadge pathway={record.pathway} />}
-                            reason={`Locked while this Agency has ${posts.length} job posts, because each one uses a subcategory of a single pathway. Archive its job posts to change it.`}
-                            data-testid="locked-agency-pathway"
-                        />
-                    ) : (
-                        <div className="flex flex-col gap-2">
-                            <span className="text-sm font-medium text-[var(--navy)]">
-                                Pathway
-                            </span>
-                            <SegmentedControl<Pathway>
-                                value={draft.pathway}
-                                onValueChange={(value) => {
-                                    setDraft((current) =>
-                                        current
-                                            ? { ...current, pathway: value }
-                                            : current,
-                                    );
-                                }}
-                                options={[
-                                    {
-                                        value: 'landbased',
-                                        label: 'Land-based',
-                                    },
-                                    { value: 'seabased', label: 'Sea-based' },
-                                ]}
-                                aria-label="Pathway"
-                                data-testid="segmented-edit-agency-pathway"
-                            />
-                            <p className="text-xs text-[var(--slate)]">
-                                Pathway locks once the Agency has job posts,
-                                because each post is filed under one pathway.
-                            </p>
-                        </div>
-                    )}
-
-                    <TextField
-                        id="edit-agency-licence"
-                        label="DMW licence number"
-                        required
-                        value={draft.dmwLicenseNumber}
-                        onChange={(value) => update('dmwLicenseNumber', value)}
-                        error={errors.dmwLicenseNumber}
-                        data-testid="input-edit-agency-licence"
-                    />
-                    <TextField
-                        id="edit-agency-city"
-                        label="Headquarters city"
-                        required
-                        value={draft.headquartersCity}
-                        onChange={(value) => update('headquartersCity', value)}
-                        error={errors.headquartersCity}
-                        data-testid="input-edit-agency-city"
-                    />
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        <TextField
-                            id="edit-agency-established"
-                            label="Year established"
-                            inputMode="numeric"
-                            value={draft.yearEstablished}
-                            onChange={(value) =>
-                                update('yearEstablished', value)
-                            }
-                            error={errors.yearEstablished}
-                        />
-                        <TextField
-                            id="edit-agency-size"
-                            label="Agency size"
-                            value={draft.agencySize}
-                            onChange={(value) => update('agencySize', value)}
-                            hint="Free text."
-                            error={errors.agencySize}
-                        />
-                    </div>
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        <TextField
-                            id="edit-agency-email"
-                            label="Public email"
-                            type="email"
-                            value={draft.publicEmail}
-                            onChange={(value) => update('publicEmail', value)}
-                            error={errors.publicEmail}
-                        />
-                        <TextField
-                            id="edit-agency-phone"
-                            label="Public phone"
-                            value={draft.publicPhone}
-                            onChange={(value) => update('publicPhone', value)}
-                            error={errors.publicPhone}
-                        />
-                    </div>
-                    <TextField
-                        id="edit-agency-address"
-                        label="Public address"
-                        value={draft.publicAddress}
-                        onChange={(value) => update('publicAddress', value)}
-                        error={errors.publicAddress}
-                    />
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        <TextField
-                            id="edit-agency-website"
-                            label="Website"
-                            value={draft.websiteUrl}
-                            onChange={(value) => update('websiteUrl', value)}
-                            error={errors.websiteUrl}
-                        />
-                        <TextField
-                            id="edit-agency-facebook"
-                            label="Facebook"
-                            value={draft.facebookUrl}
-                            onChange={(value) => update('facebookUrl', value)}
-                            error={errors.facebookUrl}
-                        />
-                        <TextField
-                            id="edit-agency-instagram"
-                            label="Instagram"
-                            value={draft.instagramUrl}
-                            onChange={(value) => update('instagramUrl', value)}
-                            error={errors.instagramUrl}
-                        />
-                        <TextField
-                            id="edit-agency-x"
-                            label="X"
-                            value={draft.xUrl}
-                            onChange={(value) => update('xUrl', value)}
-                            error={errors.xUrl}
-                        />
-                    </div>
-                    <TextAreaField
-                        id="edit-agency-about"
-                        label="About"
-                        value={draft.about}
-                        onChange={(value) => update('about', value)}
-                        error={errors.about}
-                        maxLength={20_000}
-                        hint="Plain text."
-                        data-testid="input-edit-agency-about"
-                    />
-                    <TextField
-                        id="edit-agency-seats"
-                        label="Staff seats"
-                        required
-                        inputMode="numeric"
-                        value={draft.agencyUserLimit}
-                        onChange={(value) => update('agencyUserLimit', value)}
-                        error={errors.agencyUserLimit}
-                        hint="The admin does not use a seat."
-                        data-testid="input-edit-agency-seats"
-                    />
-                </EntitySheet>
-            )}
+            </DashboardPage>
 
             {pending && (
                 <ConfirmDialog
@@ -1762,40 +1327,72 @@ export default function SystemAgencyShow({
                     }}
                     title={copy.title}
                     description={copy.description}
-                    consequences={copy.consequences}
+                    consequences={
+                        pending === 'replace-admin'
+                            ? undefined
+                            : copy.consequences
+                    }
                     confirmLabel={copy.confirmLabel}
                     destructive={copy.destructive}
+                    pause={copy.pause}
+                    tone={pending === 'replace-admin' ? 'navy' : undefined}
+                    icon={
+                        pending === 'replace-admin' ? ArrowLeftRight : undefined
+                    }
+                    width={pending === 'replace-admin' ? 560 : 520}
                     data-testid={copy.testId}
                     onConfirm={confirmPending}
                     busy={saving}
                 >
                     {pending === 'replace-admin' && (
-                        <div className="flex flex-col gap-2">
-                            <Label htmlFor="replace-admin-select">
-                                Promote a staff account
-                            </Label>
-                            <Select
-                                value={replacementId}
-                                onValueChange={setReplacementId}
-                            >
-                                <SelectTrigger
-                                    id="replace-admin-select"
-                                    data-testid="select-replace-admin"
+                        <>
+                            <div className="flex flex-col gap-2.5">
+                                <ModalPerson
+                                    name={admin?.name ?? 'No admin yet'}
+                                    subtitle="Current admin · moves onto a staff seat"
+                                />
+                                <div className="flex justify-center text-[#5D7180]">
+                                    <ArrowLeftRight
+                                        className="size-[22px]"
+                                        aria-hidden="true"
+                                    />
+                                </div>
+                                <ModalField
+                                    label="New admin"
+                                    htmlFor="replace-admin-select"
+                                    hint="Only active staff on this Agency can be promoted."
                                 >
-                                    <SelectValue placeholder="Choose a staff account" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {adminCandidates.map((account) => (
-                                        <SelectItem
-                                            key={account.id}
-                                            value={String(account.id)}
+                                    <Select
+                                        value={replacementId}
+                                        onValueChange={setReplacementId}
+                                    >
+                                        <SelectTrigger
+                                            id="replace-admin-select"
+                                            data-testid="select-replace-admin"
+                                            className={modalSelectClasses}
                                         >
-                                            {account.name} — {account.email}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                                            <SelectValue placeholder="Choose a staff account" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {adminCandidates.map((account) => (
+                                                <SelectItem
+                                                    key={account.id}
+                                                    value={String(account.id)}
+                                                >
+                                                    {account.name} —{' '}
+                                                    {account.email}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </ModalField>
+                            </div>
+                            <ModalConsequences
+                                caption="Good to know"
+                                marker="info"
+                                items={copy.consequences}
+                            />
+                        </>
                     )}
                 </ConfirmDialog>
             )}

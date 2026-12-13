@@ -1,8 +1,8 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
-import InputError from '@/components/input-error';
+import { CalendarX, UserX } from 'lucide-react';
+import { ModalField, modalTextareaClasses } from '@/components/modal';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { status as statusRoute } from '@/routes/dashboard/interviews';
 
@@ -43,19 +43,26 @@ export const INTERVIEW_CANCEL_REASON_MAX = 500;
 
 const CONFIRM_COPY: Record<
     Exclude<InterviewOutcome, 'attended'>,
-    { title: string; description: (name: string) => string; label: string }
+    {
+        title: string;
+        description: (name: string) => string;
+        label: string;
+        cancelLabel: string;
+    }
 > = {
     cancelled: {
         title: 'Cancel this interview?',
         description: (name) =>
-            `${name} will be emailed that the interview is cancelled, with your reason. To set a new time, use Reschedule instead.`,
+            `${name} is emailed that the interview is cancelled, with your reason. To set a new time, use Reschedule instead.`,
         label: 'Cancel interview',
+        cancelLabel: 'Keep interview',
     },
     not_attended: {
         title: 'Mark as not attended?',
         description: (name) =>
             `${name} will be emailed that they missed the interview and asked to contact the agency.`,
         label: 'Mark not attended',
+        cancelLabel: 'Cancel',
     },
 };
 
@@ -101,8 +108,11 @@ export function InterviewOutcomeDialog({
             title={copy.title}
             description={copy.description(applicantName)}
             confirmLabel={copy.label}
-            cancelLabel="Keep as scheduled"
-            destructive
+            cancelLabel={copy.cancelLabel}
+            destructive={cancelling}
+            tone={cancelling ? 'red' : 'amber'}
+            icon={cancelling ? CalendarX : UserX}
+            width={cancelling ? 540 : 520}
             busy={busy}
             onConfirm={() => {
                 if (!cancelling) {
@@ -120,8 +130,15 @@ export function InterviewOutcomeDialog({
             data-testid={`dialog-interview-${outcome ?? 'closed'}-${interviewId}`}
         >
             {cancelling && (
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor={fieldId}>Reason</Label>
+                <ModalField
+                    label="Reason"
+                    htmlFor={fieldId}
+                    error={
+                        missingReason
+                            ? `Enter a reason so ${applicantName.split(' ')[0]} knows why.`
+                            : reasonError
+                    }
+                >
                     <Textarea
                         id={fieldId}
                         value={reason}
@@ -132,17 +149,11 @@ export function InterviewOutcomeDialog({
                             setReason(event.target.value);
                             setMissingReason(false);
                         }}
-                        placeholder="Why is this interview cancelled? The applicant will see this in the email."
+                        placeholder="The applicant will see this in the email."
+                        className={modalTextareaClasses}
                         data-testid={`input-interview-cancel-reason-${interviewId}`}
                     />
-                    <InputError
-                        message={
-                            missingReason
-                                ? 'Enter why the interview is cancelled.'
-                                : reasonError
-                        }
-                    />
-                </div>
+                </ModalField>
             )}
         </ConfirmDialog>
     );

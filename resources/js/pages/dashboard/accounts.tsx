@@ -1,8 +1,9 @@
 import { Head, router } from '@inertiajs/react';
+import { SystemRowMenu } from '@/components/system/system-row-menu';
 import {
     BriefcaseBusiness,
     Eye,
-    MoreHorizontal,
+    Pause,
     Pencil,
     SearchX,
     Trash2,
@@ -11,7 +12,7 @@ import {
     Users,
     UserX,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { AccountStatusBadge } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
@@ -19,7 +20,6 @@ import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { StaffFormDialog } from '@/components/dashboard/accounts/staff-form-dialog';
 import { StaffViewDialog } from '@/components/dashboard/accounts/staff-view-dialog';
-import { Button } from '@/components/ui/button';
 import {
     DataTable,
     DataTableField,
@@ -29,21 +29,7 @@ import {
     DataTableToolbar,
     type Column,
 } from '@/components/dashboard/data-table';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { Switch } from '@/components/ui/switch';
 import { useServerTable } from '@/hooks/use-server-table';
 import { accounts as accountsRoute } from '@/routes/dashboard';
@@ -131,51 +117,37 @@ function AccountRowMenu({
     onEdit: (account: Account) => void;
     onRemove: (account: Account) => void;
 }) {
-    const trigger = useRef<HTMLButtonElement>(null);
-
     if (!canManage) {
         return null;
     }
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    ref={trigger}
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Actions for ${account.fullName}`}
-                    data-testid={`button-staff-actions-${account.id}`}
-                >
-                    <MoreHorizontal className="size-4" aria-hidden="true" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-                align="end"
-                onCloseAutoFocus={(event) => {
-                    event.preventDefault();
-                    trigger.current?.focus();
-                }}
-            >
-                <DropdownMenuItem onSelect={() => onView(account)}>
-                    <Eye className="size-4" aria-hidden="true" />
-                    View
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onEdit(account)}>
-                    <Pencil className="size-4" aria-hidden="true" />
-                    Edit
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() => onRemove(account)}
-                    data-testid={`button-remove-staff-${account.id}`}
-                >
-                    <Trash2 aria-hidden="true" />
-                    Remove
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <SystemRowMenu
+            label={`Actions for ${account.fullName}`}
+            testId={`button-staff-actions-${account.id}`}
+            actions={[
+                {
+                    label: 'View details',
+                    icon: Eye,
+                    testId: `button-view-staff-${account.id}`,
+                    onSelect: () => onView(account),
+                },
+                {
+                    label: 'Edit staff',
+                    icon: Pencil,
+                    testId: `button-edit-staff-${account.id}`,
+                    onSelect: () => onEdit(account),
+                },
+                {
+                    label: 'Remove staff',
+                    icon: Trash2,
+                    testId: `button-remove-staff-${account.id}`,
+                    destructive: true,
+                    hint: 'Removing frees their staff seat',
+                    onSelect: () => onRemove(account),
+                },
+            ]}
+        />
     );
 }
 
@@ -486,6 +458,7 @@ export default function DashboardAccounts({
                 open={formOpen}
                 mode={formMode}
                 account={editingAccount}
+                seats={seats}
                 onOpenChange={setFormOpen}
             />
             <StaffViewDialog
@@ -501,74 +474,35 @@ export default function DashboardAccounts({
                         : undefined
                 }
             />
-            <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Suspend staff account</DialogTitle>
-                        <DialogDescription>
-                            Are you sure you want to suspend{' '}
-                            <span className="font-medium text-[var(--navy-deep)]">
-                                {pendingStatusAccount?.fullName}
-                            </span>
-                            ? They will be signed out and lose access to the
-                            dashboard.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button
-                            variant="secondary"
-                            onClick={() => setConfirmOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={confirmStatusChange}
-                        >
-                            Suspend
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-            <Dialog
+            <ConfirmDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                title="Suspend staff account?"
+                description={`Are you sure you want to suspend ${pendingStatusAccount?.fullName ?? 'this account'}? They will be signed out and lose access to the dashboard.`}
+                confirmLabel="Suspend"
+                destructive
+                tone="amber"
+                icon={Pause}
+                busy={pendingToggleId !== null}
+                data-testid="dialog-suspend-staff"
+                onConfirm={confirmStatusChange}
+            />
+            <ConfirmDialog
                 open={accountToRemove !== null}
                 onOpenChange={(open) => {
                     if (!open && !removing) {
                         setAccountToRemove(null);
                     }
                 }}
-            >
-                <DialogContent data-testid="dialog-remove-staff">
-                    <DialogHeader>
-                        <DialogTitle>Remove staff account</DialogTitle>
-                        <DialogDescription>
-                            This will archive{' '}
-                            <span className="font-medium wrap-anywhere text-[var(--navy-deep)]">
-                                {accountToRemove?.fullName}
-                            </span>
-                            , sign them out, and free their staff seat. Their
-                            job posts and application history will be kept.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button
-                            variant="secondary"
-                            onClick={() => setAccountToRemove(null)}
-                            disabled={removing}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={confirmRemove}
-                            loading={removing}
-                            data-testid="button-confirm-remove-staff"
-                        >
-                            Remove account
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                title="Remove staff account?"
+                description={`This will archive ${accountToRemove?.fullName ?? 'this account'}, sign them out, and free their staff seat. Their job posts and application history will be kept.`}
+                confirmLabel="Remove"
+                destructive
+                icon={UserX}
+                busy={removing}
+                data-testid="dialog-remove-staff"
+                onConfirm={confirmRemove}
+            />
         </>
     );
 }

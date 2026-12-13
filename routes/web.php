@@ -203,6 +203,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::post('agencies', [SystemAgencyController::class, 'store'])->name('dashboard.system.agencies.store');
                     Route::get('agencies/{agency}', [SystemAgencyController::class, 'show'])->whereNumber('agency')->name('dashboard.system.agencies.show');
                     // POST, not PUT: the form uploads a logo as multipart data.
+                    Route::get('agencies/{agency}/edit', [SystemAgencyController::class, 'edit'])->whereNumber('agency')->name('dashboard.system.agencies.edit');
                     Route::post('agencies/{agency}', [SystemAgencyController::class, 'update'])->whereNumber('agency')->name('dashboard.system.agencies.update');
                     Route::post('agencies/{agency}/verify', [SystemAgencyController::class, 'verify'])->whereNumber('agency')->name('dashboard.system.agencies.verify');
                     Route::post('agencies/{agency}/admin', [SystemAgencyController::class, 'changeAdmin'])->whereNumber('agency')->name('dashboard.system.agencies.admin');
@@ -216,6 +217,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::get('accounts', [ViewController::class, 'systemAccounts'])->name('dashboard.system.accounts');
 
                     Route::get('job-posts/new', [ViewController::class, 'systemJobPostsCreate'])->name('dashboard.system.job-posts.create');
+                    Route::get('job-posts/{jobPost}/edit', [ViewController::class, 'systemJobPostsEdit'])->name('dashboard.system.job-posts.edit');
                     Route::get('job-posts/{jobPost}', [ViewController::class, 'systemJobPostsShow'])->name('dashboard.system.job-posts.show');
                     Route::get('job-posts', [ViewController::class, 'systemJobPosts'])->name('dashboard.system.job-posts');
 

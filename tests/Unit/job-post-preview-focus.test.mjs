@@ -42,7 +42,7 @@ function preview(onValidationClose, calls) {
         onValidationClose,
         duplicates: [],
         job: { salary: '', gender: 'any', pathway: 'landbased' },
-    }).props.children.props;
+    }).props;
 }
 
 await test('preview close gives server-validation errors focus instead of restoring the review button', () => {

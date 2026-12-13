@@ -90,7 +90,7 @@ class SystemAgencyService
         $seats = $this->agencies->seatCount($agency->id);
 
         if ((int) $attributes['agency_user_limit'] < $seats) {
-            throw ValidationException::withMessages(['agency_user_limit' => "{$seats} staff already hold seats."]);
+            throw ValidationException::withMessages(['agency_user_limit' => "{$seats} seats are already in use, including the admin."]);
         }
 
         $agency->fill($attributes);

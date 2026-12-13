@@ -53,6 +53,7 @@ export default function Security(props: Props) {
                     {({ processing, errors }) => (
                         <>
                             <PasswordField
+                                placeholder="Enter your current password"
                                 id="current_password"
                                 label="Current password"
                                 name="current_password"
@@ -62,6 +63,7 @@ export default function Security(props: Props) {
                             />
 
                             <PasswordField
+                                placeholder="Create a new password"
                                 id="password"
                                 label="New password"
                                 name="password"
@@ -72,6 +74,7 @@ export default function Security(props: Props) {
                             />
 
                             <PasswordField
+                                placeholder="Re-enter the new password"
                                 id="password_confirmation"
                                 label="Confirm password"
                                 name="password_confirmation"

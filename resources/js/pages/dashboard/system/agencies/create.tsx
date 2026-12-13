@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import {
     Building2,
     ChevronLeft,
@@ -12,8 +12,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { StepBar } from '@/components/dashboard/step-bar';
-import { SystemPageHeader } from '@/components/system/system-page-header';
-import { SystemPage } from '@/components/system/system-page';
+import { PageHeader } from '@/components/dashboard/page-header';
+import { DashboardPage } from '@/components/dashboard/page';
 import { FlagPhoneField } from '@/components/ui/flag-phone-field';
 import { useFormChanges } from '@/hooks/use-form-changes';
 import type { Pathway } from '@/types/agency';
@@ -25,8 +25,12 @@ import { cn } from '@/lib/utils';
 import * as system from '@/routes/dashboard/system';
 import {
     create as agencyCreate,
+    edit as agencyEdit,
+    show as agencyShow,
     store as agencyStore,
+    update as agencyUpdate,
 } from '@/routes/dashboard/system/agencies';
+import type { SystemAgency } from '@/types/system-agency';
 import {
     isSlug,
     kebab,
@@ -37,7 +41,7 @@ import {
 import { Button } from '@/components/ui/button';
 
 /**
- * Adding an Agency (§4.4).
+ * Adding an Agency (§4.4), and editing one with the same steps.
  *
  * Three short steps rather than one long form: the record has three genuinely
  * different concerns — who the Agency is, how to reach it, and who runs it —
@@ -100,6 +104,31 @@ const STEPS = [
     },
 ];
 
+/** Edit keeps the same steps; step 3 drops the admin invite, so its text changes. */
+const EDIT_STEPS = [
+    {
+        ...STEPS[0],
+        tip: {
+            title: 'Good to know',
+            items: [
+                'Changing the slug changes the Agency page address',
+                'Pathway is locked once the Agency has job posts',
+            ],
+            footer: 'Changes show on the public site as soon as you save.',
+        },
+    },
+    STEPS[1],
+    {
+        title: 'Access',
+        description: 'How many staff can sign in.',
+        summary: 'Staff seats',
+        tip: {
+            title: 'Elsewhere on Agency detail',
+            items: ['Change admin', 'Mark verified', 'Suspend or archive'],
+            footer: 'Seats can’t go below the staff already using them.',
+        },
+    },
+];
 const PATHWAYS = [
     {
         value: 'landbased' as const,
@@ -218,6 +247,32 @@ type StringKey = Exclude<
     'pathway' | 'licenceVerified' | 'activeOnCreate'
 >;
 
+/** The saved record as form text; admin and status fields stay empty because edit hides them. */
+function draftFrom(agency: SystemAgency): AgencyDraft {
+    return {
+        ...EMPTY_DRAFT,
+        agencyName: agency.agencyName,
+        slug: agency.slug,
+        pathway: agency.pathway,
+        dmwLicenseNumber: agency.dmwLicenseNumber,
+        headquartersCity: agency.headquartersCity,
+        yearEstablished:
+            agency.yearEstablished === null
+                ? ''
+                : String(agency.yearEstablished),
+        agencySize: agency.agencySize ?? '',
+        publicEmail: agency.publicEmail ?? '',
+        publicPhone: agency.publicPhone ?? '+63',
+        publicAddress: agency.publicAddress ?? '',
+        websiteUrl: agency.websiteUrl ?? '',
+        facebookUrl: agency.facebookUrl ?? '',
+        instagramUrl: agency.instagramUrl ?? '',
+        xUrl: agency.xUrl ?? '',
+        about: agency.about ?? '',
+        agencyUserLimit: String(agency.agencyUserLimit),
+    };
+}
+
 const EMPTY_DRAFT: AgencyDraft = {
     agencyName: '',
     slug: '',
@@ -244,7 +299,12 @@ const EMPTY_DRAFT: AgencyDraft = {
 type DraftErrors = Partial<Record<StringKey, string>>;
 
 /** Format checks only; the server owns uniqueness and reports it per field. */
-function validate(step: number, values: AgencyDraft): DraftErrors {
+function validate(
+    step: number,
+    values: AgencyDraft,
+    editing = false,
+    seatsUsed = 0,
+): DraftErrors {
     const errors: DraftErrors = {};
 
     if (step === 1) {
@@ -320,32 +380,62 @@ function validate(step: number, values: AgencyDraft): DraftErrors {
         ) {
             errors.agencyUserLimit =
                 'Enter a whole number of seats, at least 1.';
+        } else if (limit < seatsUsed) {
+            errors.agencyUserLimit = `${seatsUsed} seats are already in use, including the admin. Enter at least ${seatsUsed}.`;
         }
 
-        if (values.adminName.trim() === '') {
-            errors.adminName = 'Enter the name of the Agency’s admin.';
-        }
+        // Edit hides the admin fields: the admin changes from Agency detail.
+        if (!editing) {
+            if (values.adminName.trim() === '') {
+                errors.adminName = 'Enter the name of the Agency’s admin.';
+            }
 
-        const adminEmail = values.adminEmail.trim().toLowerCase();
+            const adminEmail = values.adminEmail.trim().toLowerCase();
 
-        if (adminEmail === '') {
-            errors.adminEmail = 'Enter the admin’s email address.';
-        } else if (!EMAIL_PATTERN.test(adminEmail)) {
-            errors.adminEmail = 'Enter a valid email address.';
+            if (adminEmail === '') {
+                errors.adminEmail = 'Enter the admin’s email address.';
+            } else if (!EMAIL_PATTERN.test(adminEmail)) {
+                errors.adminEmail = 'Enter a valid email address.';
+            }
         }
     }
 
     return errors;
 }
 
-export default function SystemAgencyCreate() {
-    const form = useFormChanges<AgencyDraft>(EMPTY_DRAFT);
+export default function SystemAgencyCreate({
+    agency,
+    seatsUsed = 0,
+    pathwayLocked = false,
+}: {
+    /** Present on the edit route: the same steps, filled in with this record. */
+    agency?: SystemAgency;
+    seatsUsed?: number;
+    pathwayLocked?: boolean;
+}) {
+    const editing = agency !== undefined;
+    const form = useFormChanges<AgencyDraft>(
+        agency ? draftFrom(agency) : EMPTY_DRAFT,
+    );
+
+    if (agency) {
+        setLayoutProps({
+            breadcrumbs: [
+                { title: 'Agencies', href: system.agencies() },
+                { title: agency.agencyName, href: agencyShow(agency.id) },
+                { title: 'Edit', href: agencyEdit(agency.id) },
+            ],
+        });
+    }
 
     const [step, setStep] = useState(1);
     const [errors, setErrors] = useState<DraftErrors>({});
-    const [reached, setReached] = useState(1);
-    const [slugEdited, setSlugEdited] = useState(false);
-    const [customSeats, setCustomSeats] = useState(false);
+    const [reached, setReached] = useState(editing ? 3 : 1);
+    const [slugEdited, setSlugEdited] = useState(editing);
+    const [customSeats, setCustomSeats] = useState(
+        agency !== undefined &&
+            !SEAT_TIERS.some((tier) => tier.seats === agency.agencyUserLimit),
+    );
     const [logo, setLogo] = useState<File | null>(null);
     const [logoError, setLogoError] = useState<string | undefined>();
     const logoPreview = useFilePreview(logo);
@@ -371,7 +461,7 @@ export default function SystemAgencyCreate() {
     }
 
     function goTo(next: number) {
-        const found = validate(step, form.values);
+        const found = validate(step, form.values, editing, seatsUsed);
         const stepKeys = errorsForStep(step);
 
         if (stepKeys.some((key) => found[key] !== undefined)) {
@@ -409,11 +499,13 @@ export default function SystemAgencyCreate() {
             ];
         }
 
-        return ['agencyUserLimit', 'adminName', 'adminEmail'];
+        return editing
+            ? ['agencyUserLimit']
+            : ['agencyUserLimit', 'adminName', 'adminEmail'];
     }
 
     function submit() {
-        const found = validate(3, form.values);
+        const found = validate(3, form.values, editing, seatsUsed);
         const stepKeys = errorsForStep(3);
 
         if (stepKeys.some((key) => found[key] !== undefined)) {
@@ -427,8 +519,17 @@ export default function SystemAgencyCreate() {
         const url = (value: string) =>
             value.trim() === '' ? null : withScheme(value);
 
+        const admin = editing
+            ? {}
+            : {
+                  admin_name: values.adminName.trim(),
+                  admin_email: values.adminEmail.trim().toLowerCase(),
+                  licence_verified: values.licenceVerified,
+                  active_on_create: values.activeOnCreate,
+              };
+
         router.post(
-            agencyStore().url,
+            agency ? agencyUpdate(agency.id).url : agencyStore().url,
             {
                 agency_name: values.agencyName.trim(),
                 slug: values.slug.trim(),
@@ -450,10 +551,7 @@ export default function SystemAgencyCreate() {
                 x_url: url(values.xUrl),
                 about: optional(values.about),
                 agency_user_limit: values.agencyUserLimit.trim(),
-                admin_name: values.adminName.trim(),
-                admin_email: values.adminEmail.trim().toLowerCase(),
-                licence_verified: values.licenceVerified,
-                active_on_create: values.activeOnCreate,
+                ...admin,
                 logo,
             },
             {
@@ -462,7 +560,9 @@ export default function SystemAgencyCreate() {
                 onFinish: () => setSaving(false),
                 onSuccess: () =>
                     toast.success(
-                        `“${values.agencyName.trim()}” added. ${values.adminName.trim()} has been emailed a link to set a password.`,
+                        editing
+                            ? `Changes to “${values.agencyName.trim()}” saved.`
+                            : `“${values.agencyName.trim()}” added. ${values.adminName.trim()} has been emailed a link to set a password.`,
                     ),
                 onError: (serverErrors) => {
                     const mapped: DraftErrors = {};
@@ -573,7 +673,7 @@ export default function SystemAgencyCreate() {
     }
 
     const values = form.values;
-    const current = STEPS[step - 1];
+    const current = editing ? EDIT_STEPS[step - 1] : STEPS[step - 1];
     const initials =
         values.agencyName
             .trim()
@@ -625,8 +725,11 @@ export default function SystemAgencyCreate() {
             },
         ],
     ];
-    const items = checklist[step - 1];
-    const requiredItems = step === 3 ? items.slice(0, 3) : items;
+    const items =
+        editing && step === 3
+            ? checklist[2].filter((item) => item.label === 'Staff seats')
+            : checklist[step - 1];
+    const requiredItems = step === 3 && !editing ? items.slice(0, 3) : items;
     const doneCount = requiredItems.filter((item) => item.done).length;
     const progress =
         step === 2
@@ -645,12 +748,16 @@ export default function SystemAgencyCreate() {
 
     return (
         <>
-            <Head title="Add agency" />
+            <Head title={editing ? 'Edit agency' : 'Add agency'} />
 
-            <SystemPage>
-                <SystemPageHeader
-                    title="Add agency"
-                    subtitle="Identity, contact, then the admin who runs it."
+            <DashboardPage>
+                <PageHeader
+                    title={editing ? 'Edit agency' : 'Add agency'}
+                    subtitle={
+                        editing
+                            ? `${agency.agencyName}: identity, contact and staff seats.`
+                            : 'Identity, contact, then the admin who runs it.'
+                    }
                 />
 
                 <div data-testid="agency-create-steps">
@@ -723,6 +830,7 @@ export default function SystemAgencyCreate() {
                                                 opapjobs.ph/agencies/
                                             </span>
                                             <input
+                                                placeholder="e.g. pacific-crew-management"
                                                 id="agency-slug"
                                                 className="min-w-0 flex-1 px-3.5 font-mono text-[15px]! font-bold! text-[#17334B] outline-none"
                                                 value={values.slug}
@@ -766,6 +874,10 @@ export default function SystemAgencyCreate() {
                                                         key={option.value}
                                                         type="button"
                                                         aria-pressed={selected}
+                                                        disabled={
+                                                            pathwayLocked &&
+                                                            !selected
+                                                        }
                                                         onClick={() =>
                                                             form.setValue(
                                                                 'pathway',
@@ -773,7 +885,7 @@ export default function SystemAgencyCreate() {
                                                             )
                                                         }
                                                         className={cn(
-                                                            'flex flex-[1_1_200px] cursor-pointer items-start gap-3 rounded-[10px] border-2 p-4 text-left text-[#17334B]',
+                                                            'flex flex-[1_1_200px] cursor-pointer items-start gap-3 rounded-[10px] border-2 p-4 text-left text-[#17334B] disabled:cursor-not-allowed disabled:opacity-50',
                                                             selected
                                                                 ? 'border-[#379F9A] bg-[#EEF8F7]'
                                                                 : 'border-[#DBE3E5] bg-white hover:border-[#9FB4BC]',
@@ -1100,56 +1212,60 @@ export default function SystemAgencyCreate() {
 
                             {step === 3 && (
                                 <div className="mt-5 flex flex-col gap-5">
-                                    <div className="grid gap-5 sm:grid-cols-2">
-                                        <Field
-                                            id="agency-admin-name"
-                                            label="Admin full name"
-                                            error={errors.adminName}
-                                        >
-                                            <input
+                                    {!editing && (
+                                        <div className="grid gap-5 sm:grid-cols-2">
+                                            <Field
                                                 id="agency-admin-name"
-                                                className={inputClass}
-                                                value={values.adminName}
-                                                onChange={(event) =>
-                                                    setField(
-                                                        'adminName',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                aria-invalid={
-                                                    errors.adminName
-                                                        ? true
-                                                        : undefined
-                                                }
-                                                data-testid="input-agency-admin-name"
-                                            />
-                                        </Field>
-                                        <Field
-                                            id="agency-admin-email"
-                                            label="Admin email"
-                                            hint="Gets the invite to set a password."
-                                            error={errors.adminEmail}
-                                        >
-                                            <input
+                                                label="Admin full name"
+                                                error={errors.adminName}
+                                            >
+                                                <input
+                                                    placeholder="e.g. Maria Santos"
+                                                    id="agency-admin-name"
+                                                    className={inputClass}
+                                                    value={values.adminName}
+                                                    onChange={(event) =>
+                                                        setField(
+                                                            'adminName',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    aria-invalid={
+                                                        errors.adminName
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                    data-testid="input-agency-admin-name"
+                                                />
+                                            </Field>
+                                            <Field
                                                 id="agency-admin-email"
-                                                type="email"
-                                                className={inputClass}
-                                                value={values.adminEmail}
-                                                onChange={(event) =>
-                                                    setField(
-                                                        'adminEmail',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                aria-invalid={
-                                                    errors.adminEmail
-                                                        ? true
-                                                        : undefined
-                                                }
-                                                data-testid="input-agency-admin-email"
-                                            />
-                                        </Field>
-                                    </div>
+                                                label="Admin email"
+                                                hint="Gets the invite to set a password."
+                                                error={errors.adminEmail}
+                                            >
+                                                <input
+                                                    placeholder="e.g. admin@agency.com"
+                                                    id="agency-admin-email"
+                                                    type="email"
+                                                    className={inputClass}
+                                                    value={values.adminEmail}
+                                                    onChange={(event) =>
+                                                        setField(
+                                                            'adminEmail',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    aria-invalid={
+                                                        errors.adminEmail
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                    data-testid="input-agency-admin-email"
+                                                />
+                                            </Field>
+                                        </div>
+                                    )}
 
                                     <fieldset className="flex flex-col gap-3">
                                         <legend className={labelClass}>
@@ -1224,6 +1340,7 @@ export default function SystemAgencyCreate() {
                                                 error={errors.agencyUserLimit}
                                             >
                                                 <input
+                                                    placeholder="e.g. 5"
                                                     id="agency-seats"
                                                     className={cn(
                                                         inputClass,
@@ -1271,78 +1388,91 @@ export default function SystemAgencyCreate() {
                                         </span>
                                     </fieldset>
 
-                                    <label className="flex cursor-pointer items-start gap-3.5 rounded-[10px] border border-[#F1D9A6] bg-[#FDF8EC] p-4">
-                                        <input
-                                            type="checkbox"
-                                            className="mt-1 size-[22px] shrink-0 accent-[#1F6F66]"
-                                            checked={values.licenceVerified}
-                                            onChange={(event) =>
-                                                form.setValue(
-                                                    'licenceVerified',
-                                                    event.target.checked,
-                                                )
-                                            }
-                                            data-testid="checkbox-agency-verified"
-                                        />
-                                        <span>
-                                            <b className="block text-base text-[#102A43]">
-                                                Licence verified
-                                            </b>
-                                            <span className={hintClass}>
-                                                Tick only after checking the
-                                                licence against DMW records.
-                                                Shows a Verified badge.
-                                            </span>
-                                        </span>
-                                    </label>
+                                    {!editing && (
+                                        <>
+                                            <label className="flex cursor-pointer items-start gap-3.5 rounded-[10px] border border-[#F1D9A6] bg-[#FDF8EC] p-4">
+                                                <input
+                                                    type="checkbox"
+                                                    className="mt-1 size-[22px] shrink-0 accent-[#1F6F66]"
+                                                    checked={
+                                                        values.licenceVerified
+                                                    }
+                                                    onChange={(event) =>
+                                                        form.setValue(
+                                                            'licenceVerified',
+                                                            event.target
+                                                                .checked,
+                                                        )
+                                                    }
+                                                    data-testid="checkbox-agency-verified"
+                                                />
+                                                <span>
+                                                    <b className="block text-base text-[#102A43]">
+                                                        Licence verified
+                                                    </b>
+                                                    <span className={hintClass}>
+                                                        Tick only after checking
+                                                        the licence against DMW
+                                                        records. Shows a
+                                                        Verified badge.
+                                                    </span>
+                                                </span>
+                                            </label>
 
-                                    <div className="flex items-center gap-3.5 rounded-[10px] border border-[#DBE3E5] p-4">
-                                        <button
-                                            type="button"
-                                            role="switch"
-                                            aria-checked={values.activeOnCreate}
-                                            aria-labelledby="agency-active-label"
-                                            onClick={() =>
-                                                form.setValue(
-                                                    'activeOnCreate',
-                                                    !values.activeOnCreate,
-                                                )
-                                            }
-                                            data-testid="switch-agency-active"
-                                            className={cn(
-                                                'relative h-[30px] w-[52px] shrink-0 cursor-pointer rounded-full transition-colors',
-                                                values.activeOnCreate
-                                                    ? 'bg-[#379F9A]'
-                                                    : 'bg-[#C9D3D8]',
-                                            )}
-                                        >
-                                            <span
-                                                className={cn(
-                                                    'absolute top-[3px] size-6 rounded-full bg-white transition-[left]',
-                                                    values.activeOnCreate
-                                                        ? 'left-[25px]'
-                                                        : 'left-[3px]',
-                                                )}
-                                            />
-                                        </button>
-                                        <span>
-                                            <b
-                                                id="agency-active-label"
-                                                className="block text-base text-[#102A43]"
-                                            >
-                                                Active on create
-                                            </b>
-                                            <span className={hintClass}>
-                                                Off creates it suspended: it
-                                                stays off the public site and
-                                                its staff can’t post jobs.
-                                            </span>
-                                        </span>
-                                    </div>
+                                            <div className="flex items-center gap-3.5 rounded-[10px] border border-[#DBE3E5] p-4">
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={
+                                                        values.activeOnCreate
+                                                    }
+                                                    aria-labelledby="agency-active-label"
+                                                    onClick={() =>
+                                                        form.setValue(
+                                                            'activeOnCreate',
+                                                            !values.activeOnCreate,
+                                                        )
+                                                    }
+                                                    data-testid="switch-agency-active"
+                                                    className={cn(
+                                                        'relative h-[30px] w-[52px] shrink-0 cursor-pointer rounded-full transition-colors',
+                                                        values.activeOnCreate
+                                                            ? 'bg-[#379F9A]'
+                                                            : 'bg-[#C9D3D8]',
+                                                    )}
+                                                >
+                                                    <span
+                                                        className={cn(
+                                                            'absolute top-[3px] size-6 rounded-full bg-white transition-[left]',
+                                                            values.activeOnCreate
+                                                                ? 'left-[25px]'
+                                                                : 'left-[3px]',
+                                                        )}
+                                                    />
+                                                </button>
+                                                <span>
+                                                    <b
+                                                        id="agency-active-label"
+                                                        className="block text-base text-[#102A43]"
+                                                    >
+                                                        Active on create
+                                                    </b>
+                                                    <span className={hintClass}>
+                                                        Off creates it
+                                                        suspended: it stays off
+                                                        the public site and its
+                                                        staff can’t post jobs.
+                                                    </span>
+                                                </span>
+                                            </div>
+                                        </>
+                                    )}
 
                                     <div className="rounded-[10px] border border-[#DBE3E5] bg-[#F9FBFB] px-[18px] py-3.5">
                                         <b className="mb-1 block text-base text-[#102A43]">
-                                            Check before creating
+                                            {editing
+                                                ? 'Check before saving'
+                                                : 'Check before creating'}
                                         </b>
                                         <dl>
                                             {summaryRows.map((row) => (
@@ -1438,7 +1568,11 @@ export default function SystemAgencyCreate() {
                                             : 'Seabased'}
                                     </span>
                                     <span className="rounded-[5px] bg-[#EEF1F3] px-2 py-0.5 text-[13px] font-semibold text-[#3E5466]">
-                                        {values.licenceVerified
+                                        {(
+                                            agency
+                                                ? agency.verifiedAt !== null
+                                                : values.licenceVerified
+                                        )
                                             ? 'Verified'
                                             : 'Licence pending'}
                                     </span>
@@ -1523,7 +1657,11 @@ export default function SystemAgencyCreate() {
                     <div className="flex items-center gap-2">
                         <Button asChild variant="ghost" size="lg">
                             <Link
-                                href={system.agencies()}
+                                href={
+                                    agency
+                                        ? agencyShow(agency.id)
+                                        : system.agencies()
+                                }
                                 data-testid="button-agency-create-cancel"
                             >
                                 Cancel
@@ -1550,7 +1688,9 @@ export default function SystemAgencyCreate() {
                         <span className="text-[15px] text-[#5D7180]">
                             {step < 3
                                 ? `Next: ${STEPS[step].title}`
-                                : 'Sends the admin invite'}
+                                : editing
+                                  ? 'Updates the Agency page'
+                                  : 'Sends the admin invite'}
                         </span>
                         <Button
                             variant="primary"
@@ -1564,7 +1704,11 @@ export default function SystemAgencyCreate() {
                                     : 'button-agency-create-submit'
                             }
                         >
-                            {step < 3 ? 'Continue' : 'Create agency'}
+                            {step < 3
+                                ? 'Continue'
+                                : editing
+                                  ? 'Save changes'
+                                  : 'Create agency'}
                             <ChevronRight
                                 className="size-4"
                                 strokeWidth={2.2}
@@ -1573,7 +1717,7 @@ export default function SystemAgencyCreate() {
                         </Button>
                     </div>
                 </div>
-            </SystemPage>
+            </DashboardPage>
         </>
     );
 }

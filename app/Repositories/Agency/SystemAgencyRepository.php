@@ -25,14 +25,19 @@ class SystemAgencyRepository
     public function paginate(AgencyIndexFilters $filters): LengthAwarePaginator
     {
         $query = $this->filtered($filters)->withCount([
-            'staffUsers as seats_used' => fn ($users) => $users->role(Role::Agency->value),
+            'staffUsers as seats_used' => fn ($users) => $users->role(Role::seatHolders()),
             'jobPosts as posts_count' => fn ($posts) => $posts->notArchived(),
-        ]);
+            'reviews',
+        ])->withAvg('reviews', 'rating');
 
         match ($filters->sort) {
             'newest' => $query->latest('agencies.created_at')->latest('agencies.id'),
             'staff' => $query->orderByDesc('seats_used')->orderBy('agencies.agency_name'),
             'posts' => $query->orderByDesc('posts_count')->orderBy('agencies.agency_name'),
+            // Unrated agencies count as 0 so they sort last on every database (ratings start at 1).
+            'rating' => $query->orderByDesc(
+                AgencyReview::query()->selectRaw('coalesce(avg(rating), 0)')->whereColumn('agency_id', 'agencies.id')
+            )->orderBy('agencies.agency_name'),
             default => $query->orderBy('agencies.agency_name')->orderBy('agencies.id'),
         };
 
@@ -53,7 +58,7 @@ class SystemAgencyRepository
             'total' => Agency::query()->count(),
             'verified' => Agency::query()->whereNotNull('verified_at')->count(),
             'suspended' => Agency::query()->whereNotNull('suspended_at')->count(),
-            'seatsUsed' => User::query()->role(Role::Agency->value)->whereIn('agency_id', Agency::query()->select('id'))->count(),
+            'seatsUsed' => User::query()->role(Role::seatHolders())->whereIn('agency_id', Agency::query()->select('id'))->count(),
             'seatsLimit' => (int) Agency::query()->sum('agency_user_limit'),
         ];
     }
@@ -85,10 +90,10 @@ class SystemAgencyRepository
         return Agency::query()->whereKey($agencyIds)->lockForUpdate()->get();
     }
 
-    /** Accounts with role `agency`; the admin does not use a seat. */
+    /** The agency's admin and staff accounts; each uses a seat. */
     public function seatCount(int $agencyId): int
     {
-        return User::query()->where('agency_id', $agencyId)->role(Role::Agency->value)->count();
+        return User::query()->where('agency_id', $agencyId)->role(Role::seatHolders())->count();
     }
 
     /** @param array<string, mixed> $attributes */
@@ -179,7 +184,7 @@ class SystemAgencyRepository
             'archived' => Agency::onlyTrashed(),
             'active' => Agency::query()->whereNull('agencies.suspended_at'),
             'suspended' => Agency::query()->whereNotNull('agencies.suspended_at'),
-            default => Agency::query(),
+            default => Agency::withTrashed(),
         };
 
         if ($filters->pathway !== null) {

@@ -5,8 +5,10 @@ import {
     Building2,
     Eye,
     Pause,
+    Pencil,
     Play,
     SearchX,
+    Star,
     ShieldAlert,
     ShieldCheck,
     Users,
@@ -27,22 +29,19 @@ import {
     DataTableToolbar,
 } from '@/components/dashboard/data-table';
 import { AgencyLogo } from '@/components/site/agency-logo';
-import { BulkBar } from '@/components/system/bulk-bar';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { SeatMeter } from '@/components/system/seat-meter';
-import { SystemPage } from '@/components/system/system-page';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { DashboardPage } from '@/components/dashboard/page';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { useRowSelection } from '@/hooks/use-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
 import * as system from '@/routes/dashboard/system';
 import {
     archive as archiveRoute,
-    bulkArchive as bulkArchiveRoute,
     create as agencyCreate,
+    edit as agencyEdit,
     reactivate as reactivateRoute,
     restore as restoreRoute,
     show as agencyShow,
@@ -62,8 +61,7 @@ import { pathwayLabel } from '@/data/system/helpers';
  * Agencies, all agencies in one list (§4.4).
  *
  * Search, two filters and a sort run on the server and live in the URL; the
- * row menu offers the reversible verbs only, and bulk archive works on the
- * selected rows of the current page.
+ * row menu offers the reversible verbs only.
  */
 
 type StatusFilter = SystemAgencyFilters['status'];
@@ -79,7 +77,7 @@ type Filters = {
 const DEFAULT_FILTERS: Filters = {
     q: null,
     pathway: null,
-    status: 'current',
+    status: 'all',
     sort: 'name',
 };
 const TABLE_PROPS = ['agencies', 'filters'];
@@ -108,9 +106,8 @@ const PATHWAY_OPTIONS = [
     { value: 'seabased', label: 'Sea-based' },
 ];
 
-/** `current` deliberately excludes archived — archive removes a record from lists. */
 const STATUS_OPTIONS = [
-    { value: 'current', label: 'Active and suspended' },
+    { value: 'all', label: 'All statuses' },
     { value: 'active', label: 'Active' },
     { value: 'suspended', label: 'Suspended' },
     { value: 'archived', label: 'Archived' },
@@ -121,13 +118,12 @@ const SORT_OPTIONS = [
     { value: 'newest', label: 'Newest first' },
     { value: 'staff', label: 'Most staff seats' },
     { value: 'posts', label: 'Most job posts' },
+    { value: 'rating', label: 'Highest rated' },
 ];
 
 type Verb = 'suspend' | 'reactivate' | 'archive' | 'restore';
 
-type PendingAction =
-    | { kind: Verb; agency: SystemAgencyRow }
-    | { kind: 'bulk-archive'; agencies: SystemAgencyRow[] };
+type PendingAction = { kind: Verb; agency: SystemAgencyRow };
 
 const VERB_ROUTES = {
     suspend: suspendRoute,
@@ -152,7 +148,6 @@ export default function SystemAgencies({
     filters: Partial<Filters>;
     kpis?: SystemAgencyKpis;
 }) {
-    const selection = useRowSelection();
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [saving, setSaving] = useState(false);
 
@@ -161,7 +156,7 @@ export default function SystemAgencies({
         () => ({
             q: filters.q ?? null,
             pathway: filters.pathway ?? null,
-            status: filters.status ?? 'current',
+            status: filters.status ?? 'all',
             sort: filters.sort ?? 'name',
         }),
         [filters],
@@ -178,34 +173,21 @@ export default function SystemAgencies({
     const q = table.values.q ?? '';
     const pathway: PathwayFilter = table.values.pathway ?? 'all';
     const status = table.values.status;
-    const isFiltered =
-        q.trim() !== '' || pathway !== 'all' || status !== 'current';
+    const isFiltered = q.trim() !== '' || pathway !== 'all' || status !== 'all';
     const resetFilters = () => {
-        selection.clear();
         table.reset();
     };
-    const pageIds = rows.data.map((agency) => String(agency.id));
-    const selectAllOnPage = () => selection.setMany(pageIds, true);
 
     function confirmPending() {
         if (!pending) {
             return;
         }
 
-        const request =
-            pending.kind === 'bulk-archive'
-                ? {
-                      url: bulkArchiveRoute().url,
-                      data: {
-                          ids: pending.agencies.map((agency) => agency.id),
-                      },
-                      message: `${pending.agencies.length} agencies archived.`,
-                  }
-                : {
-                      url: VERB_ROUTES[pending.kind](pending.agency.id).url,
-                      data: {},
-                      message: `“${pending.agency.name}” ${PAST_TENSE[pending.kind]}.`,
-                  };
+        const request = {
+            url: VERB_ROUTES[pending.kind](pending.agency.id).url,
+            data: {},
+            message: `“${pending.agency.name}” ${PAST_TENSE[pending.kind]}.`,
+        };
 
         router.post(request.url, request.data, {
             preserveScroll: true,
@@ -213,7 +195,6 @@ export default function SystemAgencies({
             onFinish: () => setSaving(false),
             onSuccess: () => {
                 toast.success(request.message);
-                selection.clear();
                 setPending(null);
             },
             onError: () => toast.error('That didn’t save. Try again.'),
@@ -221,51 +202,32 @@ export default function SystemAgencies({
     }
 
     function dialogCopy(action: PendingAction) {
-        if (action.kind === 'bulk-archive') {
-            const posts = action.agencies.reduce(
-                (sum, agency) => sum + agency.posts,
-                0,
-            );
-
-            return {
-                title: `Archive ${action.agencies.length} agencies?`,
-                description:
-                    'They leave every list and the public site straight away.',
-                consequences: [
-                    `${posts} job posts stay attached and keep the status they already have.`,
-                    'Each Agency can be brought back on its own from the Archived filter.',
-                    'Their staff can’t post or edit jobs until it is restored.',
-                ],
-                confirmLabel: 'Archive agencies',
-                destructive: true,
-                testId: 'confirm-agency-bulk-archive',
-            };
-        }
-
         const { agency, kind } = action;
 
         if (kind === 'suspend') {
             return {
-                title: 'Suspend this agency?',
+                title: 'Suspend this Agency?',
                 description: `“${agency.name}” and its job posts leave the public site.`,
                 consequences: [
                     'Its staff can’t post or edit jobs. They can still sign in.',
-                    `${agency.staff} of ${agency.seats} staff seats stay held while suspended.`,
+                    `${agency.staff} of ${agency.seats} staff seats stay held while it is suspended.`,
+                    `${agency.posts} job posts keep the status they already have.`,
                     'You can reactivate it at any time.',
                 ],
-                confirmLabel: 'Suspend',
-                destructive: true,
+                confirmLabel: 'Suspend agency',
+                pause: true,
+                destructive: false,
                 testId: 'confirm-agency-suspend',
             };
         }
 
         if (kind === 'reactivate') {
             return {
-                title: 'Reactivate this agency?',
-                description: `“${agency.name}” and its open job posts return to the public site.`,
+                title: 'Reactivate this Agency?',
+                description: `“${agency.name}” and its open job posts return to the public site, and its staff can post again.`,
                 consequences: [
                     `${agency.staff} of ${agency.seats} staff seats will be in use.`,
-                    'Its staff can post and edit jobs again.',
+                    `${agency.posts} job posts keep the status they already have, so no post changes on its own.`,
                 ],
                 confirmLabel: 'Reactivate',
                 destructive: false,
@@ -275,21 +237,21 @@ export default function SystemAgencies({
 
         if (kind === 'archive') {
             return {
-                title: 'Archive this agency?',
+                title: 'Archive this Agency?',
                 description: `“${agency.name}” disappears from every list and the public site straight away.`,
                 consequences: [
                     `${agency.posts} job posts stay attached and keep the status they already have.`,
                     'Its staff can’t post or edit jobs while it is archived.',
-                    'Restore it at any time from the Archived filter.',
+                    'Restore it at any time.',
                 ],
-                confirmLabel: 'Archive',
+                confirmLabel: 'Archive agency',
                 destructive: true,
                 testId: 'confirm-agency-archive',
             };
         }
 
         return {
-            title: 'Restore this agency?',
+            title: 'Restore this Agency?',
             description: `“${agency.name}” returns to every list and picker.`,
             consequences: [
                 `It will show ${agency.staff} of ${agency.seats} staff seats in use.`,
@@ -320,6 +282,12 @@ export default function SystemAgencies({
             });
         } else {
             actions.push(
+                {
+                    label: 'Edit agency',
+                    icon: Pencil,
+                    testId: 'menu-edit-agency',
+                    onSelect: () => router.get(agencyEdit(agency.id).url),
+                },
                 agency.status === 'suspended'
                     ? {
                           label: 'Reactivate agency',
@@ -349,22 +317,9 @@ export default function SystemAgencies({
 
     const columns: Column<SystemAgencyRow>[] = [
         {
-            key: 'select',
-            header: 'Select',
-            width: '84px',
-            headerClassName: 'px-3',
-            cell: (agency) => (
-                <Checkbox
-                    checked={selection.isSelected(String(agency.id))}
-                    onCheckedChange={() => selection.toggle(String(agency.id))}
-                    aria-label={`Select ${agency.name}`}
-                    data-testid={`checkbox-agency-${agency.id}`}
-                />
-            ),
-        },
-        {
             key: 'agency',
             header: 'Agency',
+            width: '25%',
             cell: (agency) => (
                 <div className="flex min-w-0 items-center gap-3">
                     <AgencyLogo
@@ -390,15 +345,15 @@ export default function SystemAgencies({
         {
             key: 'pathway',
             header: 'Pathway',
-            width: '130px',
+            width: '11%',
             cell: (agency) => <PathwayBadge pathway={agency.pathway} />,
         },
         {
             key: 'licence',
             header: 'DMW licence',
-            width: '150px',
+            width: '15%',
             cell: (agency) => (
-                <span className="text-sm text-[#17334B] tabular-nums">
+                <span className="text-sm whitespace-nowrap text-[#17334B] tabular-nums">
                     {agency.licence}
                 </span>
             ),
@@ -406,7 +361,7 @@ export default function SystemAgencies({
         {
             key: 'staff',
             header: 'Staff seats',
-            width: '170px',
+            width: '12%',
             cell: (agency) => (
                 <SeatMeter
                     used={agency.staff}
@@ -418,7 +373,7 @@ export default function SystemAgencies({
         {
             key: 'posts',
             header: 'Job posts',
-            width: '110px',
+            width: '9%',
             align: 'right',
             cell: (agency) => (
                 <span className="text-sm font-medium text-[var(--navy)] tabular-nums">
@@ -427,9 +382,35 @@ export default function SystemAgencies({
             ),
         },
         {
+            key: 'rating',
+            header: 'Rating',
+            width: '11%',
+            cell: (agency) =>
+                agency.rating === null ? (
+                    <span className="text-sm text-[#5D7180]">No reviews</span>
+                ) : (
+                    <span
+                        className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap"
+                        aria-label={`${agency.rating.toFixed(1)} out of 5 from ${agency.reviewCount} ${agency.reviewCount === 1 ? 'review' : 'reviews'}`}
+                    >
+                        <Star
+                            className="size-4 text-[#F3B344]"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        />
+                        <b className="font-bold text-[#102A43] tabular-nums">
+                            {agency.rating.toFixed(1)}
+                        </b>
+                        <span className="text-[#5D7180]">
+                            ({agency.reviewCount})
+                        </span>
+                    </span>
+                ),
+        },
+        {
             key: 'status',
             header: 'Status',
-            width: '130px',
+            width: '11%',
             cell: (agency) => (
                 <StatusPill
                     tone={STATUS_TONE[agency.status]}
@@ -448,8 +429,8 @@ export default function SystemAgencies({
         <>
             <Head title="Agencies" />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     title="Agencies"
                     subtitle="Every licensed Agency on the platform, with its staff seats and job posts."
                     action={{
@@ -519,12 +500,12 @@ export default function SystemAgencies({
                                 testId="chip-pathway"
                             />
                         )}
-                        {status !== 'current' && (
+                        {status !== 'all' && (
                             <FilterChip
                                 label="Status"
                                 value={STATUS_LABELS[status]}
                                 onRemove={() =>
-                                    table.setFilter('status', 'current')
+                                    table.setFilter('status', 'all')
                                 }
                                 testId="chip-status"
                             />
@@ -550,43 +531,6 @@ export default function SystemAgencies({
                     renderRowActions={rowMenu}
                     toolbar={
                         <DataTableToolbar data-testid="agencies-table-toolbar">
-                            <BulkBar
-                                count={selection.count}
-                                label="agencies"
-                                onClear={selection.clear}
-                            >
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={selectAllOnPage}
-                                    data-testid="button-bulk-select-all"
-                                >
-                                    Select this page
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={() =>
-                                        setPending({
-                                            kind: 'bulk-archive',
-                                            agencies: rows.data.filter(
-                                                (agency) =>
-                                                    selection.isSelected(
-                                                        String(agency.id),
-                                                    ),
-                                            ),
-                                        })
-                                    }
-                                    data-testid="button-bulk-archive"
-                                >
-                                    <Archive
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    Archive selected
-                                </Button>
-                            </BulkBar>
-
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-agency-search"
@@ -661,7 +605,6 @@ export default function SystemAgencies({
                         page: table.page,
                         totalPages: rows.meta?.last_page ?? 1,
                         onPageChange: (next) => {
-                            selection.clear();
                             table.setPage(next);
                         },
                         alwaysShow: true,
@@ -686,7 +629,7 @@ export default function SystemAgencies({
                     }
                     data-testid="table-agencies"
                 />
-            </SystemPage>
+            </DashboardPage>
 
             {copy && (
                 <ConfirmDialog
@@ -701,6 +644,7 @@ export default function SystemAgencies({
                     consequences={copy.consequences}
                     confirmLabel={copy.confirmLabel}
                     destructive={copy.destructive}
+                    pause={copy.pause}
                     data-testid={copy.testId}
                     onConfirm={confirmPending}
                     busy={saving}

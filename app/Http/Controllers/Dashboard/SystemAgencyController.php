@@ -68,11 +68,23 @@ class SystemAgencyController extends Controller
         return Inertia::render('dashboard/system/agencies/show', $action->execute($agency));
     }
 
+    /** Edit reuses the Add agency steps, filled in with the saved record. */
+    public function edit(int $agency, ShowSystemAgencyAction $action): Response
+    {
+        $details = $action->execute($agency);
+
+        return Inertia::render('dashboard/system/agencies/create', [
+            'agency' => $details['agency'],
+            'seatsUsed' => $details['seatsUsed'],
+            'pathwayLocked' => $details['posts'] !== [],
+        ]);
+    }
+
     public function update(UpdateSystemAgencyRequest $request, int $agency, UpdateSystemAgencyAction $action): RedirectResponse
     {
         $action->execute($request->user(), $agency, $request->agencyAttributes(), $request->logo(), $request->ip());
 
-        return back();
+        return to_route('dashboard.system.agencies.show', $agency);
     }
 
     public function verify(Request $request, int $agency, ManageAgencyAction $action): RedirectResponse

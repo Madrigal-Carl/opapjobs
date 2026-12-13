@@ -2,6 +2,7 @@
 
 use App\Enums\Pathway;
 use App\Models\Agency;
+use App\Models\AgencyReview;
 use App\Models\AuditLog;
 use App\Models\JobPost;
 use App\Models\User;
@@ -22,7 +23,7 @@ function agencyWithPosts(int $posts, array $attributes = []): Agency
     return $agency;
 }
 
-test('lists active and suspended agencies but not archived ones by default', function () {
+test('lists every agency, archived included, by default', function () {
     Agency::factory()->create(['agency_name' => 'Alpha']);
     Agency::factory()->create(['agency_name' => 'Bravo', 'suspended_at' => now()]);
     Agency::factory()->create(['agency_name' => 'Charlie'])->delete();
@@ -30,11 +31,11 @@ test('lists active and suspended agencies but not archived ones by default', fun
     $this->actingAs(consoleSuperadmin())->get(route('dashboard.system.agencies'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard/system/agencies/index')
-            ->where('agencies.meta.total', 2)
-            ->where('agencies.data.0.name', 'Alpha')
+            ->where('agencies.meta.total', 3)
             ->where('agencies.data.0.status', 'active')
             ->where('agencies.data.1.status', 'suspended')
-            ->where('filters.status', 'current'));
+            ->where('agencies.data.2.status', 'archived')
+            ->where('filters.status', 'all'));
 });
 
 test('filters by status archived', function () {
@@ -90,14 +91,14 @@ test('sorts by most job posts', function () {
 
 test('a row reports seats used, the seat limit and non-archived posts', function () {
     $agency = agencyWithPosts(2, ['agency_user_limit' => 5, 'verified_at' => now()]);
-    $poster = User::factory()->admin()->forAgency($agency)->create();
+    $poster = $agency->staffUsers()->sole();
     JobPost::factory()->archived()->forPoster($poster)->create();
     User::factory()->count(2)->agency()->forAgency($agency)->create();
 
     $this->actingAs(consoleSuperadmin())->get(route('dashboard.system.agencies'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('agencies.data.0.id', $agency->id)
-            ->where('agencies.data.0.staff', 2)
+            ->where('agencies.data.0.staff', 3)
             ->where('agencies.data.0.seats', 5)
             ->where('agencies.data.0.posts', 2)
             ->where('agencies.data.0.verified', true)
@@ -109,12 +110,13 @@ test('kpis count non-archived agencies', function () {
     Agency::factory()->create(['suspended_at' => now(), 'agency_user_limit' => 6]);
     Agency::factory()->create(['agency_user_limit' => 50])->delete();
     User::factory()->agency()->forAgency($verified)->create();
+    User::factory()->admin()->forAgency($verified)->create();
 
     $this->actingAs(consoleSuperadmin())->get(route('dashboard.system.agencies'))
         ->assertInertia(fn (Assert $page) => $page
             ->missing('kpis')
             ->loadDeferredProps(fn (Assert $reload) => $reload->where('kpis', [
-                'total' => 2, 'verified' => 1, 'suspended' => 1, 'seatsUsed' => 1, 'seatsLimit' => 10,
+                'total' => 2, 'verified' => 1, 'suspended' => 1, 'seatsUsed' => 2, 'seatsLimit' => 10,
             ])));
 });
 
@@ -189,4 +191,40 @@ test('the logo link streams an uploaded logo to anyone and 404s without one', fu
     expect($withLogo->logoUrl())->toContain('/agency-logos/'.$withLogo->id.'?v=');
     $this->get(route('agencies.logo', $withLogo))->assertOk()->assertHeader('Cache-Control', 'max-age=86400, public');
     $this->get(route('agencies.logo', $withoutLogo))->assertNotFound();
+});
+
+test('each row carries its average rating and review count', function () {
+    $rated = Agency::factory()->create(['agency_name' => 'Alpha']);
+    Agency::factory()->create(['agency_name' => 'Bravo']);
+    foreach ([5, 4, 4] as $stars) {
+        AgencyReview::query()->create([
+            'agency_id' => $rated->id, 'applicant_user_id' => User::factory()->applicant()->create()->id,
+            'rating' => $stars, 'review_text' => 'Helpful.',
+        ]);
+    }
+
+    $this->actingAs(consoleSuperadmin())->get(route('dashboard.system.agencies'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('agencies.data.0.rating', 4.3)
+            ->where('agencies.data.0.reviewCount', 3)
+            ->where('agencies.data.1.rating', null)
+            ->where('agencies.data.1.reviewCount', 0));
+});
+
+test('sorts by highest rating, unrated agencies last', function () {
+    $low = Agency::factory()->create(['agency_name' => 'Alpha']);
+    Agency::factory()->create(['agency_name' => 'Bravo']);
+    $high = Agency::factory()->create(['agency_name' => 'Charlie']);
+    foreach ([[$low, 2], [$high, 5]] as [$agency, $stars]) {
+        AgencyReview::query()->create([
+            'agency_id' => $agency->id, 'applicant_user_id' => User::factory()->applicant()->create()->id,
+            'rating' => $stars, 'review_text' => 'Fine.',
+        ]);
+    }
+
+    $this->actingAs(consoleSuperadmin())->get(route('dashboard.system.agencies', ['sort' => 'rating']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('agencies.data.0.name', 'Charlie')
+            ->where('agencies.data.1.name', 'Alpha')
+            ->where('agencies.data.2.name', 'Bravo'));
 });

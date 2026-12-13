@@ -15,7 +15,7 @@ import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { SystemPage } from '@/components/system/system-page';
+import { DashboardPage } from '@/components/dashboard/page';
 import type { Column } from '@/components/dashboard/data-table';
 import {
     DataTable,
@@ -25,13 +25,10 @@ import {
     DataTableSelect,
     DataTableToolbar,
 } from '@/components/dashboard/data-table';
-import { BulkBar } from '@/components/system/bulk-bar';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { useRowSelection } from '@/hooks/use-row-selection';
 import {
     commitSystemChange,
     updateSystemState,
@@ -56,14 +53,14 @@ import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
  * Applicants, all candidates in one list (§9.1).
  *
  * The one screen a superadmin lands on for this entity: search by name or
- * email, filters for pathway, availability and archive state, a sort, bulk
- * archive, and a row menu that offers the reversible verbs only. The detail
+ * email, filters for pathway, availability and archive state, a sort, and
+ * a row menu that offers the reversible verbs only. The detail
  * lives on `/applicants/{id}` so it can be linked to and reloaded; every
  * value here is derived from the in-memory store, so a browser refresh
  * resets it.
  */
 
-const PER_PAGE = 8;
+const PER_PAGE = 10;
 
 /**
  * Directory visibility is derived, never stored on the profile: the
@@ -161,20 +158,6 @@ function documentCount(state: SystemState, userId: number): number {
     ).length;
 }
 
-/**
- * Accounts a bulk archive would actually change: a record that is already
- * archived is skipped rather than re-stamped, and Undo needs to know which
- * originals to hand back.
- */
-function pendingTargets(rows: ApplicantRow[]): UserRecord[] {
-    return rows
-        .map((row) => row.account)
-        .filter(
-            (account): account is UserRecord =>
-                account !== null && account.deletedAt === null,
-        );
-}
-
 /** Top skills in sort order, e.g. "LV switchgear maintenance · Motor control". */
 function skillsLine(state: SystemState, userId: number): string {
     return state.applicantSkills
@@ -184,9 +167,7 @@ function skillsLine(state: SystemState, userId: number): string {
         .join(' · ');
 }
 
-type PendingAction =
-    | { kind: 'archive' | 'restore'; row: ApplicantRow }
-    | { kind: 'bulk-archive'; rows: ApplicantRow[] };
+type PendingAction = { kind: 'archive' | 'restore'; row: ApplicantRow };
 
 /**
  * Archive or restore the account behind a profile — the profile itself has
@@ -243,7 +224,6 @@ function mutateArchive(account: UserRecord, verb: 'archive' | 'restore'): void {
 
 export default function SystemApplicants() {
     const state = useSystemState();
-    const selection = useRowSelection();
 
     const [q, setQ] = useUrlState('q', '');
     const [pathway, setPathway] = useUrlState<PathwayFilter>('pathway', 'all');
@@ -362,7 +342,6 @@ export default function SystemApplicants() {
 
     const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
     const pageRows = rows.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-    const pageIds = pageRows.map((row) => String(row.profile.userId));
 
     const isFiltered =
         q.trim() !== '' ||
@@ -378,8 +357,6 @@ export default function SystemApplicants() {
         setPage(1);
     };
 
-    const selectAllOnPage = () => selection.setMany(pageIds, true);
-
     const editRow =
         editId === null
             ? null
@@ -387,52 +364,6 @@ export default function SystemApplicants() {
 
     function confirmPending() {
         if (!pending) {
-            return;
-        }
-
-        if (pending.kind === 'bulk-archive') {
-            // Only records that are not archived yet change; Undo hands each
-            // one back its own original value rather than a blanket stamp.
-            const targets = pendingTargets(pending.rows);
-
-            if (targets.length === 0) {
-                setPending(null);
-                return;
-            }
-
-            const ids = targets.map((account) => account.id);
-            const stamp = new Date().toISOString();
-            const label = plural(targets.length, 'applicant');
-
-            commitSystemChange({
-                action: 'archive',
-                subjectType: 'applicant',
-                subjectId: ids.join(','),
-                subjectLabel: label,
-                changes: [{ field: 'Archived', from: false, to: true }],
-                apply: (current) => ({
-                    ...current,
-                    accounts: current.accounts.map((entry) =>
-                        ids.includes(entry.id)
-                            ? { ...entry, deletedAt: stamp }
-                            : entry,
-                    ),
-                }),
-            });
-
-            offerUndo(`${label} archived.`, () => {
-                updateSystemState((current) => ({
-                    ...current,
-                    accounts: current.accounts.map((entry) =>
-                        ids.includes(entry.id)
-                            ? { ...entry, deletedAt: null }
-                            : entry,
-                    ),
-                }));
-            });
-
-            selection.clear();
-            setPending(null);
             return;
         }
 
@@ -448,34 +379,6 @@ export default function SystemApplicants() {
     }
 
     function dialogCopy(action: PendingAction) {
-        if (action.kind === 'bulk-archive') {
-            const targets = pendingTargets(action.rows);
-            const userIds = new Set(targets.map((account) => account.id));
-            const apps = state.applications.filter((application) =>
-                userIds.has(application.applicantUserId),
-            ).length;
-            const docs = state.applicantDocuments.filter(
-                (document) =>
-                    userIds.has(document.applicantUserId) &&
-                    document.deletedAt === null,
-            ).length;
-
-            return {
-                title: `Archive ${targets.length} applicants?`,
-                description:
-                    'They leave the applicant directory straight away.',
-                consequences: [
-                    plural(apps, 'application') +
-                        ' stay attached to their job posts.',
-                    `${docs} documents stay on file and come back on restore.`,
-                    'Each applicant can be brought back on its own from the Archived filter.',
-                ],
-                confirmLabel: 'Archive applicants',
-                destructive: true,
-                testId: 'confirm-applicant-bulk-archive',
-            };
-        }
-
         const { row, kind } = action;
         const name = row.account?.name ?? `Applicant #${row.profile.userId}`;
         const apps = applicationCount(state, row.profile.userId);
@@ -487,7 +390,9 @@ export default function SystemApplicants() {
                 description: `“${name}” disappears from the applicant directory straight away.`,
                 consequences: [
                     plural(apps, 'application') +
-                        ' stay attached to their job posts and keep the stage they already have.',
+                        (apps === 1
+                            ? ' stays attached to its job post and keeps the stage it already has.'
+                            : ' stay attached to their job posts and keep the stage they already have.'),
                     `${docs} documents stay on file while they are archived.`,
                     'Restore them at any time from the Archived filter.',
                 ],
@@ -501,7 +406,10 @@ export default function SystemApplicants() {
             title: 'Restore this applicant?',
             description: `“${name}” returns to the applicant directory and every picker.`,
             consequences: [
-                plural(apps, 'application') + ' need no change of their own.',
+                plural(apps, 'application') +
+                    (apps === 1
+                        ? ' needs no change of its own.'
+                        : ' need no change of their own.'),
                 `Their ${docs} documents become visible again.`,
             ],
             confirmLabel: 'Restore',
@@ -558,22 +466,6 @@ export default function SystemApplicants() {
     }
 
     const columns: Column<ApplicantRow>[] = [
-        {
-            key: 'select',
-            header: 'Select',
-            width: '84px',
-            headerClassName: 'px-3',
-            cell: (row) => (
-                <Checkbox
-                    checked={selection.isSelected(String(row.profile.userId))}
-                    onCheckedChange={() =>
-                        selection.toggle(String(row.profile.userId))
-                    }
-                    aria-label={`Select ${row.account?.name ?? 'applicant'}`}
-                    data-testid={`checkbox-applicant-${row.profile.userId}`}
-                />
-            ),
-        },
         {
             key: 'applicant',
             header: 'Applicant',
@@ -662,8 +554,8 @@ export default function SystemApplicants() {
         <>
             <Head title="Applicants" />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     title="Applicants"
                     subtitle="Every candidate on the platform, with their skills, availability and applications."
                     data-testid="header-applicants"
@@ -754,42 +646,6 @@ export default function SystemApplicants() {
                     renderRowActions={rowMenu}
                     toolbar={
                         <DataTableToolbar data-testid="applicants-table-toolbar">
-                            <BulkBar
-                                count={selection.count}
-                                label="applicants"
-                                onClear={selection.clear}
-                            >
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={selectAllOnPage}
-                                    data-testid="button-bulk-select-all"
-                                >
-                                    Select this page
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={() =>
-                                        setPending({
-                                            kind: 'bulk-archive',
-                                            rows: rows.filter((row) =>
-                                                selection.isSelected(
-                                                    String(row.profile.userId),
-                                                ),
-                                            ),
-                                        })
-                                    }
-                                    data-testid="button-bulk-archive"
-                                >
-                                    <Archive
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    Archive selected
-                                </Button>
-                            </BulkBar>
-
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-applicant-search"
@@ -917,12 +773,13 @@ export default function SystemApplicants() {
                     }
                     data-testid="table-applicants"
                 />
-            </SystemPage>
+            </DashboardPage>
 
             {editRow !== null && (
                 <ApplicantEditSheet
                     key={`edit-applicant-${editRow.profile.userId}`}
                     profile={editRow.profile}
+                    email={editRow.account?.email}
                     subjectLabel={
                         editRow.account?.name ??
                         `Applicant #${editRow.profile.userId}`

@@ -54,7 +54,7 @@ function groupItems(items: NavItem[]): NavGroup[] {
 function NavItemRow({ item }: { item: NavItem }) {
     const { isCurrentUrl } = useCurrentUrl();
 
-    // Prefix matching keeps /dashboard/jobs/new on "Jobs"
+    // Prefix matching keeps /dashboard/jobs/new on "Job posts"
     // without bleeding into sibling sections.
     const isActive = isCurrentUrl(item.href, undefined, true);
 

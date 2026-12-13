@@ -7,16 +7,16 @@ use Illuminate\Http\Request;
 
 readonly class AgencyIndexFilters
 {
-    public const STATUSES = ['current', 'active', 'suspended', 'archived'];
+    public const STATUSES = ['all', 'active', 'suspended', 'archived'];
 
-    public const SORTS = ['name', 'newest', 'staff', 'posts'];
+    public const SORTS = ['name', 'newest', 'staff', 'posts', 'rating'];
 
     public function __construct(
         public ?string $q = null,
         public ?string $pathway = null,
-        public string $status = 'current',
+        public string $status = 'all',
         public string $sort = 'name',
-        public int $perPage = 8,
+        public int $perPage = 10,
         public int $page = 1,
     ) {}
 
@@ -29,7 +29,7 @@ readonly class AgencyIndexFilters
         return new self(
             q: is_string($q) && trim($q) !== '' ? trim($q) : null,
             pathway: Pathway::tryFrom((string) $request->input('pathway'))?->value,
-            status: in_array($status, self::STATUSES, true) ? $status : 'current',
+            status: in_array($status, self::STATUSES, true) ? $status : 'all',
             sort: in_array($sort, self::SORTS, true) ? $sort : 'name',
             page: max(1, (int) $request->input('page', 1)),
         );

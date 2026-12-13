@@ -340,7 +340,6 @@ export type JobPostWizardProps = JobPostFormProps & {
         subtitle: string;
         backHref: string;
         backLabel: string;
-        headerAside: ReactNode;
         beforeSteps: ReactNode;
         onPublish: (values: JobForm) => void;
     };
@@ -695,9 +694,7 @@ export function JobPostWizard(props: JobPostWizardProps) {
                             : 'Four short steps. You can review everything before it is published.')
                     }
                     actions={
-                        props.console ? (
-                            props.console.headerAside
-                        ) : (
+                        props.console ? undefined : (
                             <div className="flex items-center gap-2.5 rounded-full border border-[#DBE3E5] bg-white py-2 pr-3.5 pl-2">
                                 <span
                                     aria-hidden="true"
@@ -1687,6 +1684,7 @@ export function JobPostWizard(props: JobPostWizardProps) {
                                             error={errors.applyInstructions}
                                         >
                                             <Input
+                                                placeholder="e.g. Email your CV and passport copy to the contact below."
                                                 id="job-apply-instructions"
                                                 {...invalid(
                                                     'applyInstructions',
@@ -1732,6 +1730,7 @@ export function JobPostWizard(props: JobPostWizardProps) {
                                             error={errors.contactName}
                                         >
                                             <Input
+                                                placeholder="e.g. Maria Santos"
                                                 id="job-contact-name"
                                                 {...invalid(
                                                     'contactName',
@@ -1754,6 +1753,7 @@ export function JobPostWizard(props: JobPostWizardProps) {
                                             error={errors.contactEmail}
                                         >
                                             <Input
+                                                placeholder="e.g. hiring@agency.com"
                                                 id="job-contact-email"
                                                 type="email"
                                                 value={form.contactEmail}

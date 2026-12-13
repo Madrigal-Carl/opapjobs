@@ -27,22 +27,27 @@ import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 import type { KpiCardProps } from '@/components/system/system-kpi-card';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { SystemPage } from '@/components/system/system-page';
+import { DashboardPage } from '@/components/dashboard/page';
 import { StarRating } from '@/components/site/star-rating';
-import { BulkBar } from '@/components/system/bulk-bar';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import {
     EntitySheet,
+    SheetDetailActions,
     SheetSaveActions,
 } from '@/components/system/entity-sheet';
-import { TextAreaField } from '@/components/system/form-text-field';
-import { LockedField } from '@/components/system/locked-field';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import {
+    ModalCaption,
+    ModalChoice,
+    ModalDetails,
+    ModalField,
+    ModalPerson,
+    modalTextareaClasses,
+} from '@/components/modal';
+import { Textarea } from '@/components/ui/textarea';
+import { PageHeader } from '@/components/dashboard/page-header';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { useRowSelection } from '@/hooks/use-row-selection';
 import { useFormChanges } from '@/hooks/use-form-changes';
 import { agencyRating } from '@/data/system/selectors';
 import {
@@ -60,7 +65,6 @@ import type {
 import * as system from '@/routes/dashboard/system';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
 import { show as applicantShow } from '@/routes/dashboard/system/applicants';
-import { DetailRow } from '@/components/system/detail-row';
 import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 /**
@@ -80,7 +84,7 @@ import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
  * reversal inside the toast's window never appears in the audit log.
  */
 
-const PER_PAGE = 8;
+const PER_PAGE = 10;
 
 /** Moderator edits stay a readable paragraph (§4.7 of the console spec). */
 const MAX_REVIEW_CHARS = 2_000;
@@ -123,10 +127,16 @@ const SORT_OPTIONS = [
     { value: 'lowest', label: 'Lowest rating' },
 ];
 
-const reviewStamp = new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+const reviewDate = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
 });
+
+const RATING_CHOICES = ['1', '2', '3', '4', '5'].map((value) => ({
+    value,
+    label: `${value}★`,
+}));
 
 /**
  * Display status for a review. Archive wins because a review that has left
@@ -165,9 +175,10 @@ function validateReviewText(text: string): string | null {
     return null;
 }
 
-type PendingAction =
-    | { kind: 'archive' | 'restore'; review: AgencyReviewRecord }
-    | { kind: 'bulk-archive'; reviews: AgencyReviewRecord[] };
+type PendingAction = {
+    kind: 'archive' | 'restore';
+    review: AgencyReviewRecord;
+};
 
 type DialogCopy = {
     title: string;
@@ -229,19 +240,24 @@ function mutateReview(
     });
 }
 
-/** The read-only detail sheet for one review. */
+/** The read-only details modal for one review. */
 function ReviewDetailSheet({
     review,
     reviewer,
     agency,
     onClose,
+    onEdit,
+    onArchive,
 }: {
     review: AgencyReviewRecord;
     reviewer: UserRecord | undefined;
     agency: AgencyRecord | undefined;
     onClose: () => void;
+    onEdit: () => void;
+    onArchive: () => void;
 }) {
     const status = reviewDisplayStatus(review);
+    const archived = review.deletedAt !== null;
     const agencyName = agency?.agencyName ?? `Agency #${review.agencyId}`;
 
     return (
@@ -252,88 +268,64 @@ function ReviewDetailSheet({
                     onClose();
                 }
             }}
+            tone="navy"
+            icon={Star}
             title="Review details"
-            description={`What ${reviewer?.name ?? 'this applicant'} wrote about ${agencyName}, in full.`}
+            description="What the applicant wrote and how it affects the rating."
+            footerSpread
             data-testid="sheet-review-details"
             footer={
-                <Button
-                    type="button"
-                    variant="secondary"
-                    className="ml-auto"
-                    onClick={onClose}
-                >
-                    Close
-                </Button>
+                <SheetDetailActions
+                    onClose={onClose}
+                    onArchive={archived ? undefined : onArchive}
+                    onEdit={archived ? undefined : onEdit}
+                    editLabel="Edit review"
+                />
             }
         >
-            <dl className="flex flex-col gap-3">
-                <DetailRow label="Reviewer">
-                    <Link
-                        href={applicantShow({
-                            applicant: review.applicantUserId,
-                        })}
-                        className="rounded-sm font-semibold text-[var(--navy-deep)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
-                        data-testid="link-review-applicant"
-                    >
-                        {reviewer?.name ?? 'Unknown applicant'}
-                    </Link>
-                    <span className="block text-xs text-[var(--slate)]">
-                        {reviewer?.email ?? 'No account on file'}
-                    </span>
-                </DetailRow>
-                <DetailRow label="Agency">
-                    <Link
-                        href={agencyShow({ agency: review.agencyId })}
-                        className="rounded-sm font-semibold text-[var(--navy-deep)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
-                        data-testid="link-review-agency"
-                    >
-                        {agencyName}
-                    </Link>
-                    {agency && (
-                        <span className="block text-xs text-[var(--slate)]">
-                            {agency.headquartersCity}
-                        </span>
-                    )}
-                </DetailRow>
-                <DetailRow label="Rating">
-                    <span className="flex items-center justify-end gap-2">
-                        <StarRating rating={review.rating} size={14} />
-                        <span className="font-semibold tabular-nums">
-                            {review.rating} / 5
-                        </span>
-                    </span>
-                </DetailRow>
-                <DetailRow label="Submitted">
-                    {reviewStamp.format(new Date(review.createdAt))}
-                </DetailRow>
-                <DetailRow label="Status">
-                    <StatusPill tone={STATUS_TONE[status]} dot>
-                        {STATUS_LABELS[status]}
-                    </StatusPill>
-                </DetailRow>
-                <DetailRow label="Moderator edit">
-                    {review.editedByModeratorAt === null
-                        ? 'Never edited'
-                        : reviewStamp.format(
-                              new Date(review.editedByModeratorAt),
-                          )}
-                </DetailRow>
-            </dl>
+            <ModalPerson
+                name={reviewer?.name ?? 'Unknown applicant'}
+                subtitle={`Reviewed ${agencyName}`}
+                aside={<StarRating rating={review.rating} size={18} />}
+            />
 
-            <section className="flex flex-col gap-2 border-t border-[var(--line)] pt-4">
-                <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                    Review text
-                </h3>
-                {review.reviewText === null ? (
-                    <p className="text-sm text-[var(--slate)]">
-                        No text — this review carries its rating alone.
-                    </p>
-                ) : (
-                    <p className="text-sm leading-relaxed break-words whitespace-pre-line text-[var(--navy)]">
-                        {review.reviewText}
-                    </p>
-                )}
-            </section>
+            <ModalDetails
+                rows={[
+                    { label: 'Rating', value: `${review.rating} out of 5` },
+                    {
+                        label: 'Submitted',
+                        value: reviewDate.format(new Date(review.createdAt)),
+                    },
+                    {
+                        label: 'Status',
+                        value: (
+                            <StatusPill
+                                tone={STATUS_TONE[status]}
+                                className="h-7 rounded-full px-2.5 text-[13px]"
+                            >
+                                {STATUS_LABELS[status]}
+                            </StatusPill>
+                        ),
+                    },
+                    {
+                        label: 'Moderator edit',
+                        value:
+                            review.editedByModeratorAt === null
+                                ? 'None'
+                                : reviewDate.format(
+                                      new Date(review.editedByModeratorAt),
+                                  ),
+                    },
+                ]}
+            />
+
+            <div>
+                <ModalCaption>Review text</ModalCaption>
+                <p className="m-0 rounded-xl border border-[#E6ECEE] px-4 py-3 text-[15px] leading-normal break-words whitespace-pre-line text-[#17334B]">
+                    {review.reviewText ??
+                        'No text — this review carries its rating alone.'}
+                </p>
+            </div>
         </EntitySheet>
     );
 }
@@ -406,7 +398,7 @@ function ReviewEditSheet({
                 }
             }}
             title="Edit review"
-            description={`Amend the text of ${reviewerName}’s review. The edit is stamped on the record.`}
+            description="Moderator edits are recorded in the audit log."
             data-testid="sheet-review-edit"
             footer={
                 <SheetSaveActions
@@ -418,41 +410,48 @@ function ReviewEditSheet({
                 />
             }
         >
-            <LockedField
+            <ModalField
                 label="Rating"
-                value={
-                    <span className="flex items-center gap-2">
-                        <StarRating rating={review.rating} size={14} />
-                        <span className="tabular-nums">
-                            {review.rating} / 5
-                        </span>
-                    </span>
-                }
-                reason="An applicant rates an Agency once (§7.4), so a moderator can amend the text but never the stars."
-                data-testid="locked-review-rating"
-            />
-            <TextAreaField
-                id="edit-review-text"
+                labelId="edit-review-rating-label"
+                hint="Applicants set their own rating, so a moderator can change only the text."
+            >
+                <ModalChoice
+                    options={RATING_CHOICES}
+                    value={String(review.rating)}
+                    onChange={() => undefined}
+                    labelledBy="edit-review-rating-label"
+                    disabled
+                    buttonClassName="min-w-[52px] justify-center"
+                    data-testid="locked-review-rating"
+                />
+            </ModalField>
+            <ModalField
                 label="Review text"
-                required
-                value={form.values.reviewText}
-                onChange={(value) => {
-                    form.setValue('reviewText', value);
-                    setError(null);
-                }}
-                error={error}
-                hint="Plain text. Editing stamps the review as edited by a moderator."
-                maxLength={MAX_REVIEW_CHARS}
-                rows={6}
-                data-testid="input-edit-review-text"
-            />
+                htmlFor="edit-review-text"
+                error={error ?? undefined}
+                hint={`${form.values.reviewText.length} / ${MAX_REVIEW_CHARS}`}
+            >
+                <Textarea
+                    placeholder="What the applicant wrote."
+                    id="edit-review-text"
+                    required
+                    rows={6}
+                    value={form.values.reviewText}
+                    onChange={(event) => {
+                        form.setValue('reviewText', event.target.value);
+                        setError(null);
+                    }}
+                    aria-invalid={error ? true : undefined}
+                    className={modalTextareaClasses}
+                    data-testid="input-edit-review-text"
+                />
+            </ModalField>
         </EntitySheet>
     );
 }
 
 export default function SystemReviews() {
     const state = useSystemState();
-    const selection = useRowSelection();
 
     const [q, setQ] = useUrlState('q', '');
     const [agency, setAgency] = useUrlState('agency', 'all');
@@ -600,7 +599,6 @@ export default function SystemReviews() {
         (currentPage - 1) * PER_PAGE,
         currentPage * PER_PAGE,
     );
-    const pageIds = pageRows.map((review) => String(review.id));
 
     const isFiltered =
         q.trim() !== '' ||
@@ -615,8 +613,6 @@ export default function SystemReviews() {
         setStatus('all');
         setPage(1);
     };
-
-    const selectAllOnPage = () => selection.setMany(pageIds, true);
 
     function agencyNameOf(review: AgencyReviewRecord): string {
         return (
@@ -636,69 +632,8 @@ export default function SystemReviews() {
         return `${reviewerNameOf(review)} on ${agencyNameOf(review)}`;
     }
 
-    function openBulkArchive() {
-        // Only live reviews can be archived; a stale tick on an already
-        // archived row would otherwise promise a change that cannot happen.
-        const targets = rows.filter(
-            (review) =>
-                selection.isSelected(String(review.id)) &&
-                review.deletedAt === null,
-        );
-
-        if (targets.length === 0) {
-            toast.info('Select at least one live review to archive.');
-            return;
-        }
-
-        setPending({ kind: 'bulk-archive', reviews: targets });
-    }
-
     function confirmPending() {
         if (!pending) {
-            return;
-        }
-
-        if (pending.kind === 'bulk-archive') {
-            const ids = pending.reviews.map((review) => review.id);
-            const stamp = new Date().toISOString();
-            const label = `${pending.reviews.length} reviews`;
-
-            commitSystemChange({
-                action: 'archive',
-                subjectType: 'review',
-                subjectId: ids.join(','),
-                subjectLabel: label,
-                changes: [{ field: 'Archived', from: false, to: true }],
-                apply: (current) => ({
-                    ...current,
-                    reviews: current.reviews.map((entry) =>
-                        ids.includes(entry.id) && entry.deletedAt === null
-                            ? { ...entry, deletedAt: stamp }
-                            : entry,
-                    ),
-                }),
-            });
-
-            toast.success(`${label} archived.`, {
-                duration: 6000,
-                action: {
-                    label: 'Undo',
-                    onClick: () => {
-                        updateSystemState((current) => ({
-                            ...current,
-                            reviews: current.reviews.map((entry) =>
-                                ids.includes(entry.id)
-                                    ? { ...entry, deletedAt: null }
-                                    : entry,
-                            ),
-                        }));
-                        popAuditEntry();
-                    },
-                },
-            });
-
-            selection.clear();
-            setPending(null);
             return;
         }
 
@@ -729,25 +664,6 @@ export default function SystemReviews() {
     }
 
     function dialogCopy(action: PendingAction): DialogCopy {
-        if (action.kind === 'bulk-archive') {
-            const agencyIds = new Set(
-                action.reviews.map((review) => review.agencyId),
-            );
-
-            return {
-                title: `Archive ${action.reviews.length} reviews?`,
-                description: 'They leave the Reviews list straight away.',
-                consequences: [
-                    `${agencyIds.size} ${agencyIds.size === 1 ? 'Agency sees' : 'Agencies see'} their average rating recalculated from the reviews that stay live.`,
-                    'Each applicant’s one-review-per-Agency slot is freed, so they can review again.',
-                    'Restore them at any time from the Archived filter.',
-                ],
-                confirmLabel: 'Archive reviews',
-                destructive: true,
-                testId: 'confirm-review-bulk-archive',
-            };
-        }
-
         const { review, kind } = action;
         const agencyName = agencyNameOf(review);
         const liveSiblings = state.reviews.filter(
@@ -770,8 +686,7 @@ export default function SystemReviews() {
                     remaining.length === 0
                         ? `It would keep no live reviews, so ${agencyName} shows no rating at all.`
                         : `It would keep ${remaining.length} live ${remaining.length === 1 ? 'review' : 'reviews'}, averaging ${remainingAvg?.toFixed(1) ?? '—'} out of 5.`,
-                    'It frees the applicant’s one-review-per-Agency slot, so they can review again.',
-                    'Restore it at any time from the Archived filter.',
+                    'It frees the applicant’s one-review-per-Agency slot.',
                 ],
                 confirmLabel: 'Archive',
                 destructive: true,
@@ -841,20 +756,6 @@ export default function SystemReviews() {
     }
 
     const columns: Column<AgencyReviewRecord>[] = [
-        {
-            key: 'select',
-            header: 'Select',
-            width: '84px',
-            headerClassName: 'px-3',
-            cell: (review) => (
-                <Checkbox
-                    checked={selection.isSelected(String(review.id))}
-                    onCheckedChange={() => selection.toggle(String(review.id))}
-                    aria-label={`Select the review by ${reviewerNameOf(review)}`}
-                    data-testid={`checkbox-review-${review.id}`}
-                />
-            ),
-        },
         {
             key: 'reviewer',
             header: 'Reviewer',
@@ -995,8 +896,8 @@ export default function SystemReviews() {
         <>
             <Head title="Reviews" />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     title="Reviews"
                     subtitle="What Applicants say about each Agency, and the moderation state of every review."
                     data-testid="header-reviews"
@@ -1075,33 +976,6 @@ export default function SystemReviews() {
                     renderRowActions={rowMenu}
                     toolbar={
                         <DataTableToolbar data-testid="reviews-table-toolbar">
-                            <BulkBar
-                                count={selection.count}
-                                label="reviews"
-                                onClear={selection.clear}
-                            >
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={selectAllOnPage}
-                                    data-testid="button-bulk-select-all"
-                                >
-                                    Select this page
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={openBulkArchive}
-                                    data-testid="button-bulk-archive"
-                                >
-                                    <Archive
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    Archive selected
-                                </Button>
-                            </BulkBar>
-
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-review-search"
@@ -1200,7 +1074,7 @@ export default function SystemReviews() {
                     }
                     data-testid="table-reviews"
                 />
-            </SystemPage>
+            </DashboardPage>
 
             {viewing && (
                 <ReviewDetailSheet
@@ -1208,6 +1082,14 @@ export default function SystemReviews() {
                     reviewer={accountsById.get(viewing.applicantUserId)}
                     agency={agenciesById.get(viewing.agencyId)}
                     onClose={() => setViewing(null)}
+                    onEdit={() => {
+                        setViewing(null);
+                        setEditing(viewing);
+                    }}
+                    onArchive={() => {
+                        setViewing(null);
+                        setPending({ kind: 'archive', review: viewing });
+                    }}
                 />
             )}
 

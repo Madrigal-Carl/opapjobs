@@ -75,8 +75,8 @@ test('payload agency and role values are ignored', function () {
         ->and($staff->hasRole(Role::Agency->value))->toBeTrue();
 });
 
-test('the seat limit counts existing non-archived staff and blocks new accounts', function () {
-    $admin = storeAdmin(['agency_user_limit' => 1]);
+test('the seat limit counts the admin and existing non-archived staff and blocks new accounts', function () {
+    $admin = storeAdmin(['agency_user_limit' => 2]);
     User::factory()->agency()->forAgency($admin->agency)->create();
 
     $this->actingAs($admin)
@@ -92,7 +92,7 @@ test('the seat limit counts existing non-archived staff and blocks new accounts'
 });
 
 test('the seat limit allows the last free seat', function () {
-    $admin = storeAdmin(['agency_user_limit' => 2]);
+    $admin = storeAdmin(['agency_user_limit' => 3]);
     User::factory()->agency()->forAgency($admin->agency)->create();
 
     $this->actingAs($admin)
@@ -103,7 +103,7 @@ test('the seat limit allows the last free seat', function () {
 });
 
 test('suspended staff still consume a seat', function () {
-    $admin = storeAdmin(['agency_user_limit' => 1]);
+    $admin = storeAdmin(['agency_user_limit' => 2]);
     User::factory()->agency()->forAgency($admin->agency)->suspended()->create();
 
     $this->actingAs($admin)
@@ -114,7 +114,7 @@ test('suspended staff still consume a seat', function () {
 });
 
 test('archived staff do not consume a seat', function () {
-    $admin = storeAdmin(['agency_user_limit' => 1]);
+    $admin = storeAdmin(['agency_user_limit' => 2]);
     User::factory()->agency()->forAgency($admin->agency)->create()->delete();
 
     $this->actingAs($admin)

@@ -16,10 +16,10 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import type { User } from '@/types';
 
 const ROLE_LABELS: Record<string, string> = {
-    agency: 'Agencies',
-    admin: 'Admins',
-    superadmin: 'Superadmin',
-    applicant: 'Applicants',
+    agency: 'Agency staff',
+    admin: 'Admin',
+    superadmin: 'Super Admin',
+    applicant: 'Applicant',
 };
 
 function roleLabelFor(user: User, roles: string[]): string {

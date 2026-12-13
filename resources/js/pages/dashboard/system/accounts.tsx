@@ -10,6 +10,8 @@ import {
     SearchX,
     ShieldAlert,
     ShieldCheck,
+    UserPlus,
+    UserRound,
     Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -19,7 +21,7 @@ import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { SystemPage } from '@/components/system/system-page';
+import { DashboardPage } from '@/components/dashboard/page';
 import type { Column } from '@/components/dashboard/data-table';
 import {
     DataTable,
@@ -29,23 +31,30 @@ import {
     DataTableSelect,
     DataTableToolbar,
 } from '@/components/dashboard/data-table';
-import InputError from '@/components/input-error';
-import { BulkBar } from '@/components/system/bulk-bar';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import {
+    ModalDetails,
+    ModalField,
+    modalInputClasses,
+    ModalPerson,
+    ModalSection,
+    modalSelectClasses,
+    ModalTimeline,
+} from '@/components/modal';
+import {
     EntitySheet,
+    SheetDetailActions,
     SheetSaveActions,
 } from '@/components/system/entity-sheet';
 import { LockedField } from '@/components/system/locked-field';
+import { FlagPhoneField } from '@/components/ui/flag-phone-field';
 import { SeatMeter } from '@/components/system/seat-meter';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { PageHeader } from '@/components/dashboard/page-header';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { useFormChanges } from '@/hooks/use-form-changes';
-import { useRowSelection } from '@/hooks/use-row-selection';
 import {
     agencyAdmin,
     agencySeatsUsed,
@@ -66,7 +75,7 @@ import type {
     UserRole,
 } from '@/data/system/types';
 import * as system from '@/routes/dashboard/system';
-import { DetailRow } from '@/components/system/detail-row';
+import { auditActionLabel } from '@/data/system/helpers';
 import { plural } from '@/lib/format';
 import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
@@ -74,7 +83,7 @@ import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
  * Accounts — every person with a sign-in, and the Agency they belong to.
  *
  * The one screen a superadmin lands on for user accounts: search, role and
- * status filters, a sort, bulk archive, and a row menu offering only the
+ * status filters, a sort, and a row menu offering only the
  * reversible verbs. Create and edit happen in a right-hand sheet with dirty
  * tracking; the business rules from docs §2 and §7.1 are surfaced inline
  * rather than failing silently:
@@ -83,7 +92,7 @@ import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
  * - `admin` and `agency` accounts must pick an Agency;
  * - an Agency has exactly one `admin`, so a second admin is refused with
  *   the way out, and its only admin can never be suspended or archived;
- * - `agency` staff count toward `agency_user_limit`; the admin does not.
+ * - the admin and each `agency` staff member count toward `agency_user_limit`.
  */
 
 const PER_PAGE = 10;
@@ -98,6 +107,7 @@ type AccountForm = {
     email: string;
     role: UserRole;
     agencyId: number | null;
+    phone: string;
 };
 
 type FormErrors = {
@@ -112,13 +122,6 @@ const ROLE_LABELS: Record<UserRole, string> = {
     admin: 'Agency admin',
     agency: 'Agency staff',
     applicant: 'Applicant',
-};
-
-const ROLE_HINTS: Record<UserRole, string> = {
-    superadmin: 'The platform owner. A superadmin belongs to no Agency.',
-    admin: 'The single administrator of one Agency.',
-    agency: 'A staff member of one Agency. The seat counts toward the Agency limit.',
-    applicant: 'A job seeker. An applicant belongs to no Agency.',
 };
 
 const ACCOUNT_STATUS_LABELS: Record<AccountDisplayStatus, string> = {
@@ -166,6 +169,12 @@ const SORT_OPTIONS = [
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const dateFormat = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+});
 
 const lastActiveFormat = new Intl.DateTimeFormat('en-US', {
     month: 'short',
@@ -231,18 +240,14 @@ function isSoleAdmin(state: SystemState, account: UserRecord): boolean {
     return agencyAdmin(state, agency.id)?.id === account.id;
 }
 
-/**
- * Whether the account currently holds a staff seat, matching
- * `agencySeatsUsed` exactly: only `agency`-role accounts that are neither
- * suspended nor archived count toward the Agency's limit.
- */
+/** Whether the account holds a seat, matching `agencySeatsUsed`: the admin or staff, not suspended or archived. */
 function countsTowardSeat(
     account: UserRecord | null,
     agencyId: number,
 ): boolean {
     return (
         account !== null &&
-        account.role === 'agency' &&
+        (account.role === 'agency' || account.role === 'admin') &&
         account.agencyId === agencyId &&
         account.suspendedAt === null &&
         account.deletedAt === null
@@ -421,19 +426,30 @@ function mutateAccount(
     });
 }
 
-/** Read-only detail sheet for one account. */
+/** Read-only details modal for one account. */
 function AccountDetailSheet({
     account,
     state,
     onClose,
+    onEdit,
+    onArchive,
 }: {
     account: UserRecord;
     state: SystemState;
     onClose: () => void;
+    onEdit: () => void;
+    onArchive: () => void;
 }) {
     const agency = agencyOf(state, account);
     const status = accountDisplayStatus(account);
     const soleAdmin = isSoleAdmin(state, account);
+    const archived = account.deletedAt !== null;
+    const creator = state.accounts.find(
+        (user) => user.id === account.createdByUserId,
+    );
+    const recent = state.audit
+        .filter((entry) => entry.actorUserId === account.id)
+        .slice(0, 3);
 
     const soleAdminNote =
         soleAdmin && agency !== undefined
@@ -448,48 +464,81 @@ function AccountDetailSheet({
                     onClose();
                 }
             }}
-            title={account.name}
-            description="A read-only view of this account. Choose Edit account to change it."
+            tone="navy"
+            icon={UserRound}
+            title="Account details"
+            description="Who this is, what they can do and what they did last."
+            footerSpread
             data-testid="sheet-account-detail"
             footer={
-                <Button
-                    type="button"
-                    variant="secondary"
-                    className="ml-auto"
-                    onClick={onClose}
-                >
-                    Close
-                </Button>
+                <SheetDetailActions
+                    onClose={onClose}
+                    onArchive={archived || soleAdmin ? undefined : onArchive}
+                    onEdit={archived ? undefined : onEdit}
+                    editLabel="Edit account"
+                />
             }
         >
-            <dl className="flex flex-col gap-3">
-                <DetailRow label="Email">{account.email}</DetailRow>
-                <DetailRow label="Role">{ROLE_LABELS[account.role]}</DetailRow>
-                <DetailRow label="Agency">
-                    {agency === undefined ? 'No Agency' : agency.agencyName}
-                </DetailRow>
-                <DetailRow label="Status">
-                    {ACCOUNT_STATUS_LABELS[status]}
-                </DetailRow>
-                <DetailRow label="Last active">
-                    {account.lastActiveAt === null
-                        ? 'Never'
-                        : lastActiveFormat.format(
-                              new Date(account.lastActiveAt),
-                          )}
-                </DetailRow>
-                <DetailRow label="Created">
-                    {lastActiveFormat.format(new Date(account.createdAt))}
-                </DetailRow>
-            </dl>
+            <ModalPerson
+                large
+                name={account.name}
+                subtitle={
+                    agency === undefined
+                        ? ROLE_LABELS[account.role]
+                        : `${ROLE_LABELS[account.role]} · ${agency.agencyName}`
+                }
+            />
+
+            <ModalDetails
+                labelWidth={130}
+                rows={[
+                    {
+                        label: 'Status',
+                        value: (
+                            <StatusPill
+                                tone={STATUS_TONE[status]}
+                                className="h-7 rounded-full px-2.5 text-[13px]"
+                            >
+                                {ACCOUNT_STATUS_LABELS[status]}
+                            </StatusPill>
+                        ),
+                    },
+                    { label: 'Email', value: account.email },
+                    { label: 'Role', value: ROLE_LABELS[account.role] },
+                    {
+                        label: 'Last sign-in',
+                        value:
+                            account.lastActiveAt === null
+                                ? 'Never'
+                                : dateFormat.format(
+                                      new Date(account.lastActiveAt),
+                                  ),
+                    },
+                    {
+                        label: 'Created',
+                        value: `${dateFormat.format(new Date(account.createdAt))}${creator ? ` by ${creator.name}` : ''}`,
+                    },
+                ]}
+            />
 
             {soleAdminNote && (
                 <p
-                    className="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-3 text-sm text-[var(--navy)]"
+                    className="m-0 rounded-xl border border-[#E6ECEE] bg-[#F9FBFB] px-4 py-3 text-[15px] text-[#17334B]"
                     data-testid="note-sole-admin"
                 >
                     {soleAdminNote}
                 </p>
+            )}
+
+            {recent.length > 0 && (
+                <ModalTimeline
+                    caption="Recent activity"
+                    items={recent.map((entry) => ({
+                        key: entry.id,
+                        title: `${auditActionLabel(entry.action)} ${entry.subjectLabel}`,
+                        meta: dateFormat.format(new Date(entry.createdAt)),
+                    }))}
+                />
             )}
         </EntitySheet>
     );
@@ -510,6 +559,7 @@ function AccountFormSheet({
         email: account?.email ?? '',
         role: account?.role ?? 'agency',
         agencyId: account?.agencyId ?? null,
+        phone: account?.phone ?? '',
     });
     const [errors, setErrors] = useState<FormErrors>({
         name: null,
@@ -547,7 +597,7 @@ function AccountFormSheet({
             : null;
 
     const agencyOptions = [
-        { value: 'none', label: 'Choose an Agency' },
+        { value: 'none', label: 'Choose an agency' },
         ...agencies.map((agency) => ({
             value: String(agency.id),
             label: agency.agencyName,
@@ -594,6 +644,8 @@ function AccountFormSheet({
         const role = values.role;
         const agencyId =
             role === 'admin' || role === 'agency' ? values.agencyId : null;
+        // A bare dial code ("+63") means the number was left blank.
+        const phone = values.phone.includes(' ') ? values.phone.trim() : null;
 
         if (account === null) {
             const nextId = state.nextId;
@@ -661,6 +713,14 @@ function AccountFormSheet({
             });
         }
 
+        if (phone !== (account.phone ?? null)) {
+            changes.push({
+                field: 'Mobile number',
+                from: account.phone ?? null,
+                to: phone,
+            });
+        }
+
         if (changes.length === 0) {
             onClose();
             return;
@@ -669,12 +729,13 @@ function AccountFormSheet({
         mutateAccount(account, {
             action: 'update',
             changes,
-            patch: { name, email, role, agencyId },
+            patch: { name, email, role, agencyId, phone },
             undo: {
                 name: account.name,
                 email: account.email,
                 role: account.role,
                 agencyId: account.agencyId,
+                phone: account.phone ?? null,
             },
             message: `“${name}” updated.`,
         });
@@ -690,12 +751,12 @@ function AccountFormSheet({
                 }
             }}
             title={account === null ? 'Add account' : 'Edit account'}
+            icon={account === null ? UserPlus : Pencil}
             description={
                 account === null
-                    ? 'Create a sign-in for one person. Every account has exactly one role.'
-                    : `Change ${account.name}'s details. Every account has exactly one role.`
+                    ? 'They get an email to set their password.'
+                    : 'Name, role and contact. Saved changes apply right away.'
             }
-            size="wide"
             data-testid="sheet-account-form"
             footer={
                 <SheetSaveActions
@@ -709,127 +770,149 @@ function AccountFormSheet({
                 />
             }
         >
-            <DataTableField label="Full name" htmlFor="account-name">
-                <Input
-                    id="account-name"
-                    value={values.name}
-                    onChange={(event) => {
-                        clearErrors('name');
-                        setValue('name', event.target.value);
-                    }}
-                    placeholder="e.g. Joyce Rampon"
-                    autoComplete="off"
-                    data-testid="input-name"
-                />
-                <InputError
-                    message={errors.name ?? undefined}
-                    data-testid="error-name"
-                />
-            </DataTableField>
-
-            <DataTableField label="Email" htmlFor="account-email">
-                <Input
-                    id="account-email"
-                    type="email"
-                    value={values.email}
-                    onChange={(event) => {
-                        clearErrors('email');
-                        setValue('email', event.target.value);
-                    }}
-                    placeholder="name@example.com"
-                    autoComplete="off"
-                    data-testid="input-email"
-                />
-                <InputError
-                    message={errors.email ?? undefined}
-                    data-testid="error-email"
-                />
-            </DataTableField>
-
-            <div className="flex flex-col gap-1.5">
-                <DataTableField label="Role" htmlFor="account-role">
-                    <DataTableSelect<UserRole>
-                        id="account-role"
-                        value={values.role}
-                        onValueChange={updateRole}
-                        options={FORM_ROLE_OPTIONS}
-                        ariaLabel="Role"
-                        className="w-full"
-                        data-testid="select-role"
+            <ModalSection title="Identity">
+                <ModalField
+                    label="Full name"
+                    htmlFor="account-name"
+                    error={errors.name ?? undefined}
+                >
+                    <Input
+                        id="account-name"
+                        value={values.name}
+                        onChange={(event) => {
+                            clearErrors('name');
+                            setValue('name', event.target.value);
+                        }}
+                        placeholder="e.g. Maria Santos"
+                        autoComplete="off"
+                        aria-invalid={errors.name ? true : undefined}
+                        className={modalInputClasses}
+                        data-testid="input-name"
                     />
-                </DataTableField>
-                <p className="text-xs text-[var(--slate)]">
-                    {ROLE_HINTS[values.role]}
-                </p>
-                <InputError
-                    message={errors.role ?? undefined}
-                    data-testid="error-role"
-                />
-            </div>
+                </ModalField>
+            </ModalSection>
 
-            {needsAgency ? (
-                <div className="flex flex-col gap-1.5">
-                    <DataTableField label="Agency" htmlFor="account-agency">
-                        <DataTableSelect<string>
-                            id="account-agency"
-                            value={
-                                values.agencyId === null
-                                    ? 'none'
-                                    : String(values.agencyId)
-                            }
-                            onValueChange={updateAgency}
-                            options={agencyOptions}
-                            ariaLabel="Agency"
-                            className="w-full"
-                            data-testid="select-agency"
-                        />
-                    </DataTableField>
-                    <p className="text-xs text-[var(--slate)]">
-                        {values.role === 'admin'
-                            ? 'An Agency has exactly one admin. The admin seat is not counted toward the staff limit.'
-                            : 'Agency staff count toward the Agency staff-seat limit. A suspended account is not counted.'}
-                    </p>
-                    {adminTakenMessage && (
-                        <p
-                            className="text-xs text-[var(--navy)]"
-                            data-testid="hint-agency-admin"
-                        >
-                            {adminTakenMessage}
-                        </p>
-                    )}
-                    <InputError
-                        message={errors.agency ?? undefined}
-                        data-testid="error-agency"
-                    />
-                </div>
-            ) : (
-                <LockedField
-                    label="Agency"
-                    value="No Agency"
-                    reason={
-                        values.role === 'superadmin'
-                            ? 'A superadmin belongs to no Agency.'
-                            : 'An applicant belongs to no Agency — only staff accounts are linked to one.'
+            <ModalSection title="Access">
+                <div
+                    className={
+                        account === null
+                            ? 'grid gap-4 sm:grid-cols-2'
+                            : 'flex flex-col gap-4'
                     }
-                    data-testid="locked-agency"
-                />
-            )}
+                >
+                    <ModalField
+                        label="Role"
+                        htmlFor="account-role"
+                        error={errors.role ?? undefined}
+                    >
+                        <DataTableSelect<UserRole>
+                            id="account-role"
+                            value={values.role}
+                            onValueChange={updateRole}
+                            options={FORM_ROLE_OPTIONS}
+                            ariaLabel="Role"
+                            className={modalSelectClasses}
+                            data-testid="select-role"
+                        />
+                    </ModalField>
+
+                    {needsAgency ? (
+                        <ModalField
+                            label="Agency"
+                            htmlFor="account-agency"
+                            error={errors.agency ?? undefined}
+                            hint={
+                                adminTakenMessage && (
+                                    <span data-testid="hint-agency-admin">
+                                        {adminTakenMessage}
+                                    </span>
+                                )
+                            }
+                        >
+                            <DataTableSelect<string>
+                                id="account-agency"
+                                value={
+                                    values.agencyId === null
+                                        ? 'none'
+                                        : String(values.agencyId)
+                                }
+                                onValueChange={updateAgency}
+                                options={agencyOptions}
+                                ariaLabel="Agency"
+                                className={modalSelectClasses}
+                                data-testid="select-agency"
+                            />
+                        </ModalField>
+                    ) : (
+                        <LockedField
+                            label="Agency"
+                            value="No Agency"
+                            reason={
+                                values.role === 'superadmin'
+                                    ? 'A superadmin belongs to no Agency.'
+                                    : 'An applicant belongs to no Agency — only staff accounts are linked to one.'
+                            }
+                            data-testid="locked-agency"
+                        />
+                    )}
+                </div>
+            </ModalSection>
+
+            <ModalSection title="Contact">
+                <ModalField
+                    label="Email"
+                    htmlFor="account-email"
+                    error={errors.email ?? undefined}
+                    hint={
+                        account === null
+                            ? 'They get an email to set their password.'
+                            : 'Changing it sends a new verification email.'
+                    }
+                >
+                    <Input
+                        id="account-email"
+                        type="email"
+                        value={values.email}
+                        onChange={(event) => {
+                            clearErrors('email');
+                            setValue('email', event.target.value);
+                        }}
+                        placeholder="name@agency.com"
+                        autoComplete="off"
+                        aria-invalid={errors.email ? true : undefined}
+                        className={modalInputClasses}
+                        data-testid="input-email"
+                    />
+                </ModalField>
+
+                {account !== null && (
+                    <ModalField
+                        label="Mobile number"
+                        labelId="account-phone-label"
+                        optional
+                    >
+                        <FlagPhoneField
+                            value={values.phone}
+                            onChange={(value) => setValue('phone', value)}
+                            labelledBy="account-phone-label"
+                            testIdPrefix="account-phone"
+                        />
+                    </ModalField>
+                )}
+            </ModalSection>
         </EntitySheet>
     );
 }
 
-type PendingAction =
-    | {
-          kind: 'suspend' | 'reactivate' | 'archive' | 'restore';
-          account: UserRecord;
-      }
-    | { kind: 'bulk-archive'; accounts: UserRecord[] };
+type PendingAction = {
+    kind: 'suspend' | 'reactivate' | 'archive' | 'restore';
+    account: UserRecord;
+};
 
 type SheetState = { mode: 'create' } | { mode: 'edit' | 'view'; id: number };
 
 export default function SystemAccounts() {
     const state = useSystemState();
-    const selection = useRowSelection();
 
     const [q, setQ] = useUrlState('q', '');
     const [role, setRole] = useUrlState<RoleFilter>('role', 'all');
@@ -907,12 +990,6 @@ export default function SystemAccounts() {
 
     const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
     const pageRows = rows.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-    const pageIds = pageRows
-        .filter(
-            (account) =>
-                account.deletedAt === null && !isSoleAdmin(state, account),
-        )
-        .map((account) => String(account.id));
 
     const isFiltered = q.trim() !== '' || role !== 'all' || status !== 'all';
 
@@ -923,8 +1000,6 @@ export default function SystemAccounts() {
         setPage(1);
     };
 
-    const selectAllOnPage = () => selection.setMany(pageIds, true);
-
     const sheetAccount =
         sheet !== null && sheet.mode !== 'create'
             ? (state.accounts.find((account) => account.id === sheet.id) ??
@@ -933,50 +1008,6 @@ export default function SystemAccounts() {
 
     function confirmPending() {
         if (!pending) {
-            return;
-        }
-
-        if (pending.kind === 'bulk-archive') {
-            const ids = pending.accounts.map((account) => account.id);
-            const label = plural(ids.length, 'account');
-            const stamp = new Date().toISOString();
-
-            commitSystemChange({
-                action: 'archive',
-                subjectType: 'user',
-                subjectId: ids.join(','),
-                subjectLabel: label,
-                changes: [{ field: 'Archived', from: false, to: true }],
-                apply: (current) => ({
-                    ...current,
-                    accounts: current.accounts.map((entry) =>
-                        ids.includes(entry.id) && entry.deletedAt === null
-                            ? { ...entry, deletedAt: stamp }
-                            : entry,
-                    ),
-                }),
-            });
-
-            toast.success(`${label} archived.`, {
-                duration: 6000,
-                action: {
-                    label: 'Undo',
-                    onClick: () => {
-                        updateSystemState((current) => ({
-                            ...current,
-                            accounts: current.accounts.map((entry) =>
-                                ids.includes(entry.id)
-                                    ? { ...entry, deletedAt: null }
-                                    : entry,
-                            ),
-                        }));
-                        popAuditEntry();
-                    },
-                },
-            });
-
-            selection.clear();
-            setPending(null);
             return;
         }
 
@@ -1021,44 +1052,13 @@ export default function SystemAccounts() {
     }
 
     function dialogCopy(action: PendingAction) {
-        if (action.kind === 'bulk-archive') {
-            const posts = action.accounts.reduce(
-                (sum, account) => sum + countJobPostsBy(state, account.id),
-                0,
-            );
-            const freed = action.accounts.filter(
-                (account) =>
-                    account.role === 'agency' &&
-                    account.agencyId !== null &&
-                    account.suspendedAt === null,
-            ).length;
-
-            return {
-                title: `Archive ${plural(action.accounts.length, 'account')}?`,
-                description:
-                    'They stop signing in and disappear from every list straight away.',
-                consequences: [
-                    posts > 0
-                        ? `${plural(posts, 'job post')} keep the status they already have.`
-                        : 'None of them posted a job post.',
-                    freed > 0
-                        ? `${plural(freed, 'staff seat')} freed while the accounts stay archived.`
-                        : 'No staff seats are affected.',
-                    'Each account can be restored on its own from the Archived filter.',
-                ],
-                confirmLabel: 'Archive accounts',
-                destructive: true,
-                testId: 'confirm-account-bulk-archive',
-            };
-        }
-
         const { account, kind } = action;
-        const name = `“${account.name}”`;
+        const name = account.name;
         const posts = countJobPostsBy(state, account.id);
         const agency = agencyOf(state, account);
         const postsLine =
             posts > 0
-                ? `${plural(posts, 'job post')} keep the status they already have.`
+                ? `${plural(posts, 'job post')} they created keep their status.`
                 : 'This account posted no job posts.';
 
         const seatLines = (): string[] => {
@@ -1066,13 +1066,7 @@ export default function SystemAccounts() {
                 return [];
             }
 
-            if (account.role === 'admin') {
-                return [
-                    `The admin seat does not count toward ${agency.agencyName}'s staff limit.`,
-                ];
-            }
-
-            if (account.role !== 'agency') {
+            if (account.role !== 'agency' && account.role !== 'admin') {
                 return [];
             }
 
@@ -1080,7 +1074,7 @@ export default function SystemAccounts() {
 
             if (kind === 'suspend' || kind === 'archive') {
                 return [
-                    `Their staff seat at ${agency.agencyName} is freed while ${kind === 'suspend' ? 'suspended' : 'archived'} — ${Math.max(0, used - 1)} of ${agency.agencyUserLimit} in use.`,
+                    `${Math.max(0, used - 1)} of ${agency.agencyUserLimit} staff seats at ${agency.agencyName} will be in use.`,
                 ];
             }
 
@@ -1091,7 +1085,7 @@ export default function SystemAccounts() {
             }
 
             return [
-                `Their staff seat at ${agency.agencyName} counts again — ${used + 1} of ${agency.agencyUserLimit} in use.`,
+                `${used + 1} of ${agency.agencyUserLimit} staff seats at ${agency.agencyName} will be in use.`,
             ];
         };
 
@@ -1105,7 +1099,8 @@ export default function SystemAccounts() {
                     'You can reactivate it at any time.',
                 ],
                 confirmLabel: 'Suspend',
-                destructive: true,
+                pause: true,
+                destructive: false,
                 testId: 'confirm-account-suspend',
             };
         }
@@ -1207,24 +1202,6 @@ export default function SystemAccounts() {
 
     const columns: Column<UserRecord>[] = [
         {
-            key: 'select',
-            header: 'Select',
-            width: '84px',
-            headerClassName: 'px-3',
-            cell: (account) => (
-                <Checkbox
-                    checked={selection.isSelected(String(account.id))}
-                    onCheckedChange={() => selection.toggle(String(account.id))}
-                    disabled={
-                        account.deletedAt !== null ||
-                        isSoleAdmin(state, account)
-                    }
-                    aria-label={`Select ${account.name}`}
-                    data-testid={`checkbox-account-${account.id}`}
-                />
-            ),
-        },
-        {
             key: 'person',
             header: 'Person',
             cell: (account) => (
@@ -1271,21 +1248,16 @@ export default function SystemAccounts() {
             cell: (account) => {
                 const agency = agencyOf(state, account);
 
-                if (account.role === 'agency' && agency !== undefined) {
+                if (
+                    (account.role === 'agency' || account.role === 'admin') &&
+                    agency !== undefined
+                ) {
                     return (
                         <SeatMeter
                             used={agencySeatsUsed(state, agency.id)}
                             limit={agency.agencyUserLimit}
                             data-testid={`seat-meter-${account.id}`}
                         />
-                    );
-                }
-
-                if (account.role === 'admin' && agency !== undefined) {
-                    return (
-                        <span className="text-xs text-[var(--slate)]">
-                            Admin seat not counted
-                        </span>
                     );
                 }
 
@@ -1333,8 +1305,8 @@ export default function SystemAccounts() {
         <>
             <Head title="Accounts" />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     title="Accounts"
                     subtitle="Every person who can sign in to the platform, and the Agency each staff account belongs to."
                     action={{
@@ -1428,44 +1400,6 @@ export default function SystemAccounts() {
                     renderRowActions={rowMenu}
                     toolbar={
                         <DataTableToolbar data-testid="accounts-table-toolbar">
-                            <BulkBar
-                                count={selection.count}
-                                label="accounts"
-                                onClear={selection.clear}
-                            >
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={selectAllOnPage}
-                                    data-testid="button-bulk-select-all"
-                                >
-                                    Select this page
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={() =>
-                                        setPending({
-                                            kind: 'bulk-archive',
-                                            accounts: rows.filter(
-                                                (account) =>
-                                                    selection.isSelected(
-                                                        String(account.id),
-                                                    ) &&
-                                                    account.deletedAt === null,
-                                            ),
-                                        })
-                                    }
-                                    data-testid="button-bulk-archive"
-                                >
-                                    <Archive
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    Archive selected
-                                </Button>
-                            </BulkBar>
-
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-account-search"
@@ -1551,7 +1485,7 @@ export default function SystemAccounts() {
                     }
                     data-testid="table-accounts"
                 />
-            </SystemPage>
+            </DashboardPage>
 
             {sheet?.mode === 'create' && (
                 <AccountFormSheet
@@ -1577,6 +1511,13 @@ export default function SystemAccounts() {
                     account={sheetAccount}
                     state={state}
                     onClose={() => setSheet(null)}
+                    onEdit={() =>
+                        setSheet({ mode: 'edit', id: sheetAccount.id })
+                    }
+                    onArchive={() => {
+                        setSheet(null);
+                        setPending({ kind: 'archive', account: sheetAccount });
+                    }}
                 />
             )}
 
@@ -1593,6 +1534,7 @@ export default function SystemAccounts() {
                     consequences={copy.consequences}
                     confirmLabel={copy.confirmLabel}
                     destructive={copy.destructive}
+                    pause={copy.pause}
                     data-testid={copy.testId}
                     onConfirm={confirmPending}
                 />

@@ -83,6 +83,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                         {({ processing, errors }) => (
                             <>
                                 <Field
+                                    placeholder="Enter your email address"
                                     id="forgot-email"
                                     label="Email address"
                                     type="email"

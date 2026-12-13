@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
     BriefcaseBusiness,
@@ -28,7 +28,7 @@ import { PageHeader } from '@/components/dashboard/page-header';
 import InputError from '@/components/input-error';
 import { useServerTable } from '@/hooks/use-server-table';
 import { formatJobPostSalary } from '@/lib/job-post-salary';
-import { jobs } from '@/routes/dashboard';
+import { applications, jobs } from '@/routes/dashboard';
 import { create as jobsCreate, show as jobShow } from '@/routes/dashboard/jobs';
 import type { PostingType } from '@/types/job';
 import type {
@@ -77,11 +77,11 @@ const RECRUITMENT_TYPE_LABELS: Record<PostingType, string> = {
 
 const ACCENT_BY_STATUS: Record<
     JobPostDisplayStatus,
-    'amber' | 'red' | 'neutral'
+    'teal' | 'amber' | 'red' | 'neutral'
 > = {
-    active: 'amber',
+    active: 'teal',
     closed: 'red',
-    expired: 'neutral',
+    expired: 'amber',
     archived: 'neutral',
 };
 const postedDate = new Intl.DateTimeFormat('en-US', {
@@ -251,6 +251,15 @@ export default function DashboardJobs({
                     getRowTestId={(post) => `row-job-${post.id}`}
                     getRowAccent={(post) =>
                         ACCENT_BY_STATUS[post.display_status]
+                    }
+                    onRowClick={(post) =>
+                        router.get(
+                            applications({
+                                query: {
+                                    q: post.job_order_number ?? post.job_title,
+                                },
+                            }).url,
+                        )
                     }
                     renderRowActions={
                         canManageJobs

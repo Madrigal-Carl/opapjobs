@@ -13,11 +13,14 @@ export type SystemAgencyRow = {
     licence: string;
     verified: boolean;
     status: AgencyStatus;
-    /** Accounts holding a staff seat; the admin does not use one. */
+    /** Accounts holding a seat: the admin and each staff member. */
     staff: number;
     seats: number;
     /** Job posts that are not archived. */
     posts: number;
+    /** Average stars to one decimal; null until the first review. */
+    rating: number | null;
+    reviewCount: number;
     logoUrl: string | null;
     createdAt: string | null;
 };
@@ -33,8 +36,8 @@ export type SystemAgencyKpis = {
 export type SystemAgencyFilters = {
     q: string | null;
     pathway: Pathway | null;
-    status: 'current' | AgencyStatus;
-    sort: 'name' | 'newest' | 'staff' | 'posts';
+    status: 'all' | AgencyStatus;
+    sort: 'name' | 'newest' | 'staff' | 'posts' | 'rating';
 };
 
 /** The full agency record on Agency detail. */

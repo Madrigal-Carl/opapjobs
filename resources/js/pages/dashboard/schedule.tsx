@@ -1,4 +1,5 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
+import { SystemRowMenu } from '@/components/system/system-row-menu';
 import {
     CalendarCheck,
     CalendarClock,
@@ -7,7 +8,6 @@ import {
     CircleCheck,
     CircleX,
     Eye,
-    MoreHorizontal,
     SearchX,
     UserX,
 } from 'lucide-react';
@@ -31,14 +31,6 @@ import { InterviewScheduleDialog } from '@/components/dashboard/interview-schedu
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
-import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { useServerTable } from '@/hooks/use-server-table';
 import { schedule as scheduleRoute } from '@/routes/dashboard';
 import { show as showApplication } from '@/routes/dashboard/applications';
@@ -155,78 +147,56 @@ function InterviewRowMenu({ row }: { row: DashboardInterviewRow }) {
 
     return (
         <>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-9 text-[#5D7180]"
-                        aria-label={`Actions for ${row.applicant_name}’s interview`}
-                        data-testid={`button-interview-actions-${row.id}`}
-                    >
-                        <MoreHorizontal
-                            className="size-[18px]"
-                            aria-hidden="true"
-                        />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuItem asChild>
-                        <Link href={showApplication(row.application_id)}>
-                            <Eye className="size-4" aria-hidden="true" />
-                            View application
-                        </Link>
-                    </DropdownMenuItem>
-                    {canReschedule && (
-                        <DropdownMenuItem
-                            onSelect={() => setRescheduleOpen(true)}
-                            data-testid={`button-reschedule-interview-${row.id}`}
-                        >
-                            <CalendarClock
-                                className="size-4"
-                                aria-hidden="true"
-                            />
-                            Reschedule
-                        </DropdownMenuItem>
-                    )}
-                    {row.can_update && (
-                        <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                disabled={processing}
-                                onSelect={() => mark('attended')}
-                                data-testid={`button-interview-attended-${row.id}`}
-                            >
-                                <CircleCheck
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                                Mark attended
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                disabled={processing}
-                                onSelect={() => setConfirm('not_attended')}
-                                data-testid={`button-interview-not-attended-${row.id}`}
-                            >
-                                <UserX className="size-4" aria-hidden="true" />
-                                Mark not attended
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                variant="destructive"
-                                disabled={processing}
-                                onSelect={() => setConfirm('cancelled')}
-                                data-testid={`button-interview-cancel-${row.id}`}
-                            >
-                                <CircleX
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                                Cancel interview
-                            </DropdownMenuItem>
-                        </>
-                    )}
-                </DropdownMenuContent>
-            </DropdownMenu>
+            <SystemRowMenu
+                label={`Actions for ${row.applicant_name}’s interview`}
+                testId={`button-interview-actions-${row.id}`}
+                actions={[
+                    {
+                        label: 'View application',
+                        icon: Eye,
+                        onSelect: () =>
+                            router.get(showApplication(row.application_id).url),
+                        testId: `button-view-interview-application-${row.id}`,
+                    },
+                    ...(canReschedule
+                        ? [
+                              {
+                                  label: 'Reschedule interview',
+                                  icon: CalendarClock,
+                                  testId: `button-reschedule-interview-${row.id}`,
+                                  onSelect: () => setRescheduleOpen(true),
+                              },
+                          ]
+                        : []),
+                    ...(row.can_update
+                        ? [
+                              {
+                                  label: 'Mark attended',
+                                  icon: CircleCheck,
+                                  testId: `button-interview-attended-${row.id}`,
+                                  disabled: processing,
+                                  onSelect: () => mark('attended'),
+                              },
+                              {
+                                  label: 'Mark not attended',
+                                  icon: UserX,
+                                  testId: `button-interview-not-attended-${row.id}`,
+                                  disabled: processing,
+                                  onSelect: () => setConfirm('not_attended'),
+                              },
+                              {
+                                  label: 'Cancel interview',
+                                  icon: CircleX,
+                                  testId: `button-interview-cancel-${row.id}`,
+                                  disabled: processing,
+                                  destructive: true,
+                                  hint: 'The applicant is emailed your reason',
+                                  onSelect: () => setConfirm('cancelled'),
+                              },
+                          ]
+                        : []),
+                ]}
+            />
             {row.can_update && (
                 <InterviewOutcomeDialog
                     outcome={confirm}
@@ -246,6 +216,7 @@ function InterviewRowMenu({ row }: { row: DashboardInterviewRow }) {
                     onOpenChange={setRescheduleOpen}
                     applicationId={row.application_id}
                     applicantName={row.applicant_name}
+                    subtitle={row.job_title}
                     previous={row}
                     only={UPDATE_PROPS}
                 />

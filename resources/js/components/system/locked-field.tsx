@@ -29,20 +29,17 @@ export function LockedField({
     'data-testid': testId,
 }: LockedFieldProps) {
     return (
-        <div className={cn('flex flex-col gap-1.5', className)}>
-            <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--slate)]">
+        <div className={cn('flex flex-col gap-2', className)}>
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-[#102A43]">
                 {label}
-                <Lock
-                    aria-label="Locked"
-                    className="size-3.5 text-[var(--slate)]"
-                />
+                <Lock aria-label="Locked" className="size-4 text-[#5D7180]" />
             </span>
 
-            <div className="rounded-lg border border-dashed border-[var(--line)] bg-[var(--surface-soft)] px-3 py-2.5">
-                <div className="text-sm text-[var(--navy)]">{value}</div>
+            <div className="flex min-h-12 items-center rounded-[10px] border border-dashed border-[#C9D3D8] bg-[#F9FBFB] px-3.5 py-2">
+                <div className="text-base text-[#17334B]">{value}</div>
             </div>
 
-            <p className="text-xs text-[var(--slate)]">{reason}</p>
+            <p className="m-0 text-sm leading-snug text-[#5D7180]">{reason}</p>
             <span className="sr-only" data-testid={testId}>
                 {label} is locked: {reason}
             </span>

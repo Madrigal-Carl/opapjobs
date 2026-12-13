@@ -3,16 +3,16 @@ import {
     EntitySheet,
     SheetSaveActions,
 } from '@/components/system/entity-sheet';
-import { TextAreaField, TextField } from '@/components/system/form-text-field';
-import { LockedField } from '@/components/system/locked-field';
-import { Label } from '@/components/ui/label';
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+    ModalChoice,
+    ModalField,
+    modalInputClasses,
+    ModalSection,
+    modalTextareaClasses,
+} from '@/components/modal';
+import { FlagPhoneField } from '@/components/ui/flag-phone-field';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useFormChanges } from '@/hooks/use-form-changes';
 import { offerUndo, pathwayLabel } from '@/data/system/helpers';
 import { commitSystemChange, updateSystemState } from '@/data/system/store';
@@ -23,22 +23,23 @@ import {
 } from '@/data/system/types';
 import type { Pathway } from '@/types/agency';
 
-const PATHWAY_OPTIONS = [
-    { value: 'none', label: 'No preference' },
+const PATHWAY_OPTIONS: { value: Pathway | 'none'; label: string }[] = [
     { value: 'landbased', label: 'Land-based' },
     { value: 'seabased', label: 'Sea-based' },
+    { value: 'none', label: 'No preference' },
 ];
 
-const AVAILABILITY_OPTIONS = [
-    { value: 'none', label: 'Any availability' },
-    { value: 'immediately', label: AVAILABILITY_LABELS.immediately },
-    { value: 'within_2_weeks', label: AVAILABILITY_LABELS.within_2_weeks },
-    { value: 'within_1_month', label: AVAILABILITY_LABELS.within_1_month },
-    {
-        value: 'more_than_1_month',
-        label: AVAILABILITY_LABELS.more_than_1_month,
-    },
-];
+const AVAILABILITY_OPTIONS: { value: Availability | 'none'; label: string }[] =
+    [
+        { value: 'immediately', label: AVAILABILITY_LABELS.immediately },
+        { value: 'within_2_weeks', label: AVAILABILITY_LABELS.within_2_weeks },
+        { value: 'within_1_month', label: AVAILABILITY_LABELS.within_1_month },
+        {
+            value: 'more_than_1_month',
+            label: AVAILABILITY_LABELS.more_than_1_month,
+        },
+        { value: 'none', label: 'Not set' },
+    ];
 
 type ApplicantDraft = {
     headline: string;
@@ -236,7 +237,7 @@ export function ApplicantEditSheet({
                 }
             }}
             title="Edit applicant"
-            description="What Agencies see on the applicant directory, and how to reach the applicant."
+            description="Contact details, profile text and preferences."
             data-testid="sheet-applicant-edit"
             footer={
                 <SheetSaveActions
@@ -248,124 +249,138 @@ export function ApplicantEditSheet({
                 />
             }
         >
-            {email !== undefined && (
-                <LockedField
-                    label="Email"
-                    value={
-                        <span className="font-mono text-xs break-all">
-                            {email}
-                        </span>
-                    }
-                    reason="The sign-in email is verified at signup, so it cannot be edited here — the applicant changes it from their own account, and Support can re-send the verification link from Accounts."
-                    data-testid="locked-applicant-email"
-                />
-            )}
-            <TextField
-                id="edit-applicant-headline"
-                label="Headline"
-                required
-                value={form.values.headline}
-                onChange={(value) => {
-                    form.setValue('headline', value);
-                    clearError('headline');
-                }}
-                error={errors.headline}
-                data-testid="input-edit-applicant-headline"
-            />
-            <div className="grid gap-5 sm:grid-cols-2">
-                <TextField
-                    id="edit-applicant-phone"
-                    label="Phone"
-                    type="tel"
-                    value={form.values.phoneNumber}
-                    onChange={(value) => {
-                        form.setValue('phoneNumber', value);
-                        clearError('phoneNumber');
-                    }}
-                    error={errors.phoneNumber}
-                />
-                <TextField
-                    id="edit-applicant-location"
+            <ModalSection title="Contact">
+                <div className="grid gap-4 sm:grid-cols-2">
+                    {email !== undefined && (
+                        <ModalField
+                            label="Email"
+                            htmlFor="edit-applicant-email"
+                        >
+                            {/* The sign-in email is verified at signup; the applicant changes it from their own account. */}
+                            <Input
+                                id="edit-applicant-email"
+                                type="email"
+                                value={email}
+                                readOnly
+                                title="The applicant changes their email from their own account."
+                                className={`${modalInputClasses} truncate bg-[#F9FBFB]`}
+                                data-testid="locked-applicant-email"
+                            />
+                        </ModalField>
+                    )}
+                    <ModalField
+                        label="Phone"
+                        labelId="edit-applicant-phone-label"
+                        error={errors.phoneNumber}
+                    >
+                        <FlagPhoneField
+                            value={form.values.phoneNumber}
+                            onChange={(value) => {
+                                // A bare dial code ("+63") means no number.
+                                form.setValue(
+                                    'phoneNumber',
+                                    value.includes(' ') ? value : '',
+                                );
+                                clearError('phoneNumber');
+                            }}
+                            labelledBy="edit-applicant-phone-label"
+                            testIdPrefix="edit-applicant-phone"
+                        />
+                    </ModalField>
+                </div>
+                <ModalField
                     label="Current location"
-                    value={form.values.currentLocation}
-                    onChange={(value) => {
-                        form.setValue('currentLocation', value);
-                        clearError('currentLocation');
-                    }}
-                />
-            </div>
-            <TextAreaField
-                id="edit-applicant-summary"
-                label="Professional summary"
-                value={form.values.professionalSummary}
-                onChange={(value) => {
-                    form.setValue('professionalSummary', value);
-                    clearError('professionalSummary');
-                }}
-                error={errors.professionalSummary}
-                maxLength={2_000}
-                hint="Plain text."
-            />
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="edit-applicant-availability">
-                    Availability
-                </Label>
-                <Select
-                    value={form.values.availability}
-                    onValueChange={(next) =>
-                        form.setValue(
-                            'availability',
-                            next as ApplicantDraft['availability'],
-                        )
-                    }
+                    htmlFor="edit-applicant-location"
                 >
-                    <SelectTrigger
-                        id="edit-applicant-availability"
-                        data-testid="select-edit-applicant-availability"
-                    >
-                        <SelectValue placeholder="Any availability" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {AVAILABILITY_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="edit-applicant-pathway">
-                    Preferred pathway
-                </Label>
-                <Select
-                    value={form.values.preferredPathway}
-                    onValueChange={(next) =>
-                        form.setValue(
-                            'preferredPathway',
-                            next as ApplicantDraft['preferredPathway'],
-                        )
-                    }
+                    <Input
+                        placeholder="e.g. Quezon City, Metro Manila"
+                        id="edit-applicant-location"
+                        value={form.values.currentLocation}
+                        onChange={(event) => {
+                            form.setValue(
+                                'currentLocation',
+                                event.target.value,
+                            );
+                            clearError('currentLocation');
+                        }}
+                        className={modalInputClasses}
+                    />
+                </ModalField>
+            </ModalSection>
+
+            <ModalSection title="Profile">
+                <ModalField
+                    label="Headline"
+                    htmlFor="edit-applicant-headline"
+                    error={errors.headline}
                 >
-                    <SelectTrigger
-                        id="edit-applicant-pathway"
-                        data-testid="select-edit-applicant-pathway"
-                    >
-                        <SelectValue placeholder="No preference" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {PATHWAY_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                <p className="text-xs text-[var(--slate)]">
-                    Used to file the applicant under Land-based or Sea-based job
-                    posts.
-                </p>
-            </div>
+                    <Input
+                        placeholder="e.g. Registered nurse with 5 years of ICU experience"
+                        id="edit-applicant-headline"
+                        required
+                        value={form.values.headline}
+                        onChange={(event) => {
+                            form.setValue('headline', event.target.value);
+                            clearError('headline');
+                        }}
+                        aria-invalid={errors.headline ? true : undefined}
+                        className={modalInputClasses}
+                        data-testid="input-edit-applicant-headline"
+                    />
+                </ModalField>
+                <ModalField
+                    label="Professional summary"
+                    htmlFor="edit-applicant-summary"
+                    error={errors.professionalSummary}
+                >
+                    <Textarea
+                        placeholder="A few sentences about their experience and strengths."
+                        id="edit-applicant-summary"
+                        value={form.values.professionalSummary}
+                        maxLength={2_000}
+                        onChange={(event) => {
+                            form.setValue(
+                                'professionalSummary',
+                                event.target.value,
+                            );
+                            clearError('professionalSummary');
+                        }}
+                        aria-invalid={
+                            errors.professionalSummary ? true : undefined
+                        }
+                        className={modalTextareaClasses}
+                    />
+                </ModalField>
+            </ModalSection>
+
+            <ModalSection title="Preferences">
+                <ModalField
+                    label="Availability"
+                    labelId="edit-applicant-availability-label"
+                >
+                    <ModalChoice<ApplicantDraft['availability']>
+                        options={AVAILABILITY_OPTIONS}
+                        value={form.values.availability}
+                        onChange={(next) => form.setValue('availability', next)}
+                        labelledBy="edit-applicant-availability-label"
+                        data-testid="choice-edit-applicant-availability"
+                    />
+                </ModalField>
+                <ModalField
+                    label="Preferred pathway"
+                    labelId="edit-applicant-pathway-label"
+                >
+                    <ModalChoice<ApplicantDraft['preferredPathway']>
+                        options={PATHWAY_OPTIONS}
+                        value={form.values.preferredPathway}
+                        onChange={(next) =>
+                            form.setValue('preferredPathway', next)
+                        }
+                        labelledBy="edit-applicant-pathway-label"
+                        data-testid="choice-edit-applicant-pathway"
+                    />
+                </ModalField>
+            </ModalSection>
         </EntitySheet>
     );
 }

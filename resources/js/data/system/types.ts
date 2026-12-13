@@ -96,7 +96,7 @@ export type AgencyRecord = {
     xUrl: string | null;
     websiteUrl: string | null;
     verifiedAt: string | null;
-    /** Cap on `agency` accounts. The admin does not count (§2.2). */
+    /** Cap on the Agency's accounts; the admin and each staff member use a seat. */
     agencyUserLimit: number;
     adminUserId: number | null;
     suspendedAt: string | null;
@@ -115,6 +115,8 @@ export type UserRecord = {
     role: UserRole;
     /** Required for `admin` and `agency`; NULL for applicant/superadmin (§7.1). */
     agencyId: number | null;
+    /** Optional mobile number, stored as "+63 917 555 0142". */
+    phone?: string | null;
     createdByUserId: number | null;
     suspendedAt: string | null;
     /** Seed-only affordance so the list can show "last active". */

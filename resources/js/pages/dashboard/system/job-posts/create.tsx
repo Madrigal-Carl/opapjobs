@@ -1,11 +1,13 @@
-import { Head, router } from '@inertiajs/react';
-import { Building2 } from 'lucide-react';
+import { Head, router, setLayoutProps } from '@inertiajs/react';
+import { Building2, BriefcaseBusiness } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { StatusPill } from '@/components/dashboard/badges';
+import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { JobPostWizard } from '@/components/dashboard/job-post-wizard';
+import { DashboardPage } from '@/components/dashboard/page';
+import { PageHeader } from '@/components/dashboard/page-header';
 import InputError from '@/components/input-error';
-import { SuperAdminChip } from '@/components/system/super-admin-chip';
 import {
     Select,
     SelectContent,
@@ -14,6 +16,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
+    type EditableJobPost,
     type JobForm,
     type JobFormOptions,
     type JobPostCategory,
@@ -33,7 +36,11 @@ import type {
     OptionRecord,
 } from '@/data/system/types';
 import * as system from '@/routes/dashboard/system';
-import { create as jobPostCreate } from '@/routes/dashboard/system/job-posts';
+import {
+    create as jobPostCreate,
+    edit as jobPostEdit,
+    show as jobPostShow,
+} from '@/routes/dashboard/system/job-posts';
 import type { Pathway } from '@/types/agency';
 
 /**
@@ -114,10 +121,124 @@ const nullable = (value: string): string | null => value.trim() || null;
 const toNumber = (value: string): number | null =>
     value.trim() === '' ? null : Number(value.replaceAll(',', ''));
 
-/** Labelled control with the message sitting directly under it. */
+/** The saved job post in the shape the wizard fills itself in from. */
+function toEditable(
+    record: JobPostRecord,
+    questions: JobPostQuestionRecord[],
+): EditableJobPost {
+    return {
+        id: record.id,
+        recruitment_type: record.recruitmentType,
+        employer_id: null,
+        job_title: record.jobTitle,
+        job_subcategory_id: record.jobSubcategoryId,
+        work_location: record.workLocation,
+        vacant_positions: record.vacantPositions,
+        contract_type: record.contractType,
+        job_order_number: null,
+        required_documents: [],
+        salary_currency: record.salaryCurrency,
+        monthly_salary_min: record.monthlySalaryMin,
+        monthly_salary_max: record.monthlySalaryMax,
+        education_level: record.educationLevel,
+        min_experience_years: record.minExperienceYears,
+        max_experience_years: record.maxExperienceYears,
+        gender_requirement: record.genderRequirement,
+        job_description: record.jobDescription,
+        other_requirements: record.otherRequirements,
+        application_instructions: record.applicationInstructions,
+        contact_person_name: record.contactPersonName,
+        contact_email: record.contactEmail,
+        contact_phone: record.contactPhone,
+        closing_date: record.closingDate,
+        is_urgent: record.isUrgent,
+        // The store keeps proficiency as free text; the form takes the three levels.
+        languages: record.languages.flatMap(({ language, proficiency }) =>
+            within([proficiency], PROFICIENCY_LEVELS).map((level) => ({
+                language,
+                proficiency: level,
+            })),
+        ),
+        questions: questions.map((question) => ({
+            id: question.id,
+            question_text: question.questionText,
+            answer_type: question.answerType,
+            expected_answer: question.expectedAnswer,
+            is_required: question.isRequired,
+            ...(question.answerType === 'selection'
+                ? { options: question.options ?? [] }
+                : {}),
+        })),
+    };
+}
 
-export default function SystemJobPostCreate() {
+/** Fields an edit records in the audit log, with the label it shows. */
+const AUDITED_FIELDS: [keyof JobPostRecord, string][] = [
+    ['jobTitle', 'Job title'],
+    ['recruitmentType', 'Recruitment type'],
+    ['jobSubcategoryId', 'Sub-category'],
+    ['workLocation', 'Work location'],
+    ['vacantPositions', 'Vacant positions'],
+    ['contractType', 'Contract'],
+    ['salaryCurrency', 'Salary currency'],
+    ['monthlySalaryMin', 'Salary from'],
+    ['monthlySalaryMax', 'Salary to'],
+    ['educationLevel', 'Education'],
+    ['minExperienceYears', 'Experience from'],
+    ['maxExperienceYears', 'Experience to'],
+    ['genderRequirement', 'Gender'],
+    ['jobDescription', 'Job description'],
+    ['otherRequirements', 'Other requirements'],
+    ['applicationInstructions', 'Application instructions'],
+    ['contactPersonName', 'Contact person'],
+    ['contactEmail', 'Contact email'],
+    ['contactPhone', 'Contact phone'],
+    ['closingDate', 'Closing date'],
+    ['isUrgent', 'Urgent'],
+];
+
+/**
+ * Add job post, and Edit job post when the URL names one: the same four
+ * steps, filled in with the saved values.
+ */
+export default function SystemJobPostCreate({
+    jobPostId,
+}: {
+    jobPostId?: string;
+}) {
     const state = useSystemState();
+    const existing =
+        jobPostId === undefined
+            ? undefined
+            : (state.jobPosts.find((post) => String(post.id) === jobPostId) ??
+              null);
+    const existingQuestions = useMemo(
+        () =>
+            existing
+                ? state.jobPostQuestions
+                      .filter(
+                          (question) =>
+                              question.jobPostId === existing.id &&
+                              question.deletedAt === null,
+                      )
+                      .sort((a, b) => a.sortOrder - b.sortOrder)
+                : [],
+        [existing, state.jobPostQuestions],
+    );
+    const editable = useMemo(
+        () => (existing ? toEditable(existing, existingQuestions) : undefined),
+        [existing, existingQuestions],
+    );
+
+    if (existing) {
+        setLayoutProps({
+            breadcrumbs: [
+                { title: 'Job posts', href: system.jobPosts() },
+                { title: existing.jobTitle, href: jobPostShow(existing.id) },
+                { title: 'Edit', href: jobPostEdit(existing.id) },
+            ],
+        });
+    }
     const agencies = useMemo(
         () =>
             visibleAgencies(state.agencies).filter(
@@ -130,14 +251,19 @@ export default function SystemJobPostCreate() {
     // The Agency is not part of `JobForm` — the backend derives it from the
     // session — so in this console it is the page's own field, with its own
     // inline error.
-    const [agencyId, setAgencyId] = useState<number | null>(null);
+    const [agencyId, setAgencyId] = useState<number | null>(
+        existing?.agencyId ?? null,
+    );
     const [agencyError, setAgencyError] = useState<string>();
     const creatingRef = useRef(false);
 
+    // A job post being edited keeps its agency, even a suspended one.
     const agency =
         agencyId === null
             ? null
-            : (agencies.find((entry) => entry.id === agencyId) ?? null);
+            : ((existing ? state.agencies : agencies).find(
+                  (entry) => entry.id === agencyId,
+              ) ?? null);
     const pathway = agency?.pathway ?? null;
 
     const options: JobFormOptions = useMemo(() => {
@@ -220,6 +346,11 @@ export default function SystemJobPostCreate() {
         // sub-category before `save` runs; the guards only narrow the
         // validated values for the record.
         if (values.education === '' || values.subcategoryId === null) {
+            return;
+        }
+
+        if (existing) {
+            saveEdit(existing, values);
             return;
         }
 
@@ -368,6 +499,168 @@ export default function SystemJobPostCreate() {
         });
     }
 
+    function saveEdit(record: JobPostRecord, values: JobForm) {
+        if (values.education === '' || values.subcategoryId === null) {
+            return;
+        }
+
+        const patch: Partial<JobPostRecord> = {
+            recruitmentType: values.postingType,
+            jobTitle: values.title.trim(),
+            jobSubcategoryId: values.subcategoryId,
+            workLocation: values.location.trim(),
+            vacantPositions: values.quantity,
+            contractType: values.contractDuration,
+            salaryCurrency: nullable(values.salaryCurrency),
+            monthlySalaryMin: toNumber(values.salaryMin),
+            monthlySalaryMax: toNumber(values.salaryMax),
+            educationLevel: values.education,
+            minExperienceYears: toNumber(values.minExperienceYears),
+            maxExperienceYears: toNumber(values.maxExperienceYears),
+            genderRequirement: values.gender,
+            jobDescription: values.description.trim(),
+            otherRequirements: nullable(values.otherRequirements),
+            applicationInstructions: nullable(values.applyInstructions),
+            contactPersonName: nullable(values.contactName),
+            contactEmail: nullable(values.contactEmail),
+            contactPhone: nullable(values.contactPhone),
+            closingDate: values.closingDate === '' ? null : values.closingDate,
+            isUrgent: values.urgent,
+            languages: values.languages.map(({ language, proficiency }) => ({
+                language,
+                proficiency,
+            })),
+        };
+
+        const changes: AuditChange[] = AUDITED_FIELDS.filter(
+            ([key]) => record[key] !== patch[key],
+        ).map(([key, label]) => ({
+            field: label,
+            from: record[key] as AuditChange['from'],
+            to: patch[key] as AuditChange['to'],
+        }));
+
+        if (
+            JSON.stringify(record.languages) !== JSON.stringify(patch.languages)
+        ) {
+            changes.push({ field: 'Languages', from: null, to: null });
+        }
+
+        // Kept questions keep their id and answers; new ones get fresh ids;
+        // removed ones are archived so answers already given stay readable.
+        let nextId = state.nextId;
+        const now = new Date().toISOString();
+        const kept = new Map<number, JobPostQuestionRecord>();
+        const added: JobPostQuestionRecord[] = [];
+        values.questions.forEach((question, index) => {
+            const fields = {
+                questionText: question.label.trim(),
+                answerType: question.type,
+                options:
+                    question.type === 'selection'
+                        ? question.options?.map((choice) => choice.trim())
+                        : [],
+                expectedAnswer:
+                    question.type === 'yesno'
+                        ? nullable(question.answer.toLowerCase())
+                        : null,
+                isRequired: question.required,
+                sortOrder: index,
+            };
+            const before = existingQuestions.find(
+                (entry) => entry.id === question.questionId,
+            );
+
+            if (before) {
+                kept.set(before.id, { ...before, ...fields });
+            } else {
+                added.push({
+                    ...fields,
+                    id: nextId++,
+                    jobPostId: record.id,
+                    answerCount: 0,
+                    deletedAt: null,
+                });
+            }
+        });
+        const questionsChanged =
+            added.length > 0 ||
+            kept.size !== existingQuestions.length ||
+            existingQuestions.some(
+                (question) =>
+                    JSON.stringify(question) !==
+                    JSON.stringify(kept.get(question.id)),
+            );
+
+        if (questionsChanged) {
+            changes.push({
+                field: 'Screening questions',
+                from: existingQuestions.length,
+                to: values.questions.length,
+            });
+        }
+
+        if (changes.length === 0) {
+            toast('Nothing changed, so there was nothing to save.');
+            router.get(jobPostShow(record.id).url);
+
+            return;
+        }
+
+        commitSystemChange({
+            action: 'update',
+            subjectType: 'job_post',
+            subjectId: record.id,
+            subjectLabel: patch.jobTitle ?? record.jobTitle,
+            changes,
+            apply: (current) => ({
+                ...current,
+                nextId,
+                jobPosts: current.jobPosts.map((entry) =>
+                    entry.id === record.id
+                        ? { ...entry, ...patch, updatedAt: now }
+                        : entry,
+                ),
+                jobPostQuestions: [
+                    ...current.jobPostQuestions.map((question) => {
+                        if (question.jobPostId !== record.id) {
+                            return question;
+                        }
+
+                        return (
+                            kept.get(question.id) ??
+                            (question.deletedAt === null
+                                ? { ...question, deletedAt: now }
+                                : question)
+                        );
+                    }),
+                    ...added,
+                ],
+            }),
+        });
+
+        toast.success(`“${patch.jobTitle}” saved.`);
+        router.get(jobPostShow(record.id).url);
+    }
+
+    if (existing === null) {
+        return (
+            <>
+                <Head title="Job post" />
+                <DashboardPage>
+                    <PageHeader title="Job post not found" />
+                    <DashboardEmptyState
+                        icon={BriefcaseBusiness}
+                        title="That job post is no longer in the console"
+                        message="Demo data resets whenever the page reloads, so a link opened later will not resolve."
+                        onReset={() => router.get(system.jobPosts().url)}
+                        resetLabel="Back to job posts"
+                    />
+                </DashboardPage>
+            </>
+        );
+    }
+
     const agencyCard = (
         <section className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-[#DBE3E5] bg-white px-6 py-5">
             <div className="flex min-w-0 flex-[1_1_420px] items-start gap-4">
@@ -397,6 +690,7 @@ export default function SystemJobPostCreate() {
                     <Select
                         value={agencyId === null ? '' : String(agencyId)}
                         onValueChange={changeAgency}
+                        disabled={existing !== undefined}
                     >
                         <SelectTrigger
                             id="job-agency"
@@ -411,15 +705,17 @@ export default function SystemJobPostCreate() {
                             <SelectValue placeholder="Choose an agency" />
                         </SelectTrigger>
                         <SelectContent>
-                            {agencies.map((entry) => (
-                                <SelectItem
-                                    key={entry.id}
-                                    value={String(entry.id)}
-                                    data-testid={`agency-option-${entry.id}`}
-                                >
-                                    {entry.agencyName}
-                                </SelectItem>
-                            ))}
+                            {(existing && agency ? [agency] : agencies).map(
+                                (entry) => (
+                                    <SelectItem
+                                        key={entry.id}
+                                        value={String(entry.id)}
+                                        data-testid={`agency-option-${entry.id}`}
+                                    >
+                                        {entry.agencyName}
+                                    </SelectItem>
+                                ),
+                            )}
                         </SelectContent>
                     </Select>
                     {agencyError ? (
@@ -431,8 +727,9 @@ export default function SystemJobPostCreate() {
                         />
                     ) : (
                         <p className="text-xs text-[#5D7180]">
-                            The job post is filed under this agency. Suspended
-                            agencies can’t be picked.
+                            {existing
+                                ? 'A job post stays with the agency that posted it.'
+                                : 'The job post is filed under this agency. Suspended agencies can’t be picked.'}
                         </p>
                     )}
                 </div>
@@ -462,8 +759,9 @@ export default function SystemJobPostCreate() {
 
     return (
         <>
-            <Head title="Add job post" />
+            <Head title={existing ? 'Edit job post' : 'Add job post'} />
             <JobPostWizard
+                jobPost={editable}
                 agency={{
                     id: agency?.id ?? 0,
                     name: agency?.agencyName ?? 'Choose an agency',
@@ -474,12 +772,16 @@ export default function SystemJobPostCreate() {
                 options={options}
                 today={today}
                 console={{
-                    title: 'Add job post',
-                    subtitle:
-                        'Four short steps. You can review everything before it is published.',
-                    backHref: system.jobPosts().url,
-                    backLabel: 'Back to job posts',
-                    headerAside: <SuperAdminChip />,
+                    title: existing ? 'Edit job post' : 'Add job post',
+                    subtitle: existing
+                        ? 'Four short steps. Changes go live once you save.'
+                        : 'Four short steps. You can review everything before it is published.',
+                    backHref: existing
+                        ? jobPostShow(existing.id).url
+                        : system.jobPosts().url,
+                    backLabel: existing
+                        ? 'Back to job post'
+                        : 'Back to job posts',
                     beforeSteps: agencyCard,
                     onPublish: save,
                 }}

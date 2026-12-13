@@ -694,6 +694,7 @@ function DetailsForm({
                 </Button>
             </div>
             <FormField
+                placeholder="e.g. Juan Dela Cruz"
                 label="Full name"
                 value={draft.name}
                 onChange={setField('name')}
@@ -708,6 +709,7 @@ function DetailsForm({
                 testId="input-profile-headline"
             />
             <FormField
+                placeholder="e.g. Quezon City, Metro Manila"
                 label="Location"
                 value={draft.location}
                 onChange={setField('location')}

@@ -1326,6 +1326,9 @@ export default function DashboardApplicationShow({
                     onOpenChange={setScheduleOpen}
                     applicationId={application.id}
                     applicantName={applicant.name}
+                    subtitle={[application.job.title, application.job.location]
+                        .filter(Boolean)
+                        .join(' · ')}
                     previous={
                         application.stage === 'for_interview'
                             ? (currentInterview ?? interviews[0] ?? null)
