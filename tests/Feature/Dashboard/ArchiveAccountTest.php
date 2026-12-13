@@ -53,13 +53,13 @@ test('admins can archive active or suspended staff without deleting their record
     $this->get(route('dashboard.accounts'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('staff.data', 0)
-            ->where('seats', ['used' => 0, 'limit' => 1])
+            ->where('seats', ['used' => 1, 'limit' => 1])
             ->loadDeferredProps(fn (Assert $reload) => $reload->where('kpis.total_staff', 0)));
 })->with(['active' => false, 'suspended' => true]);
 
 test('archiving a staff account makes its seat available for a replacement', function () {
     Event::fake([StaffAccountCreated::class]);
-    $agency = Agency::factory()->create(['agency_user_limit' => 1]);
+    $agency = Agency::factory()->create(['agency_user_limit' => 2]);
     $admin = User::factory()->admin()->forAgency($agency)->create();
     $staff = User::factory()->agency()->forAgency($agency)->create();
     StaffProfile::factory()->for($staff, 'user')->create();
@@ -145,7 +145,7 @@ test('archiving the last account on a page returns the preceding page and preser
         ->where('staff.meta.current_page', 1)
         ->where('staff.meta.last_page', 1)
         ->where('filters', ['q' => 'Matching', 'status' => 'active', 'per_page' => 10])
-        ->where('seats.used', 10));
+        ->where('seats.used', 11));
 });
 
 test('a failed archive rolls back the account and sessions and returns an Inertia error', function () {

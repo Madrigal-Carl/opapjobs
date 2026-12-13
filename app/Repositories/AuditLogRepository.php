@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Enums\ApplicationStage;
+use App\Models\Agency;
 use App\Models\Application;
 use App\Models\ApplicationInterview;
 use App\Models\AuditLog;
@@ -66,6 +67,20 @@ class AuditLogRepository
             'subject_type' => User::class,
             'subject_id' => $subject->id,
             'changes' => ['changed' => $changed],
+            'ip_address' => $ipAddress,
+            'created_at' => now(),
+        ]);
+    }
+
+    /** @param array<string, mixed> $changes */
+    public function recordAgencyChange(User $actor, string $action, Agency $agency, array $changes = [], ?string $ipAddress = null): void
+    {
+        AuditLog::query()->create([
+            'actor_user_id' => $actor->id,
+            'action' => 'agency.'.$action,
+            'subject_type' => Agency::class,
+            'subject_id' => $agency->id,
+            'changes' => $changes,
             'ip_address' => $ipAddress,
             'created_at' => now(),
         ]);

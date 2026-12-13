@@ -164,23 +164,6 @@ class ViewController extends Controller
      * the browser, so these methods only pick the component and pass the
      * route id through — there is no query, service or policy behind them.
      */
-    public function systemAgencies(): Response
-    {
-        return Inertia::render('dashboard/system/agencies/index');
-    }
-
-    public function systemAgenciesCreate(): Response
-    {
-        return Inertia::render('dashboard/system/agencies/create');
-    }
-
-    public function systemAgenciesShow(string $agency): Response
-    {
-        return Inertia::render('dashboard/system/agencies/show', [
-            'agencyId' => $agency,
-        ]);
-    }
-
     public function systemAccounts(): Response
     {
         return Inertia::render('dashboard/system/accounts');
@@ -194,6 +177,14 @@ class ViewController extends Controller
     public function systemJobPostsCreate(): Response
     {
         return Inertia::render('dashboard/system/job-posts/create');
+    }
+
+    /** Editing reuses the Add job post page, filled in with the job post's values. */
+    public function systemJobPostsEdit(string $jobPost): Response
+    {
+        return Inertia::render('dashboard/system/job-posts/create', [
+            'jobPostId' => $jobPost,
+        ]);
     }
 
     public function systemJobPostsShow(string $jobPost): Response

@@ -2,15 +2,14 @@ import { Head, Link } from '@inertiajs/react';
 import {
     Archive,
     ArchiveRestore,
-    ArrowRight,
     BadgeCheck,
+    BriefcaseBusiness,
     CalendarClock,
     ClipboardList,
     Eye,
     Pencil,
     SearchX,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
@@ -18,7 +17,7 @@ import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { SystemPage } from '@/components/system/system-page';
+import { DashboardPage } from '@/components/dashboard/page';
 import type { Column } from '@/components/dashboard/data-table';
 import {
     DataTable,
@@ -28,23 +27,30 @@ import {
     DataTableSelect,
     DataTableToolbar,
 } from '@/components/dashboard/data-table';
-import InputError from '@/components/input-error';
-import { BulkBar } from '@/components/system/bulk-bar';
-import { ChangeBar } from '@/components/system/change-bar';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import {
+    ModalCaption,
+    ModalDetails,
+    ModalField,
+    modalInputClasses,
+    ModalPerson,
+    ModalPill,
+    ModalSection,
+    modalSelectClasses,
+    ModalTimeline,
+} from '@/components/modal';
+import {
     EntitySheet,
+    SheetDetailActions,
     SheetSaveActions,
 } from '@/components/system/entity-sheet';
 import { LockedField } from '@/components/system/locked-field';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { PageHeader } from '@/components/dashboard/page-header';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { useFormChanges } from '@/hooks/use-form-changes';
-import { useRowSelection } from '@/hooks/use-row-selection';
 import type { SystemState } from '@/data/system/store';
 import {
     commitSystemChange,
@@ -67,7 +73,6 @@ import * as system from '@/routes/dashboard/system';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
 import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import { show as jobPostShow } from '@/routes/dashboard/system/job-posts';
-import { DetailRow } from '@/components/system/detail-row';
 import { plural } from '@/lib/format';
 import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
@@ -83,7 +88,7 @@ import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
  * same audit write, so the log can never miss one.
  */
 
-const PER_PAGE = 8;
+const PER_PAGE = 10;
 
 type ApplicationDisplayStatus = 'active' | 'archived';
 type StageFilter = 'all' | ApplicationStage;
@@ -162,9 +167,10 @@ const appliedFormat = new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
 });
 
-const stampFormat = new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+const dateFormat = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
 });
 
 /** Archived is stored on the record; everything else reads as active. */
@@ -212,7 +218,7 @@ function applicationLabel(
     const applicant = applicantOf(state, application);
     const post = jobPostOf(state, application);
 
-    return `${applicant?.name ?? `Applicant #${application.applicantUserId}`} — ${post?.jobTitle ?? `Job post #${application.jobPostId}`}`;
+    return `${applicant?.name ?? `Applicant #${application.applicantUserId}`} → ${post?.jobTitle ?? `Job post #${application.jobPostId}`}`;
 }
 
 /**
@@ -266,41 +272,35 @@ function patchApplication(
     });
 }
 
-/** Space Mono eyebrow for a section inside a sheet. */
-function SheetEyebrow({ children }: { children: ReactNode }) {
-    return (
-        <h3 className="font-mono text-[11px] font-bold tracking-[0.12em] text-[var(--slate)] uppercase">
-            {children}
-        </h3>
-    );
-}
-
-/** Read-only detail sheet: who applied, to what, and every stage it passed. */
+/** Read-only details modal: who applied, to what, and every stage it passed. */
 function ApplicationDetailSheet({
     application,
     state,
     onClose,
+    onEdit,
+    onArchive,
 }: {
     application: ApplicationRecord;
     state: SystemState;
     onClose: () => void;
+    onEdit: () => void;
+    onArchive: () => void;
 }) {
     const applicant = applicantOf(state, application);
     const post = jobPostOf(state, application);
     const agency = agencyOfApplication(state, application);
     const history = stageHistoryOf(state, application.id);
-    const status = applicationDisplayStatus(application);
+    const archived = applicationDisplayStatus(application) === 'archived';
+    const applicantName =
+        applicant?.name ?? `Applicant #${application.applicantUserId}`;
+    const jobTitle = post?.jobTitle ?? `Job post #${application.jobPostId}`;
+    const agencyName = agency?.agencyName ?? '—';
 
-    const actorName = (userId: number | null): string => {
-        if (userId === null) {
-            return 'Applicant';
-        }
-
-        return (
-            state.accounts.find((account) => account.id === userId)?.name ??
-            'Unknown actor'
-        );
-    };
+    const actorName = (userId: number | null): string | null =>
+        userId === null
+            ? null
+            : (state.accounts.find((account) => account.id === userId)?.name ??
+              null);
 
     return (
         <EntitySheet
@@ -310,157 +310,80 @@ function ApplicationDetailSheet({
                     onClose();
                 }
             }}
-            title={applicationLabel(state, application)}
-            description="A read-only view of this application. Choose Edit application to change it."
-            size="wide"
+            tone="navy"
+            icon={BriefcaseBusiness}
+            title={`${applicantName} → ${jobTitle}`}
+            description={`${agencyName} · applied ${dateFormat.format(new Date(application.submittedAt))}`}
+            footerSpread
             data-testid="sheet-application-detail"
             footer={
-                <Button
-                    type="button"
-                    variant="secondary"
-                    className="ml-auto"
-                    onClick={onClose}
-                >
-                    Close
-                </Button>
+                <SheetDetailActions
+                    onClose={onClose}
+                    onArchive={archived ? undefined : onArchive}
+                    onEdit={archived ? undefined : onEdit}
+                    editLabel="Edit application"
+                />
             }
         >
-            <dl className="flex flex-col gap-3">
-                <DetailRow label="Applicant">
-                    {applicant === undefined
-                        ? `Applicant #${application.applicantUserId}`
-                        : applicant.name}
-                </DetailRow>
-                <DetailRow label="Job post">
-                    {post === undefined
-                        ? `Job post #${application.jobPostId}`
-                        : post.jobTitle}
-                </DetailRow>
-                <DetailRow label="Agency">
-                    {agency === undefined ? '—' : agency.agencyName}
-                </DetailRow>
-                <DetailRow label="Applied on">
-                    {stampFormat.format(new Date(application.submittedAt))}
-                </DetailRow>
-                <DetailRow label="Availability">
-                    {application.availability === null
-                        ? '—'
-                        : AVAILABILITY_LABELS[application.availability]}
-                </DetailRow>
-                <DetailRow label="Expected monthly salary">
-                    {application.expectedMonthlySalary === null
-                        ? '—'
-                        : `${application.expectedMonthlySalary} ${post?.salaryCurrency ?? ''}`.trim()}
-                </DetailRow>
-                <DetailRow label="Status">
-                    <StatusPill tone={STATUS_TONE[status]} dot>
-                        {STATUS_LABELS[status]}
-                    </StatusPill>
-                </DetailRow>
-            </dl>
+            <ModalPerson
+                name={applicantName}
+                subtitle={`${jobTitle} · ${agencyName}`}
+                aside={
+                    <ModalPill>
+                        {APPLICATION_STAGE_LABELS[application.stage]}
+                    </ModalPill>
+                }
+            />
 
-            <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-[var(--line)] pt-4">
-                <Link
-                    href={applicantShow({
-                        applicant: application.applicantUserId,
-                    })}
-                    className="rounded-sm text-sm font-semibold text-[var(--teal-ink)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none motion-reduce:transition-none"
-                    data-testid="link-sheet-applicant"
-                >
-                    Open applicant{' '}
-                    <ArrowRight
-                        className="inline size-3.5"
-                        aria-hidden="true"
-                    />
-                </Link>
-                <Link
-                    href={jobPostShow({ jobPost: application.jobPostId })}
-                    className="rounded-sm text-sm font-semibold text-[var(--teal-ink)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none motion-reduce:transition-none"
-                    data-testid="link-sheet-job-post"
-                >
-                    Open job post{' '}
-                    <ArrowRight
-                        className="inline size-3.5"
-                        aria-hidden="true"
-                    />
-                </Link>
-                {agency !== undefined && (
-                    <Link
-                        href={agencyShow({ agency: agency.id })}
-                        className="rounded-sm text-sm font-semibold text-[var(--teal-ink)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none motion-reduce:transition-none"
-                        data-testid="link-sheet-agency"
-                    >
-                        Open agency{' '}
-                        <ArrowRight
-                            className="inline size-3.5"
-                            aria-hidden="true"
-                        />
-                    </Link>
-                )}
-            </div>
-
-            <section className="flex flex-col gap-3 border-t border-[var(--line)] pt-4">
-                <SheetEyebrow>Stage history ({history.length})</SheetEyebrow>
-
-                {history.length === 0 ? (
-                    <p className="text-sm text-[var(--slate)]">
-                        No stage change has been recorded for this application
-                        yet — it sits at{' '}
-                        {APPLICATION_STAGE_LABELS[
-                            application.stage
-                        ].toLowerCase()}
-                        .
-                    </p>
-                ) : (
-                    <ol className="flex flex-col">
-                        {history.map((entry) => (
-                            <li
-                                key={entry.id}
-                                className="relative flex flex-col gap-1 border-l border-[var(--line)] py-3 pl-4 first:pt-0 last:pb-0"
-                            >
-                                <span
-                                    aria-hidden="true"
-                                    className="absolute top-1.5 -left-[5px] size-2.5 rounded-full border border-white bg-[var(--teal)]"
-                                />
-                                <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                                    <span className="text-sm font-semibold text-[var(--navy)]">
-                                        {
-                                            APPLICATION_STAGE_LABELS[
-                                                entry.toStage
-                                            ]
-                                        }
-                                    </span>
-                                    <span className="text-xs text-[var(--slate)]">
-                                        {stampFormat.format(
-                                            new Date(entry.createdAt),
-                                        )}
-                                    </span>
-                                </span>
-                                <span className="text-xs text-[var(--slate)]">
-                                    {entry.fromStage === null
-                                        ? 'Submitted by the applicant'
-                                        : `${APPLICATION_STAGE_LABELS[entry.fromStage]} → ${APPLICATION_STAGE_LABELS[entry.toStage]}`}
-                                    {' · '}
-                                    {actorName(entry.changedByUserId)}
-                                </span>
-                                {entry.note !== null && (
-                                    <span className="text-xs text-[var(--navy)]">
-                                        “{entry.note}”
-                                    </span>
-                                )}
-                            </li>
-                        ))}
-                    </ol>
-                )}
-            </section>
+            <ModalDetails
+                labelWidth={190}
+                rows={[
+                    {
+                        label: 'Applied on',
+                        value: dateFormat.format(
+                            new Date(application.submittedAt),
+                        ),
+                    },
+                    {
+                        label: 'Availability',
+                        value:
+                            application.availability === null
+                                ? '—'
+                                : AVAILABILITY_LABELS[application.availability],
+                    },
+                    {
+                        label: 'Expected monthly salary',
+                        value:
+                            application.expectedMonthlySalary === null
+                                ? '—'
+                                : `${post?.salaryCurrency ?? ''} ${application.expectedMonthlySalary.toLocaleString('en-US')}`.trim(),
+                    },
+                    { label: 'Agency', value: agencyName },
+                ]}
+            />
 
             {application.coverLetter !== null && (
-                <section className="flex flex-col gap-2 border-t border-[var(--line)] pt-4">
-                    <SheetEyebrow>Cover letter</SheetEyebrow>
-                    <p className="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-3 text-sm whitespace-pre-wrap text-[var(--navy)]">
+                <div>
+                    <ModalCaption>Cover letter</ModalCaption>
+                    <p className="m-0 rounded-xl border border-[#E6ECEE] px-4 py-3 text-[15px] leading-normal whitespace-pre-wrap text-[#17334B]">
                         {application.coverLetter}
                     </p>
-                </section>
+                </div>
+            )}
+
+            {history.length > 0 && (
+                <ModalTimeline
+                    caption="Stage history"
+                    items={[...history].reverse().map((entry) => {
+                        const actor = actorName(entry.changedByUserId);
+
+                        return {
+                            key: entry.id,
+                            title: APPLICATION_STAGE_LABELS[entry.toStage],
+                            meta: `${dateFormat.format(new Date(entry.createdAt))}${actor ? ` · by ${actor}` : ''}`,
+                        };
+                    })}
+                />
             )}
         </EntitySheet>
     );
@@ -499,15 +422,14 @@ function ApplicationEditSheet({
     state: SystemState;
     onClose: () => void;
 }) {
-    const { values, changedFields, isDirty, setValue, discard } =
-        useFormChanges<ApplicationEditForm>({
-            stage: application.stage,
-            availability: application.availability ?? 'none',
-            salary:
-                application.expectedMonthlySalary === null
-                    ? ''
-                    : String(application.expectedMonthlySalary),
-        });
+    const { values, isDirty, setValue } = useFormChanges<ApplicationEditForm>({
+        stage: application.stage,
+        availability: application.availability ?? 'none',
+        salary:
+            application.expectedMonthlySalary === null
+                ? ''
+                : String(application.expectedMonthlySalary),
+    });
 
     const salaryError = useMemo(
         () => validateSalary(values.salary),
@@ -647,8 +569,7 @@ function ApplicationEditSheet({
                 }
             }}
             title="Edit application"
-            description={`Change the stage, availability or expected salary for ${label}.`}
-            size="wide"
+            description="Changing the stage records it in the stage history."
             data-testid="sheet-application-edit"
             footer={
                 <SheetSaveActions
@@ -659,89 +580,77 @@ function ApplicationEditSheet({
                 />
             }
         >
-            <div className="flex flex-col gap-1.5">
-                <DataTableField label="Stage" htmlFor="application-stage">
+            <ModalSection title="Application">
+                <ModalField label="Stage" htmlFor="application-stage">
                     <DataTableSelect<ApplicationStage>
                         id="application-stage"
                         value={values.stage}
                         onValueChange={(stage) => setValue('stage', stage)}
                         options={STAGE_FORM_OPTIONS}
                         ariaLabel="Stage"
-                        className="w-full"
+                        className={modalSelectClasses}
                         data-testid="select-stage"
                     />
-                </DataTableField>
-                <p className="text-xs text-[var(--slate)]">
-                    Moving the stage appends one entry to this application's
-                    stage history — past entries are never rewritten.
-                </p>
-            </div>
-
-            <DataTableField
-                label="Availability"
-                htmlFor="application-availability"
-            >
-                <DataTableSelect<Availability | 'none'>
-                    id="application-availability"
-                    value={values.availability}
-                    onValueChange={(availability) =>
-                        setValue('availability', availability)
-                    }
-                    options={AVAILABILITY_OPTIONS}
-                    ariaLabel="Availability"
-                    className="w-full"
-                    data-testid="select-availability"
+                </ModalField>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <ModalField
+                        label="Availability"
+                        htmlFor="application-availability"
+                    >
+                        <DataTableSelect<Availability | 'none'>
+                            id="application-availability"
+                            value={values.availability}
+                            onValueChange={(availability) =>
+                                setValue('availability', availability)
+                            }
+                            options={AVAILABILITY_OPTIONS}
+                            ariaLabel="Availability"
+                            className={modalSelectClasses}
+                            data-testid="select-availability"
+                        />
+                    </ModalField>
+                    <ModalField
+                        label="Expected monthly salary"
+                        htmlFor="application-salary"
+                        error={salaryError ?? undefined}
+                    >
+                        <Input
+                            id="application-salary"
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={values.salary}
+                            onChange={(event) =>
+                                setValue('salary', event.target.value)
+                            }
+                            placeholder="e.g. 3000"
+                            autoComplete="off"
+                            aria-invalid={salaryError ? true : undefined}
+                            className={modalInputClasses}
+                            data-testid="input-salary"
+                        />
+                    </ModalField>
+                </div>
+                <LockedField
+                    label="Applied on"
+                    value={dateFormat.format(new Date(application.submittedAt))}
+                    reason="The applicant's own submission date, so it can't be edited."
+                    data-testid="locked-applied-on"
                 />
-            </DataTableField>
-
-            <DataTableField
-                label="Expected monthly salary"
-                htmlFor="application-salary"
-            >
-                <Input
-                    id="application-salary"
-                    type="number"
-                    min={0}
-                    step="any"
-                    value={values.salary}
-                    onChange={(event) => setValue('salary', event.target.value)}
-                    placeholder="e.g. 3000"
-                    autoComplete="off"
-                    data-testid="input-salary"
-                />
-                <InputError
-                    message={salaryError ?? undefined}
-                    data-testid="error-salary"
-                />
-            </DataTableField>
-
-            <LockedField
-                label="Applied on"
-                value={stampFormat.format(new Date(application.submittedAt))}
-                reason="The applied date is the applicant's own submission time, so it cannot be edited here."
-                data-testid="locked-applied-on"
-            />
-
-            <ChangeBar
-                count={changedFields.length}
-                onDiscard={discard}
-                onSave={save}
-                saveDisabled={salaryError !== null}
-                data-testid="change-bar-application"
-            />
+            </ModalSection>
         </EntitySheet>
     );
 }
 
-type PendingAction =
-    | { kind: 'archive' | 'restore'; application: ApplicationRecord }
-    | { kind: 'bulk-archive'; applications: ApplicationRecord[] };
+type PendingAction = {
+    kind: 'archive' | 'restore';
+    application: ApplicationRecord;
+};
 
 type SheetState = { mode: 'view' | 'edit'; id: number };
 
 export default function SystemApplications() {
     const state = useSystemState();
-    const selection = useRowSelection();
 
     const [q, setQ] = useUrlState('q', '');
     const [stage, setStage] = useUrlState<StageFilter>('stage', 'all');
@@ -867,9 +776,6 @@ export default function SystemApplications() {
 
     const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
     const pageRows = rows.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-    const pageIds = pageRows
-        .filter((application) => application.applicantArchivedAt === null)
-        .map((application) => String(application.id));
 
     const isFiltered =
         q.trim() !== '' ||
@@ -887,8 +793,6 @@ export default function SystemApplications() {
         setPage(1);
     };
 
-    const selectAllOnPage = () => selection.setMany(pageIds, true);
-
     const sheetApplication =
         sheet === null
             ? null
@@ -898,53 +802,6 @@ export default function SystemApplications() {
 
     function confirmPending() {
         if (!pending) {
-            return;
-        }
-
-        if (pending.kind === 'bulk-archive') {
-            const ids = pending.applications.map(
-                (application) => application.id,
-            );
-            const label = plural(ids.length, 'application');
-            const stamp = new Date().toISOString();
-
-            commitSystemChange({
-                action: 'archive',
-                subjectType: 'application',
-                subjectId: ids.join(','),
-                subjectLabel: label,
-                changes: [{ field: 'Archived', from: false, to: true }],
-                apply: (current) => ({
-                    ...current,
-                    applications: current.applications.map((entry) =>
-                        ids.includes(entry.id) &&
-                        entry.applicantArchivedAt === null
-                            ? { ...entry, applicantArchivedAt: stamp }
-                            : entry,
-                    ),
-                }),
-            });
-
-            toast.success(`${label} archived.`, {
-                duration: 6000,
-                action: {
-                    label: 'Undo',
-                    onClick: () => {
-                        updateSystemState((current) => ({
-                            ...current,
-                            applications: current.applications.map((entry) =>
-                                ids.includes(entry.id)
-                                    ? { ...entry, applicantArchivedAt: null }
-                                    : entry,
-                            ),
-                        }));
-                        popAuditEntry();
-                    },
-                },
-            });
-
-            selection.clear();
-            setPending(null);
             return;
         }
 
@@ -982,29 +839,8 @@ export default function SystemApplications() {
     }
 
     function dialogCopy(action: PendingAction) {
-        if (action.kind === 'bulk-archive') {
-            const history = action.applications.reduce(
-                (sum, application) =>
-                    sum + stageHistoryOf(state, application.id).length,
-                0,
-            );
-
-            return {
-                title: `Archive ${plural(action.applications.length, 'application')}?`,
-                description: 'They leave every list straight away.',
-                consequences: [
-                    `${plural(history, 'stage-history entry')} stay attached to their applications.`,
-                    'Applicant profiles and every other application are untouched.',
-                    'Each application can be brought back on its own from the Archived filter.',
-                ],
-                confirmLabel: 'Archive applications',
-                destructive: true,
-                testId: 'confirm-application-bulk-archive',
-            };
-        }
-
         const { application, kind } = action;
-        const label = `“${applicationLabel(state, application)}”`;
+        const label = applicationLabel(state, application);
         const history = stageHistoryOf(state, application.id).length;
         const others = state.applications.filter(
             (entry) =>
@@ -1017,7 +853,7 @@ export default function SystemApplications() {
                 title: 'Archive this application?',
                 description: `${label} disappears from every list straight away.`,
                 consequences: [
-                    `${plural(history, 'stage-history entry')} stay attached and show again on restore.`,
+                    `${history} stage-history ${history === 1 ? 'entry stays' : 'entries stay'} attached and show again on restore.`,
                     others > 0
                         ? `The applicant keeps their profile and ${plural(others, 'other application')}.`
                         : 'This is the applicant’s only application — their profile is untouched.',
@@ -1034,7 +870,7 @@ export default function SystemApplications() {
             description: `${label} returns to every list straight away.`,
             consequences: [
                 `It shows at the ${APPLICATION_STAGE_LABELS[application.stage].toLowerCase()} stage again.`,
-                `${plural(history, 'stage-history entry')} kept and visible in View details.`,
+                `${history} stage-history ${history === 1 ? 'entry' : 'entries'} kept and visible in View details.`,
             ],
             confirmLabel: 'Restore',
             destructive: false,
@@ -1082,23 +918,6 @@ export default function SystemApplications() {
     }
 
     const columns: Column<ApplicationRecord>[] = [
-        {
-            key: 'select',
-            header: 'Select',
-            width: '84px',
-            headerClassName: 'px-3',
-            cell: (application) => (
-                <Checkbox
-                    checked={selection.isSelected(String(application.id))}
-                    onCheckedChange={() =>
-                        selection.toggle(String(application.id))
-                    }
-                    disabled={application.applicantArchivedAt !== null}
-                    aria-label={`Select application ${application.id}`}
-                    data-testid={`checkbox-application-${application.id}`}
-                />
-            ),
-        },
         {
             key: 'applicant',
             header: 'Applicant',
@@ -1245,8 +1064,8 @@ export default function SystemApplications() {
         <>
             <Head title="Applications" />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     title="Applications"
                     subtitle="Every application an applicant has submitted, across every Agency and job post."
                     data-testid="header-applications"
@@ -1361,45 +1180,6 @@ export default function SystemApplications() {
                     renderRowActions={rowMenu}
                     toolbar={
                         <DataTableToolbar data-testid="applications-table-toolbar">
-                            <BulkBar
-                                count={selection.count}
-                                label="applications"
-                                onClear={selection.clear}
-                            >
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={selectAllOnPage}
-                                    data-testid="button-bulk-select-all"
-                                >
-                                    Select this page
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={() =>
-                                        setPending({
-                                            kind: 'bulk-archive',
-                                            applications: rows.filter(
-                                                (application) =>
-                                                    selection.isSelected(
-                                                        String(application.id),
-                                                    ) &&
-                                                    application.applicantArchivedAt ===
-                                                        null,
-                                            ),
-                                        })
-                                    }
-                                    data-testid="button-bulk-archive"
-                                >
-                                    <Archive
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    Archive selected
-                                </Button>
-                            </BulkBar>
-
                             <DataTableField
                                 label="Search"
                                 htmlFor="filter-application-search"
@@ -1511,7 +1291,7 @@ export default function SystemApplications() {
                     }
                     data-testid="table-applications"
                 />
-            </SystemPage>
+            </DashboardPage>
 
             {sheet?.mode === 'view' && sheetApplication !== null && (
                 <ApplicationDetailSheet
@@ -1519,6 +1299,16 @@ export default function SystemApplications() {
                     application={sheetApplication}
                     state={state}
                     onClose={() => setSheet(null)}
+                    onEdit={() =>
+                        setSheet({ mode: 'edit', id: sheetApplication.id })
+                    }
+                    onArchive={() => {
+                        setSheet(null);
+                        setPending({
+                            kind: 'archive',
+                            application: sheetApplication,
+                        });
+                    }}
                 />
             )}
 

@@ -1,5 +1,5 @@
 import { BadgeCheck, ChevronRight, Mail, Phone } from 'lucide-react';
-import { AppLogo } from '@/components/site/app-logo';
+import { AgencyLogo } from '@/components/site/agency-logo';
 import { show as agencyShow } from '@/routes/agencies';
 import type {
     PublicAgencyListedBy,
@@ -40,7 +40,9 @@ export function ListedBy({
             >
                 <span className="text-sm text-[#5D7180]">Listed by</span>
                 <div className="flex items-center gap-3.5">
-                    <AppLogo
+                    <AgencyLogo
+                        logoUrl={agency.logoUrl}
+                        name={agency.name}
                         className="inline-flex size-[52px] shrink-0 items-center justify-center rounded-lg bg-[#102A43]"
                         tone="amber"
                     />

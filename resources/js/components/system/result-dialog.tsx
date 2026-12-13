@@ -1,14 +1,6 @@
-import { CircleCheck, CircleX } from 'lucide-react';
+import { CircleCheck, Info } from 'lucide-react';
 import type { ComponentProps } from 'react';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Modal, ModalAction } from '@/components/modal';
 
 type ResultDialogProps = {
     open: boolean;
@@ -17,7 +9,7 @@ type ResultDialogProps = {
     title: string;
     description: string;
     closeLabel?: string;
-    onCloseAutoFocus?: ComponentProps<typeof DialogContent>['onCloseAutoFocus'];
+    onCloseAutoFocus?: ComponentProps<typeof Modal>['onCloseAutoFocus'];
 };
 
 export function ResultDialog({
@@ -29,35 +21,26 @@ export function ResultDialog({
     closeLabel = 'Close',
     onCloseAutoFocus,
 }: ResultDialogProps) {
-    const Icon = variant === 'success' ? CircleCheck : CircleX;
-
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent
-                className="max-h-[calc(100dvh-2rem)] overflow-y-auto motion-reduce:animate-none"
-                onCloseAutoFocus={onCloseAutoFocus}
-                data-testid="dialog-result"
-            >
-                <Icon
-                    className={
-                        variant === 'success'
-                            ? 'size-10 text-[var(--teal-ink)]'
-                            : 'size-10 text-destructive'
-                    }
-                    aria-hidden="true"
-                />
-                <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
-                    <DialogDescription className="leading-relaxed">
-                        {description}
-                    </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                    <Button type="button" onClick={() => onOpenChange(false)}>
-                        {closeLabel}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <Modal
+            open={open}
+            onOpenChange={onOpenChange}
+            centered
+            tone={variant === 'success' ? 'teal' : 'red'}
+            icon={variant === 'success' ? CircleCheck : Info}
+            title={title}
+            description={description}
+            width={480}
+            onCloseAutoFocus={onCloseAutoFocus}
+            data-testid="dialog-result"
+            footer={
+                <ModalAction
+                    className="sm:min-w-[220px]"
+                    onClick={() => onOpenChange(false)}
+                >
+                    {closeLabel}
+                </ModalAction>
+            }
+        />
     );
 }

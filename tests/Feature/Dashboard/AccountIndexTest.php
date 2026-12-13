@@ -37,7 +37,7 @@ test('the accounts page returns filtered staff rows with meta and seats', functi
             ->where('staff.meta.total', 2)
             ->where('staff.meta.per_page', 10)
             ->where('filters', ['q' => null, 'status' => null, 'per_page' => 10])
-            ->where('seats', ['used' => 2, 'limit' => 5])
+            ->where('seats', ['used' => 3, 'limit' => 5])
             ->missing('kpis')
             ->loadDeferredProps(fn (Assert $reload) => $reload
                 ->where('kpis', [

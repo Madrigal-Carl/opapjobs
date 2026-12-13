@@ -1,14 +1,12 @@
+import { Archive, CircleCheck, Pause, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+    Modal,
+    ModalAction,
+    ModalCancel,
+    ModalConsequences,
+    type ModalTone,
+} from '@/components/modal';
 
 type ConfirmDialogProps = {
     open: boolean;
@@ -16,16 +14,23 @@ type ConfirmDialogProps = {
     title: string;
     /** One line naming the record so the user knows what is affected. */
     description: string;
-    /** Concrete consequences with counts. Rendered as a bulleted list. */
+    /** Concrete consequences with counts. Rendered as the "What happens" list. */
     consequences?: string[];
-    /** Extra content between the description and the buttons. */
+    /** Extra content under the consequences, e.g. a date or reason field. */
     children?: ReactNode;
     confirmLabel: string;
     cancelLabel?: string;
     /** Destructive actions use the red confirm button; everything else amber. */
     destructive?: boolean;
+    /** Pauses (suspend, close) use the amber pause icon. */
+    pause?: boolean;
+    tone?: ModalTone;
+    icon?: LucideIcon;
+    width?: number;
     onConfirm: () => void;
     busy?: boolean;
+    /** Lets a caller send focus back to the control that opened the dialog. */
+    onCloseAutoFocus?: (event: Event) => void;
     'data-testid'?: string;
 };
 
@@ -44,56 +49,62 @@ export function ConfirmDialog({
     confirmLabel,
     cancelLabel = 'Cancel',
     destructive = false,
+    pause = false,
+    tone,
+    icon,
+    width = 520,
     onConfirm,
     busy = false,
+    onCloseAutoFocus,
     'data-testid': testId,
 }: ConfirmDialogProps) {
+    const resolvedTone: ModalTone =
+        tone ?? (destructive ? 'red' : pause ? 'amber' : 'teal');
+    const resolvedIcon =
+        icon ?? (destructive ? Archive : pause ? Pause : CircleCheck);
+
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-lg" data-testid={testId}>
-                <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
-                    <DialogDescription>{description}</DialogDescription>
-                </DialogHeader>
-
-                {consequences && consequences.length > 0 && (
-                    <ul className="flex flex-col gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-3 text-sm text-[var(--navy)]">
-                        {consequences.map((consequence) => (
-                            <li key={consequence} className="flex gap-2">
-                                <span
-                                    aria-hidden="true"
-                                    className="mt-2 size-1 shrink-0 rounded-full bg-[var(--teal)]"
-                                />
-                                <span>{consequence}</span>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-
-                {children}
-
-                <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="secondary"
+        <Modal
+            open={open}
+            onOpenChange={onOpenChange}
+            tone={resolvedTone}
+            icon={resolvedIcon}
+            title={title}
+            description={description}
+            width={width}
+            locked={busy}
+            onCloseAutoFocus={onCloseAutoFocus}
+            data-testid={testId}
+            footer={
+                <>
+                    <ModalCancel
                         onClick={() => onOpenChange(false)}
                         disabled={busy}
                     >
                         {cancelLabel}
-                    </Button>
-                    <Button
-                        type="button"
-                        variant={destructive ? 'destructive' : 'primary'}
+                    </ModalCancel>
+                    <ModalAction
+                        danger={destructive}
+                        busy={busy}
                         onClick={onConfirm}
-                        disabled={busy}
-                        aria-busy={busy}
                         data-testid="confirm-dialog-confirm"
                     >
-                        {busy && <Spinner className="size-4" />}
                         {confirmLabel}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                    </ModalAction>
+                </>
+            }
+        >
+            {(consequences && consequences.length > 0) || children ? (
+                <>
+                    {consequences && consequences.length > 0 && (
+                        <ModalConsequences
+                            items={consequences}
+                            danger={destructive}
+                        />
+                    )}
+                    {children}
+                </>
+            ) : null}
+        </Modal>
     );
 }

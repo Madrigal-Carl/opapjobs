@@ -3,11 +3,11 @@ import { ExternalLink } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
-import { SystemPage } from '@/components/system/system-page';
+import { DashboardPage } from '@/components/dashboard/page';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { TextAreaField, TextField } from '@/components/system/form-text-field';
 import { LockedField } from '@/components/system/locked-field';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { SystemTabs } from '@/components/system/system-tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -620,6 +620,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
                 </CardHeader>
                 <CardContent className="flex flex-col gap-5">
                     <TextField
+                        placeholder="e.g. Find trusted jobs abroad"
                         id="hero-headline"
                         label="Headline"
                         required
@@ -630,6 +631,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
                     />
 
                     <TextAreaField
+                        placeholder="A short line under the headline."
                         id="hero-subtext"
                         label="Subtext"
                         rows={3}
@@ -642,6 +644,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <TextField
+                            placeholder="e.g. Browse jobs"
                             id="hero-primary-cta"
                             label="Main button"
                             required
@@ -653,6 +656,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
                             data-testid="input-hero-primary-cta"
                         />
                         <TextField
+                            placeholder="e.g. Find agencies"
                             id="hero-secondary-cta"
                             label="Second button"
                             value={draft.heroSecondaryCta}
@@ -683,6 +687,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
                         >
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <TextField
+                                    placeholder="e.g. Verified agencies"
                                     id={`stat-label-${index}`}
                                     label="Label"
                                     required
@@ -696,6 +701,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
                                     data-testid={`input-stat-label-${index}`}
                                 />
                                 <TextField
+                                    placeholder="e.g. 120+"
                                     id={`stat-value-${index}`}
                                     label="Value"
                                     required
@@ -743,6 +749,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
 
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <TextField
+                                    placeholder="e.g. Guide"
                                     id={`resource-eyebrow-${index}`}
                                     label="Eyebrow"
                                     required
@@ -757,6 +764,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
                                     data-testid={`input-resource-eyebrow-${index}`}
                                 />
                                 <TextField
+                                    placeholder="e.g. /resources/before-you-go"
                                     id={`resource-link-${index}`}
                                     label="Link"
                                     value={resource.link}
@@ -773,6 +781,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
                             </div>
 
                             <TextField
+                                placeholder="e.g. Before you leave the Philippines"
                                 id={`resource-title-${index}`}
                                 label="Title"
                                 required
@@ -787,6 +796,7 @@ function HomePane({ draft, setValue, setMany, errors }: PaneProps) {
                             />
 
                             <TextAreaField
+                                placeholder="A short summary of the resource."
                                 id={`resource-body-${index}`}
                                 label="Body"
                                 rows={3}
@@ -834,6 +844,7 @@ function ContactPane({ draft, setMany, errors }: PaneProps) {
                 {draft.desks.map((desk, index) => (
                     <ItemBlock key={desk.id} title={`Desk ${index + 1}`}>
                         <TextField
+                            placeholder="e.g. Applicant help desk"
                             id={`desk-label-${index}`}
                             label="Label"
                             required
@@ -846,6 +857,7 @@ function ContactPane({ draft, setMany, errors }: PaneProps) {
                         />
                         <div className="grid gap-4 sm:grid-cols-2">
                             <TextField
+                                placeholder="e.g. help@opapjobs.ph"
                                 id={`desk-email-${index}`}
                                 label="Email"
                                 required
@@ -859,6 +871,7 @@ function ContactPane({ draft, setMany, errors }: PaneProps) {
                                 data-testid={`input-desk-email-${index}`}
                             />
                             <TextField
+                                placeholder="e.g. +63 2 8123 4567"
                                 id={`desk-phone-${index}`}
                                 label="Phone"
                                 inputMode="tel"
@@ -872,6 +885,7 @@ function ContactPane({ draft, setMany, errors }: PaneProps) {
                             />
                         </div>
                         <TextField
+                            placeholder="e.g. Questions about your application"
                             id={`desk-blurb-${index}`}
                             label="Blurb"
                             value={desk.blurb}
@@ -924,6 +938,7 @@ function FooterPane({ draft, setValue, setMany, errors }: PaneProps) {
                         <ItemBlock key={link.id} title={`Link ${index + 1}`}>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <TextField
+                                    placeholder="e.g. About us"
                                     id={`footer-label-${index}`}
                                     label="Label"
                                     required
@@ -937,6 +952,7 @@ function FooterPane({ draft, setValue, setMany, errors }: PaneProps) {
                                     data-testid={`input-footer-label-${index}`}
                                 />
                                 <TextField
+                                    placeholder="e.g. /about"
                                     id={`footer-href-${index}`}
                                     label="Target"
                                     required
@@ -969,6 +985,7 @@ function FooterPane({ draft, setValue, setMany, errors }: PaneProps) {
                     </p>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <TextField
+                            placeholder="https://facebook.com/…"
                             id="social-facebook"
                             label="Facebook"
                             required
@@ -981,6 +998,7 @@ function FooterPane({ draft, setValue, setMany, errors }: PaneProps) {
                             data-testid="input-social-facebook"
                         />
                         <TextField
+                            placeholder="https://instagram.com/…"
                             id="social-instagram"
                             label="Instagram"
                             required
@@ -993,6 +1011,7 @@ function FooterPane({ draft, setValue, setMany, errors }: PaneProps) {
                             data-testid="input-social-instagram"
                         />
                         <TextField
+                            placeholder="https://x.com/…"
                             id="social-x"
                             label="X"
                             required
@@ -1003,6 +1022,7 @@ function FooterPane({ draft, setValue, setMany, errors }: PaneProps) {
                             data-testid="input-social-x"
                         />
                         <TextField
+                            placeholder="https://"
                             id="social-website"
                             label="Website"
                             required
@@ -1181,7 +1201,6 @@ function ContentForm({
                         ? 'Edits left in other sections stay unsaved until you save them too.'
                         : 'Every field is up to date in this form.',
                     'The audit log records each field’s before and after values.',
-                    'Undo in the toast restores the exact previous values and drops the audit row.',
                 ]}
                 confirmLabel="Save changes"
                 data-testid="confirm-content-save"
@@ -1202,8 +1221,8 @@ export default function ContentPage() {
         <>
             <Head title="Site content" />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     title="Site content"
                     subtitle="The words and links people see on the public site."
                     actions={
@@ -1236,7 +1255,7 @@ export default function ContentPage() {
                     onAreaChange={setArea}
                     onReverted={() => setFormVersion((version) => version + 1)}
                 />
-            </SystemPage>
+            </DashboardPage>
         </>
     );
 }

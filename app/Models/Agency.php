@@ -10,8 +10,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
-/** @property Pathway $pathway */
+/**
+ * @property Pathway $pathway
+ * @property Carbon|null $verified_at
+ * @property Carbon|null $suspended_at
+ */
 class Agency extends Model
 {
     /** @use HasFactory<AgencyFactory> */
@@ -83,5 +88,23 @@ class Agency extends Model
     public function applications(): HasManyThrough
     {
         return $this->hasManyThrough(Application::class, JobPost::class);
+    }
+
+    /** `archived`, `suspended` or `active`, in that order of precedence. */
+    public function statusLabel(): string
+    {
+        return match (true) {
+            $this->trashed() => 'archived',
+            $this->suspended_at !== null => 'suspended',
+            default => 'active',
+        };
+    }
+
+    /** Public link to the uploaded logo; the `v` stamp busts caches when it changes. */
+    public function logoUrl(): ?string
+    {
+        return $this->logo_path === null
+            ? null
+            : route('agencies.logo', ['agency' => $this->id, 'v' => $this->updated_at?->timestamp]);
     }
 }

@@ -98,19 +98,15 @@ function AvailabilityPill({ value }: { value: Availability | null }) {
 const columns: Column<ApplicantRow>[] = [
     {
         key: 'applicant',
-        header: 'Applicant',
+        header: 'Applicant name',
         width: '17%',
-        cell: (applicant) => (
-            <>
-                <span className="text-[15px] text-[#102A43]">
-                    {applicant.name}
-                </span>
-                {applicant.location && (
-                    <span className="block text-xs text-[#5D7180]">
-                        {applicant.location}
-                    </span>
-                )}
-            </>
+        cell: ({ name }) => (
+            <span
+                className="block truncate font-bold text-[#102A43]"
+                title={name}
+            >
+                {name}
+            </span>
         ),
     },
     {
@@ -124,7 +120,7 @@ const columns: Column<ApplicantRow>[] = [
         key: 'experience',
         header: 'Experience',
         width: '12%',
-        className: 'text-[15px]',
+        className: 'text-[15px] font-bold text-[#102A43]',
         cell: (applicant) => formatMonths(applicant.experience_months),
     },
     {

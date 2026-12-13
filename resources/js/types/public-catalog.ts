@@ -28,6 +28,8 @@ export type PublicAgencyCard = {
     reviewCount: number;
     verified: boolean;
     topHirer: boolean;
+    /** The uploaded logo, or `null` to show the app mark. */
+    logoUrl: string | null;
 };
 
 export type PublicAgencyListedBy = PublicAgencyCard & {

@@ -23,7 +23,7 @@ class PublicAgencyRepository
 
     private const CARD_COLUMNS = [
         'agencies.id', 'agencies.slug', 'agencies.agency_name', 'agencies.pathway', 'agencies.dmw_license_number',
-        'agencies.headquarters_city', 'agencies.verified_at', 'agencies.deleted_at',
+        'agencies.headquarters_city', 'agencies.verified_at', 'agencies.deleted_at', 'agencies.logo_path', 'agencies.updated_at',
     ];
 
     private const PROFILE_COLUMNS = [

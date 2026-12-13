@@ -26,6 +26,19 @@ export function kebab(value: string): string {
         .replace(/^-+|-+$/g, '');
 }
 
+/** Live slug typing: lowercase, single hyphens, a trailing hyphen allowed until the next word. */
+export function slugInput(value: string): string {
+    return value
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+/, '');
+}
+
+/** The format the public `agency/{slug}` route serves. */
+export function isSlug(value: string): boolean {
+    return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+
 /** A loose check for a typed web address, scheme optional. */
 export function looksLikeUrl(value: string): boolean {
     const trimmed = value.trim();

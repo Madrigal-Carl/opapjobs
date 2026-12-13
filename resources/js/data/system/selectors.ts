@@ -77,17 +77,12 @@ export function agencyJobPosts(
     );
 }
 
-/**
- * Staff seats used toward `agency_user_limit` (§2.2). The Agency's admin
- * sits in its own card and does **not** count, so this is only `agency`
- * accounts. Suspended and archived accounts still hold their seat until
- * restored, which is the conservative reading of a limit.
- */
+/** Seats used toward `agency_user_limit`: the Agency's admin and its staff each use one. */
 export function agencySeatsUsed(state: SystemState, agencyId: number): number {
     return state.accounts.filter(
         (account) =>
             account.agencyId === agencyId &&
-            account.role === 'agency' &&
+            (account.role === 'agency' || account.role === 'admin') &&
             account.suspendedAt === null &&
             account.deletedAt === null,
     ).length;

@@ -8,6 +8,8 @@ import {
     Plus,
     SearchX,
     SlidersHorizontal,
+    Info,
+    UserPlus,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -22,8 +24,15 @@ import {
     DataTableToolbar,
 } from '@/components/dashboard/data-table';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
-import { SystemPage } from '@/components/system/system-page';
-import { BulkBar } from '@/components/system/bulk-bar';
+import { DashboardPage } from '@/components/dashboard/page';
+import {
+    ModalCheckbox,
+    ModalDetails,
+    ModalField,
+    modalInputClasses,
+    modalSelectClasses,
+    modalTextareaClasses,
+} from '@/components/modal';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import {
     EntitySheet,
@@ -37,16 +46,13 @@ import {
     RowActions,
     UsageCount,
 } from '@/components/system/inline-list-row';
-import { LockedField } from '@/components/system/locked-field';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { SystemTabs } from '@/components/system/system-tabs';
-import type { SystemPageAction } from '@/components/system/system-page-header';
+import type { PageHeaderAction } from '@/components/dashboard/page-header';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -56,7 +62,6 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormChanges } from '@/hooks/use-form-changes';
-import { useRowSelection } from '@/hooks/use-row-selection';
 import { OPTION_LIST_KEYS } from '@/data/system/seeds/config';
 import {
     commitSystemChange,
@@ -212,6 +217,10 @@ const FIELD_TYPE_LABELS: Record<string, string> = {
 };
 
 function fieldTypeLabel(type: string): string {
+    if (isCustomFieldType(type)) {
+        return CUSTOM_FIELD_TYPE_LABELS[type];
+    }
+
     return type in FIELD_TYPE_LABELS ? FIELD_TYPE_LABELS[type] : type;
 }
 
@@ -976,13 +985,11 @@ type FormFieldDraft = {
 function FormFieldSheet({
     field,
     onClose,
-    onAddCustomField,
 }: {
     field: FormFieldRecord;
     onClose: () => void;
-    onAddCustomField: () => void;
 }) {
-    const { values, changedFields, isDirty, isFieldDirty, setValue, discard } =
+    const { values, isDirty, setValue, discard } =
         useFormChanges<FormFieldDraft>({
             label: field.label,
             helpText: field.helpText,
@@ -1130,8 +1137,7 @@ function FormFieldSheet({
                     }
                 }}
                 title={`Edit ${field.label}`}
-                description="Presentation only: how the field reads, where it sits, and whether it is required."
-                size="wide"
+                description={`${OWNER_LABELS[field.owner]} form`}
                 data-testid="sheet-form-field"
                 footer={
                     <SheetSaveActions
@@ -1142,150 +1148,117 @@ function FormFieldSheet({
                     />
                 }
             >
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor="form-field-label">Label</Label>
+                <ModalDetails
+                    labelWidth={130}
+                    rows={[
+                        {
+                            label: 'Field key',
+                            value: (
+                                <span
+                                    className="font-mono"
+                                    data-testid="locked-form-field-key"
+                                >
+                                    {field.key}
+                                </span>
+                            ),
+                        },
+                        {
+                            label: 'Field type',
+                            value: fieldTypeLabel(field.type),
+                        },
+                    ]}
+                />
+
+                <ModalField
+                    label="Label"
+                    htmlFor="form-field-label"
+                    error={
+                        labelMissing ? 'Every field needs a label.' : undefined
+                    }
+                >
                     <Input
+                        placeholder="e.g. Passport number"
                         id="form-field-label"
                         value={values.label}
                         onChange={(event) =>
                             setValue('label', event.target.value)
                         }
                         aria-invalid={labelMissing}
-                        className={
-                            isFieldDirty('label')
-                                ? 'border-[var(--teal)]'
-                                : undefined
-                        }
+                        className={modalInputClasses}
                         data-testid="input-label"
                     />
-                    {labelMissing && (
-                        <p
-                            role="alert"
-                            className="text-xs font-medium text-[var(--danger)]"
-                        >
-                            Every field needs a label.
-                        </p>
-                    )}
-                </div>
+                </ModalField>
 
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor="form-field-help">Help text</Label>
-                    <Textarea
+                <ModalField
+                    label="Help text"
+                    htmlFor="form-field-help"
+                    optional
+                    hint="Shown under the field to explain what to enter."
+                >
+                    <Input
+                        placeholder="e.g. As shown on your passport"
                         id="form-field-help"
-                        rows={3}
                         value={values.helpText}
                         onChange={(event) =>
                             setValue('helpText', event.target.value)
                         }
-                        className={
-                            isFieldDirty('helpText')
-                                ? 'border-[var(--teal)]'
-                                : undefined
-                        }
+                        className={modalInputClasses}
                         data-testid="input-help-text"
                     />
-                    <p className="text-xs text-[var(--slate)]">
-                        Shown under the field to explain what to enter.
-                    </p>
-                </div>
+                </ModalField>
 
                 {showsPlaceholder && (
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor="form-field-placeholder">
-                            Placeholder
-                        </Label>
+                    <ModalField
+                        label="Placeholder"
+                        htmlFor="form-field-placeholder"
+                        optional
+                    >
                         <Input
                             id="form-field-placeholder"
                             value={values.placeholder}
                             onChange={(event) =>
                                 setValue('placeholder', event.target.value)
                             }
-                            className={
-                                isFieldDirty('placeholder')
-                                    ? 'border-[var(--teal)]'
-                                    : undefined
-                            }
+                            className={modalInputClasses}
                             data-testid="input-placeholder"
                         />
-                    </div>
+                    </ModalField>
                 )}
 
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor="form-field-section">Section</Label>
+                <ModalField
+                    label="Section"
+                    htmlFor="form-field-section"
+                    hint="Groups the field under a heading on its form."
+                >
                     <Input
+                        placeholder="e.g. Personal details"
                         id="form-field-section"
                         value={values.section}
                         onChange={(event) =>
                             setValue('section', event.target.value)
                         }
-                        className={
-                            isFieldDirty('section')
-                                ? 'border-[var(--teal)]'
-                                : undefined
-                        }
+                        className={modalInputClasses}
                         data-testid="input-section"
                     />
-                    <p className="text-xs text-[var(--slate)]">
-                        Groups the field under a heading on its form.
-                    </p>
-                </div>
+                </ModalField>
 
-                <div className="flex flex-wrap gap-x-8 gap-y-3">
-                    <label className="flex items-center gap-2 text-sm font-medium text-[var(--navy)]">
-                        <Checkbox
-                            checked={values.required}
-                            onCheckedChange={(checked) =>
-                                setValue('required', checked === true)
-                            }
-                            data-testid="checkbox-required"
-                        />
-                        Required
-                    </label>
-                    <label className="flex items-center gap-2 text-sm font-medium text-[var(--navy)]">
-                        <Checkbox
-                            checked={values.visible}
-                            onCheckedChange={(checked) =>
-                                setValue('visible', checked === true)
-                            }
-                            data-testid="checkbox-visible"
-                        />
-                        Visible on the form
-                    </label>
-                </div>
-
-                <LockedField
-                    label="Field key"
-                    value={<span className="font-semibold">{field.key}</span>}
-                    reason="The key is fixed because data is already stored under it — change the label instead, or add a custom field for anything genuinely new."
-                    data-testid="locked-form-field-key"
-                />
-
-                <LockedField
-                    label="Field type"
-                    value={fieldTypeLabel(field.type)}
-                    reason="The type decides which control the form renders, so system fields keep it. Custom fields pick their own type when you add them."
-                    data-testid="locked-form-field-type"
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4">
-                    <p className="text-xs text-[var(--slate)]">
-                        {isDirty
-                            ? `${changedFields.length} unsaved ${changedFields.length === 1 ? 'change' : 'changes'}`
-                            : 'Nothing to save yet.'}
-                    </p>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                            onClose();
-                            onAddCustomField();
-                        }}
-                        data-testid="button-form-field-add-custom"
-                    >
-                        <Plus className="size-4" aria-hidden="true" />
-                        Add a custom field
-                    </Button>
+                <div className="flex flex-col gap-2">
+                    <ModalCheckbox
+                        label="Required"
+                        checked={values.required}
+                        onCheckedChange={(checked) =>
+                            setValue('required', checked)
+                        }
+                        data-testid="checkbox-required"
+                    />
+                    <ModalCheckbox
+                        label="Visible on the form"
+                        checked={values.visible}
+                        onCheckedChange={(checked) =>
+                            setValue('visible', checked)
+                        }
+                        data-testid="checkbox-visible"
+                    />
                 </div>
             </EntitySheet>
 
@@ -1296,6 +1269,9 @@ function FormFieldSheet({
                 description={`Your edits to “${field.label}” have not been saved.`}
                 confirmLabel="Discard changes"
                 cancelLabel="Keep editing"
+                destructive
+                tone="amber"
+                icon={Info}
                 data-testid="confirm-discard-changes"
                 onConfirm={() => {
                     setConfirmingDiscard(false);
@@ -1308,13 +1284,7 @@ function FormFieldSheet({
 }
 
 /** Area 2: the seeded fields on the four forms, edited in a sheet. */
-function FormFieldsPane({
-    state,
-    onAddCustomField,
-}: {
-    state: SystemState;
-    onAddCustomField: () => void;
-}) {
+function FormFieldsPane({ state }: { state: SystemState }) {
     const [ownerFilter, setOwnerFilter] = useUrlState<FieldOwnerFilter>(
         'owner',
         'all',
@@ -1506,7 +1476,6 @@ function FormFieldsPane({
                     key={editingField.id}
                     field={editingField}
                     onClose={() => setEditingId(null)}
-                    onAddCustomField={onAddCustomField}
                 />
             )}
         </>
@@ -1540,7 +1509,7 @@ function CustomFieldSheet({
     onClose: () => void;
     onArchive: (fields: CustomFieldRecord[]) => void;
 }) {
-    const { values, changedFields, isDirty, isFieldDirty, setValue, discard } =
+    const { values, isDirty, setValue, discard } =
         useFormChanges<CustomFieldDraft>({
             label: field?.label ?? '',
             owner: field?.owner ?? 'job_post',
@@ -1766,116 +1735,153 @@ function CustomFieldSheet({
                     }
                 }}
                 title={
-                    field !== null ? `Edit ${field.label}` : 'Add custom field'
+                    field !== null
+                        ? `Edit ${field.label}`
+                        : 'Add a custom field'
                 }
-                description="Custom fields extend a form without a code change. The key is generated from the label and locked afterwards."
-                size="wide"
+                description={
+                    field !== null
+                        ? `${OWNER_LABELS[field.owner]} form`
+                        : 'It appears on the form straight away.'
+                }
+                icon={field !== null ? undefined : UserPlus}
                 data-testid="sheet-custom-field"
                 footer={
                     <SheetSaveActions
                         onCancel={requestClose}
                         onSave={save}
+                        saveLabel={
+                            field !== null ? 'Save changes' : 'Add field'
+                        }
                         saveDisabled={labelMissing}
                         data-testid="sheet-save-custom-field"
                     />
                 }
             >
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor="custom-field-label">Label</Label>
+                {field !== null && (
+                    <ModalDetails
+                        labelWidth={130}
+                        rows={[
+                            {
+                                label: 'Field key',
+                                value: (
+                                    <span
+                                        className="font-mono"
+                                        data-testid="locked-custom-field-key"
+                                    >
+                                        {field.key}
+                                    </span>
+                                ),
+                            },
+                            {
+                                label: 'Field type',
+                                value: fieldTypeLabel(field.type),
+                            },
+                        ]}
+                    />
+                )}
+
+                <ModalField
+                    label="Label"
+                    htmlFor="custom-field-label"
+                    error={labelError ?? undefined}
+                    hint={
+                        field === null
+                            ? 'Every field needs a label.'
+                            : undefined
+                    }
+                >
                     <Input
                         id="custom-field-label"
                         value={values.label}
+                        placeholder="e.g. Blood type"
                         onChange={(event) => {
                             setLabelError(null);
                             setValue('label', event.target.value);
                         }}
                         aria-invalid={labelError !== null}
-                        className={
-                            isFieldDirty('label')
-                                ? 'border-[var(--teal)]'
-                                : undefined
-                        }
+                        className={modalInputClasses}
                         data-testid="input-label"
                     />
-                    {labelError && (
-                        <p
-                            role="alert"
-                            className="text-xs font-medium text-[var(--danger)]"
-                        >
-                            {labelError}
-                        </p>
-                    )}
-                </div>
+                </ModalField>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor="custom-field-owner">Form</Label>
-                        <Select
-                            value={values.owner}
-                            onValueChange={(value) => {
-                                if (isOwner(value)) {
-                                    setValue('owner', value);
-                                }
-                            }}
+                {field === null && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <ModalField
+                            label="Field type"
+                            htmlFor="custom-field-type"
                         >
-                            <SelectTrigger
-                                id="custom-field-owner"
-                                className="w-full bg-white"
-                                data-testid="select-owner"
+                            <Select
+                                value={values.type}
+                                onValueChange={(value) => {
+                                    setOptionsError(null);
+                                    if (isCustomFieldType(value)) {
+                                        setValue('type', value);
+                                    }
+                                }}
                             >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {OWNER_FILTER_OPTIONS.filter(
-                                    (option) => option.value !== 'all',
-                                ).map((option) => (
-                                    <SelectItem
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {option.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
+                                <SelectTrigger
+                                    id="custom-field-type"
+                                    className={modalSelectClasses}
+                                    data-testid="select-type"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {CUSTOM_FIELD_TYPE_OPTIONS.map((option) => (
+                                        <SelectItem
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </ModalField>
 
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor="custom-field-type">Type</Label>
-                        <Select
-                            value={values.type}
-                            onValueChange={(value) => {
-                                setOptionsError(null);
-                                if (isCustomFieldType(value)) {
-                                    setValue('type', value);
-                                }
-                            }}
-                        >
-                            <SelectTrigger
-                                id="custom-field-type"
-                                className="w-full bg-white"
-                                data-testid="select-type"
+                        <ModalField label="Form" htmlFor="custom-field-owner">
+                            <Select
+                                value={values.owner}
+                                onValueChange={(value) => {
+                                    if (isOwner(value)) {
+                                        setValue('owner', value);
+                                    }
+                                }}
                             >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {CUSTOM_FIELD_TYPE_OPTIONS.map((option) => (
-                                    <SelectItem
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {option.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                                <SelectTrigger
+                                    id="custom-field-owner"
+                                    className={modalSelectClasses}
+                                    data-testid="select-owner"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {OWNER_FILTER_OPTIONS.filter(
+                                        (option) => option.value !== 'all',
+                                    ).map((option) => (
+                                        <SelectItem
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </ModalField>
                     </div>
-                </div>
+                )}
 
                 {needsOptions && (
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor="custom-field-options">Options</Label>
+                    <ModalField
+                        label="Options"
+                        htmlFor="custom-field-options"
+                        error={optionsError ?? undefined}
+                        hint="One option per line."
+                    >
                         <Textarea
+                            placeholder="One option per line"
                             id="custom-field-options"
                             rows={4}
                             value={values.optionsText}
@@ -1884,107 +1890,67 @@ function CustomFieldSheet({
                                 setValue('optionsText', event.target.value);
                             }}
                             aria-invalid={optionsError !== null}
+                            className={modalTextareaClasses}
                             data-testid="input-options"
                         />
-                        <p className="text-xs text-[var(--slate)]">
-                            One option per line — this is the vocabulary the
-                            field offers.
-                        </p>
-                        {optionsError && (
-                            <p
-                                role="alert"
-                                className="text-xs font-medium text-[var(--danger)]"
-                            >
-                                {optionsError}
-                            </p>
-                        )}
-                    </div>
+                    </ModalField>
                 )}
 
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor="custom-field-section">Section</Label>
+                <ModalField
+                    label="Help text"
+                    htmlFor="custom-field-help"
+                    optional
+                    hint="Shown under the field to explain what to enter."
+                >
                     <Input
+                        placeholder="e.g. As shown on your passport"
+                        id="custom-field-help"
+                        value={values.helpText}
+                        onChange={(event) =>
+                            setValue('helpText', event.target.value)
+                        }
+                        className={modalInputClasses}
+                        data-testid="input-help-text"
+                    />
+                </ModalField>
+
+                <ModalField
+                    label="Section"
+                    htmlFor="custom-field-section"
+                    hint="Groups the field under a heading on its form."
+                >
+                    <Input
+                        placeholder="e.g. Personal details"
                         id="custom-field-section"
                         value={values.section}
                         onChange={(event) =>
                             setValue('section', event.target.value)
                         }
-                        className={
-                            isFieldDirty('section')
-                                ? 'border-[var(--teal)]'
-                                : undefined
-                        }
+                        className={modalInputClasses}
                         data-testid="input-section"
                     />
-                </div>
+                </ModalField>
 
                 <div className="flex flex-col gap-2">
-                    <Label htmlFor="custom-field-help">Help text</Label>
-                    <Textarea
-                        id="custom-field-help"
-                        rows={3}
-                        value={values.helpText}
-                        onChange={(event) =>
-                            setValue('helpText', event.target.value)
+                    <ModalCheckbox
+                        label="Required"
+                        checked={values.required}
+                        onCheckedChange={(checked) =>
+                            setValue('required', checked)
                         }
-                        className={
-                            isFieldDirty('helpText')
-                                ? 'border-[var(--teal)]'
-                                : undefined
-                        }
-                        data-testid="input-help-text"
+                        data-testid="checkbox-required"
                     />
-                </div>
-
-                <div className="flex flex-wrap gap-x-8 gap-y-3">
-                    <label className="flex items-center gap-2 text-sm font-medium text-[var(--navy)]">
-                        <Checkbox
-                            checked={values.required}
-                            onCheckedChange={(checked) =>
-                                setValue('required', checked === true)
-                            }
-                            data-testid="checkbox-required"
-                        />
-                        Required
-                    </label>
-                    <label className="flex items-center gap-2 text-sm font-medium text-[var(--navy)]">
-                        <Checkbox
+                    {field !== null && (
+                        <ModalCheckbox
+                            label="Visible on the form"
                             checked={values.visible}
                             onCheckedChange={(checked) =>
-                                setValue('visible', checked === true)
+                                setValue('visible', checked)
                             }
                             data-testid="checkbox-visible"
                         />
-                        Visible on the form
-                    </label>
+                    )}
                 </div>
-
-                <LockedField
-                    label="Field key"
-                    value={
-                        <span className="font-semibold">
-                            {field === null
-                                ? customFieldKeyFor(
-                                      values.label,
-                                      state.customFields,
-                                      state.nextId,
-                                  )
-                                : field.key}
-                        </span>
-                    }
-                    reason={
-                        field === null
-                            ? 'Generated from the label when you save, then locked so stored answers keep their key.'
-                            : `The key is locked once the field is saved — answers already collected under ${field.key} keep resolving. Change the label instead, or add a new custom field.`
-                    }
-                    data-testid="locked-custom-field-key"
-                />
-
-                <p className="text-xs text-[var(--slate)]">
-                    {isDirty
-                        ? `${changedFields.length} unsaved ${changedFields.length === 1 ? 'change' : 'changes'}`
-                        : 'Nothing to save yet.'}
-                </p>
             </EntitySheet>
 
             <ConfirmDialog
@@ -1994,6 +1960,9 @@ function CustomFieldSheet({
                 description={`Your edits to ${field !== null ? `“${field.label}”` : 'this new field'} have not been saved.`}
                 confirmLabel="Discard changes"
                 cancelLabel="Keep editing"
+                destructive
+                tone="amber"
+                icon={Info}
                 data-testid="confirm-discard-changes"
                 onConfirm={() => {
                     setConfirmingDiscard(false);
@@ -2005,11 +1974,9 @@ function CustomFieldSheet({
     );
 }
 
-type CustomFieldPending =
-    | { kind: 'archive'; field: CustomFieldRecord }
-    | { kind: 'bulk-archive'; fields: CustomFieldRecord[] };
+type CustomFieldPending = { kind: 'archive'; field: CustomFieldRecord };
 
-/** Area 3: superadmin-defined fields, sheet editing, bulk archive. */
+/** Area 3: superadmin-defined fields and sheet editing. */
 function CustomFieldsPane({
     state,
     addSignal,
@@ -2017,8 +1984,6 @@ function CustomFieldsPane({
     state: SystemState;
     addSignal: number;
 }) {
-    const selection = useRowSelection();
-
     const [ownerFilter, setOwnerFilter] = useUrlState<FieldOwnerFilter>(
         'owner',
         'all',
@@ -2073,13 +2038,6 @@ function CustomFieldsPane({
     );
 
     const isFiltered = ownerFilter !== 'all' || q.trim() !== '';
-
-    // How many different forms a pending bulk archive would touch.
-    const bulkFormCount = new Set(
-        pending?.kind === 'bulk-archive'
-            ? pending.fields.map((field) => field.owner)
-            : [],
-    ).size;
 
     function resetFilters() {
         setOwnerFilter('all');
@@ -2154,11 +2112,6 @@ function CustomFieldsPane({
     function confirmPending() {
         if (!pending) {
             return;
-        }
-
-        if (pending.kind === 'bulk-archive') {
-            archiveCustomFields(pending.fields);
-            selection.clear();
         } else {
             archiveCustomFields([pending.field]);
         }
@@ -2167,20 +2120,6 @@ function CustomFieldsPane({
     }
 
     const columns: Column<CustomFieldRecord>[] = [
-        {
-            key: 'select',
-            header: 'Select',
-            width: '84px',
-            headerClassName: 'px-3',
-            cell: (field) => (
-                <Checkbox
-                    checked={selection.isSelected(field.id)}
-                    onCheckedChange={() => selection.toggle(field.id)}
-                    aria-label={`Select ${field.label}`}
-                    data-testid={`checkbox-custom-field-${field.id}`}
-                />
-            ),
-        },
         {
             key: 'field',
             header: 'Field',
@@ -2264,32 +2203,18 @@ function CustomFieldsPane({
     }
 
     const copy = pending
-        ? pending.kind === 'bulk-archive'
-            ? {
-                  title: `Archive ${pending.fields.length} custom fields?`,
-                  description:
-                      'They stop appearing on their forms straight away.',
-                  consequences: [
-                      `${bulkFormCount} ${bulkFormCount === 1 ? 'form loses' : 'forms lose'} ${pending.fields.length === 1 ? 'this field' : 'these fields'}.`,
-                      'Anything already filled in keeps its value.',
-                      'You can restore them from the Archived section.',
-                  ],
-                  confirmLabel: 'Archive',
-                  destructive: true,
-                  testId: 'confirm-custom-field-bulk-archive',
-              }
-            : {
-                  title: 'Archive this custom field?',
-                  description: `“${pending.field.label}” disappears from the ${OWNER_LABELS[pending.field.owner].toLowerCase()} form straight away.`,
-                  consequences: [
-                      'Applicants and agencies will not see it on new forms.',
-                      'Anything already filled in keeps its value.',
-                      'You can restore it from the Archived section.',
-                  ],
-                  confirmLabel: 'Archive',
-                  destructive: true,
-                  testId: 'confirm-custom-field-archive',
-              }
+        ? {
+              title: 'Archive this custom field?',
+              description: `“${pending.field.label}” disappears from the ${OWNER_LABELS[pending.field.owner].toLowerCase()} form straight away.`,
+              consequences: [
+                  'Applicants and agencies will not see it on new forms.',
+                  'Anything already filled in keeps its value.',
+                  'You can restore it from the Archived section.',
+              ],
+              confirmLabel: 'Archive',
+              destructive: true,
+              testId: 'confirm-custom-field-archive',
+          }
         : null;
 
     return (
@@ -2302,32 +2227,6 @@ function CustomFieldsPane({
                 renderRowActions={rowMenu}
                 toolbar={
                     <DataTableToolbar data-testid="custom-fields-toolbar">
-                        <BulkBar
-                            count={selection.count}
-                            label="custom fields"
-                            onClear={selection.clear}
-                        >
-                            <Button
-                                variant="primary"
-                                size="sm"
-                                onClick={() =>
-                                    setPending({
-                                        kind: 'bulk-archive',
-                                        fields: rows.filter((field) =>
-                                            selection.isSelected(field.id),
-                                        ),
-                                    })
-                                }
-                                data-testid="button-archive-custom-fields"
-                            >
-                                <Archive
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                                Archive selected
-                            </Button>
-                        </BulkBar>
-
                         <DataTableField
                             label="Search"
                             htmlFor="filter-custom-field-search"
@@ -2436,7 +2335,7 @@ export default function FieldsPage() {
     const [area, setArea] = useUrlState<Area>('area', 'options');
     const [customFieldAddSignal, setCustomFieldAddSignal] = useState(0);
 
-    const headerAction: SystemPageAction | undefined =
+    const headerAction: PageHeaderAction | undefined =
         area === 'custom_fields'
             ? {
                   label: 'Add custom field',
@@ -2450,8 +2349,8 @@ export default function FieldsPage() {
         <>
             <Head title="Fields and options" />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     title="Fields and options"
                     subtitle="The choices people pick from in forms — contract types, education levels, languages and more."
                     action={headerAction}
@@ -2473,15 +2372,7 @@ export default function FieldsPage() {
 
                 {area === 'options' && <OptionListsPane state={state} />}
 
-                {area === 'form_fields' && (
-                    <FormFieldsPane
-                        state={state}
-                        onAddCustomField={() => {
-                            setArea('custom_fields');
-                            setCustomFieldAddSignal((count) => count + 1);
-                        }}
-                    />
-                )}
+                {area === 'form_fields' && <FormFieldsPane state={state} />}
 
                 {area === 'custom_fields' && (
                     <CustomFieldsPane
@@ -2489,7 +2380,7 @@ export default function FieldsPage() {
                         addSignal={customFieldAddSignal}
                     />
                 )}
-            </SystemPage>
+            </DashboardPage>
         </>
     );
 }

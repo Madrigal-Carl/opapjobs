@@ -7,7 +7,7 @@ import {
     Sparkles,
     Star,
 } from 'lucide-react';
-import { AppLogo } from '@/components/site/app-logo';
+import { AgencyLogo } from '@/components/site/agency-logo';
 import { show as agencyShow } from '@/routes/agencies';
 import type { PublicAgencyCard } from '@/types/public-catalog';
 
@@ -38,7 +38,11 @@ export function AgencyCard({
         <article className="agency-card" data-testid={testId}>
             <div className="agency-card-top">
                 <div className="agency-card-identity">
-                    <AppLogo className="agency-logo" />
+                    <AgencyLogo
+                        logoUrl={agency.logoUrl}
+                        name={agency.name}
+                        className="agency-logo"
+                    />
                     <div>
                         <h3>{agency.name}</h3>
                         <div className="agency-location">

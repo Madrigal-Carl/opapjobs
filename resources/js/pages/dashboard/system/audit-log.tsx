@@ -1,10 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
 import {
     Archive,
-    ArrowRight,
+    Building2,
     CalendarDays,
+    ChevronRight,
     Eye,
     History,
+    Info,
     Layers,
     SearchX,
 } from 'lucide-react';
@@ -23,11 +25,19 @@ import type { Column } from '@/components/dashboard/data-table';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { SystemPage } from '@/components/system/system-page';
+import { DashboardPage } from '@/components/dashboard/page';
+import {
+    ModalCancel,
+    ModalCaption,
+    ModalPerson,
+    ModalPill,
+} from '@/components/modal';
 import { EntitySheet } from '@/components/system/entity-sheet';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { show as agencyShow } from '@/routes/dashboard/system/agencies';
+import { show as applicantShow } from '@/routes/dashboard/system/applicants';
+import { show as jobPostShow } from '@/routes/dashboard/system/job-posts';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
-import { Button } from '@/components/ui/button';
 import { useSystemState } from '@/data/system/store';
 import * as system from '@/routes/dashboard/system';
 import type {
@@ -36,8 +46,8 @@ import type {
     AuditSubjectType,
     UserRole,
 } from '@/data/system/types';
-import { DetailRow } from '@/components/system/detail-row';
 import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
+import { AUDIT_ACTION_META, auditActionLabel } from '@/data/system/helpers';
 
 /**
  * Audit log (§4.11).
@@ -52,22 +62,9 @@ import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 const PER_PAGE = 10;
 
 /** Console verb labels for the actions the store writes, past tense. */
-const ACTION_META: Record<string, { label: string; tone: StatusPillTone }> = {
-    create: { label: 'Added', tone: 'success' },
-    update: { label: 'Updated', tone: 'neutral' },
-    edit: { label: 'Edited', tone: 'neutral' },
-    rename: { label: 'Renamed', tone: 'neutral' },
-    move: { label: 'Moved', tone: 'neutral' },
-    reorder: { label: 'Reordered', tone: 'neutral' },
-    archive: { label: 'Archived', tone: 'warning' },
-    restore: { label: 'Restored', tone: 'success' },
-    suspend: { label: 'Suspended', tone: 'warning' },
-    reactivate: { label: 'Reactivated', tone: 'success' },
-    verify: { label: 'Verified', tone: 'teal' },
-};
 
 const ROLE_LABELS: Record<UserRole, string> = {
-    superadmin: 'Superadmin',
+    superadmin: 'Super Admin',
     admin: 'Agency admin',
     agency: 'Agency staff',
     applicant: 'Applicant',
@@ -101,33 +98,24 @@ const eventTime = new Intl.DateTimeFormat('en-US', {
     minute: '2-digit',
 });
 
+const dayFormat = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+});
+
+const timeFormat = new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+});
+
 const eventStamp = new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
 });
 
-/**
- * Human label for an action. Known verbs read as the console's own past
- * tense; anything a future screen writes is humanised rather than hidden.
- */
-function actionLabel(action: string): string {
-    const known = ACTION_META[action];
-
-    if (known) {
-        return known.label;
-    }
-
-    const words = action.replace(/[_-]+/g, ' ').trim();
-
-    if (words === '') {
-        return 'Changed';
-    }
-
-    return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 function actionTone(action: string): StatusPillTone {
-    return ACTION_META[action]?.tone ?? 'neutral';
+    return AUDIT_ACTION_META[action]?.tone ?? 'neutral';
 }
 
 /** Null and blank values read as an em dash in every diff. */
@@ -193,17 +181,76 @@ function actorName(
     return accounts.get(actorUserId)?.name ?? 'Unknown actor';
 }
 
-/** The read-only detail sheet for one audit entry. */
+/** Where "Open …" on an entry's subject card goes: the record, else its list. */
+function subjectLink(
+    entry: AuditEntry,
+): { label: string; href: string } | null {
+    const noun = SUBJECT_LABELS[entry.subjectType].toLowerCase();
+
+    switch (entry.subjectType) {
+        case 'agency':
+            return {
+                label: `Open ${noun}`,
+                href: agencyShow({ agency: entry.subjectId }).url,
+            };
+        case 'job_post':
+            return {
+                label: `Open ${noun}`,
+                href: jobPostShow({ jobPost: entry.subjectId }).url,
+            };
+        case 'applicant':
+            return {
+                label: `Open ${noun}`,
+                href: applicantShow({ applicant: entry.subjectId }).url,
+            };
+    }
+
+    const screen = subjectScreen(entry.subjectType);
+
+    return screen ? { label: `Open ${screen.name}`, href: screen.href } : null;
+}
+
+const relativeTime = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
+
+/** "2 hours ago", "yesterday", "3 weeks ago". */
+function timeAgo(iso: string): string {
+    const seconds = (new Date(iso).getTime() - Date.now()) / 1000;
+    const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+        ['year', 31_536_000],
+        ['month', 2_592_000],
+        ['week', 604_800],
+        ['day', 86_400],
+        ['hour', 3_600],
+        ['minute', 60],
+    ];
+
+    for (const [unit, size] of steps) {
+        if (Math.abs(seconds) >= size) {
+            return relativeTime.format(Math.round(seconds / size), unit);
+        }
+    }
+
+    return 'just now';
+}
+
+const VALUE_CHIP =
+    'inline-block max-w-full rounded-lg px-2.5 py-1 [overflow-wrap:anywhere]';
+
+/** The read-only details modal for one audit entry. */
 function AuditDetailSheet({
     entry,
     actor,
     onClose,
 }: {
     entry: AuditEntry;
-    actor: { name: string; email: string } | undefined;
+    actor: { name: string; role: UserRole } | undefined;
     onClose: () => void;
 }) {
-    const screen = subjectScreen(entry.subjectType);
+    const link = subjectLink(entry);
+    const SubjectIcon = entry.subjectType === 'agency' ? Building2 : Layers;
+    const subject = SUBJECT_LABELS[entry.subjectType];
+    const action = auditActionLabel(entry.action).toLowerCase();
+    const count = entry.changes.length;
 
     return (
         <EntitySheet
@@ -213,100 +260,147 @@ function AuditDetailSheet({
                     onClose();
                 }
             }}
-            title={`${actionLabel(entry.action)} ${SUBJECT_LABELS[entry.subjectType].toLowerCase()}`}
-            description="A read-only record of this change. Entries are never edited."
+            tone="navy"
+            icon={Info}
+            width={640}
+            title={`${subject} ${action}`}
+            description={`${entry.subjectLabel} was ${action}. Entries are never edited.`}
             data-testid="sheet-audit-entry"
             footer={
-                <Button
-                    type="button"
-                    variant="secondary"
-                    className="ml-auto"
-                    onClick={onClose}
-                >
+                <ModalCancel onClick={onClose} data-testid="audit-close">
                     Close
-                </Button>
+                </ModalCancel>
             }
         >
-            <dl className="flex flex-col gap-3">
-                <DetailRow label="Actor">
-                    <span className="block font-semibold text-[var(--navy-deep)]">
-                        {actor?.name ?? 'Unknown actor'}
-                    </span>
-                    <span className="block text-xs text-[var(--slate)]">
-                        {actor?.email ?? 'No account on file'}
-                    </span>
-                </DetailRow>
-                <DetailRow label="When">
-                    {eventStamp.format(new Date(entry.createdAt))}
-                </DetailRow>
-                <DetailRow label="IP address">
-                    <span className="font-mono text-xs">{entry.ipAddress}</span>
-                </DetailRow>
-                <DetailRow label="Subject">
-                    <span className="block font-semibold text-[var(--navy-deep)]">
-                        {entry.subjectLabel}
-                    </span>
-                    <span className="block text-xs text-[var(--slate)]">
-                        {SUBJECT_LABELS[entry.subjectType]} #{entry.subjectId}
-                    </span>
-                </DetailRow>
-            </dl>
+            <ModalPerson
+                name={actor?.name ?? 'Unknown actor'}
+                badge={
+                    actor ? (
+                        <ModalPill tone="navy">
+                            {ROLE_LABELS[actor.role]}
+                        </ModalPill>
+                    ) : undefined
+                }
+                aside={
+                    <div className="shrink-0 text-right">
+                        <div className="font-semibold text-[#17334B]">
+                            {dayFormat.format(new Date(entry.createdAt))}
+                        </div>
+                        <div className="text-sm text-[#5D7180]">
+                            {timeFormat.format(new Date(entry.createdAt))} ·{' '}
+                            {timeAgo(entry.createdAt)}
+                        </div>
+                    </div>
+                }
+            />
 
-            <section className="flex flex-col gap-3 border-t border-[var(--line)] pt-4">
-                <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                    Changes ({entry.changes.length})
-                </h3>
+            <div>
+                <ModalCaption>Subject</ModalCaption>
+                <div className="flex items-center gap-3.5 rounded-xl border border-[#DBE3E5] bg-white px-4 py-3.5">
+                    <span
+                        aria-hidden="true"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#EEF8F7] text-[#1F6F66]"
+                    >
+                        <SubjectIcon className="size-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block font-bold [overflow-wrap:anywhere] text-[#102A43]">
+                            {entry.subjectLabel}
+                        </span>
+                        <span className="block text-sm text-[#5D7180]">
+                            {subject} · #{entry.subjectId}
+                        </span>
+                    </span>
+                    {link && (
+                        <Link
+                            href={link.href}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-sm font-semibold text-[#1F6F66]! underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+                            data-testid="link-audit-screen"
+                        >
+                            {link.label}
+                            <ChevronRight
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    )}
+                </div>
+            </div>
 
-                {entry.changes.length === 0 ? (
-                    <p className="text-sm text-[var(--slate)]">
+            <div>
+                <ModalCaption>
+                    What changed · {count} {count === 1 ? 'field' : 'fields'}
+                </ModalCaption>
+                {count === 0 ? (
+                    <p className="m-0 text-[15px] text-[#5D7180]">
                         This entry recorded no field-level changes.
                     </p>
                 ) : (
-                    <ul className="flex flex-col">
-                        {entry.changes.map((change, index) => (
-                            <li
-                                key={`${change.field}-${index}`}
-                                className="flex flex-col gap-1.5 border-t border-[var(--line)] py-3 first:border-t-0 first:pt-0"
-                            >
-                                <span className="text-sm font-semibold text-[var(--navy)]">
-                                    {change.field}
-                                </span>
-                                <span className="flex flex-wrap items-center gap-2 text-sm">
-                                    <span className="max-w-[14rem] truncate rounded-md bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--slate)]">
-                                        {formatValue(change.from)}
-                                    </span>
-                                    <ArrowRight
-                                        className="size-3.5 shrink-0 text-[var(--slate)]"
-                                        aria-hidden="true"
-                                    />
-                                    <span className="max-w-[14rem] truncate rounded-md bg-[var(--teal-light)] px-2 py-0.5 font-medium text-[var(--teal-ink)]">
-                                        {formatValue(change.to)}
-                                    </span>
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
+                    <div className="overflow-hidden rounded-xl border border-[#E6ECEE]">
+                        <table className="w-full border-collapse text-[15px]">
+                            <thead>
+                                <tr>
+                                    {['Field', 'Before', 'After'].map(
+                                        (heading) => (
+                                            <th
+                                                key={heading}
+                                                scope="col"
+                                                className="border-b border-[#E6ECEE] bg-[#F9FBFB] px-4 py-2.5 text-left text-[13px] font-bold tracking-[0.06em] text-[#5D7180] uppercase"
+                                            >
+                                                {heading}
+                                            </th>
+                                        ),
+                                    )}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {entry.changes.map((change, index) => (
+                                    <tr
+                                        key={`${change.field}-${index}`}
+                                        className="[&+tr>*]:border-t [&+tr>*]:border-[#E6ECEE]"
+                                    >
+                                        <th
+                                            scope="row"
+                                            className="w-[30%] px-4 py-3 text-left align-middle font-semibold text-[#102A43]"
+                                        >
+                                            {change.field}
+                                        </th>
+                                        <td className="px-4 py-3 align-middle">
+                                            <span
+                                                className={`${VALUE_CHIP} bg-[#FDECEA] text-[#8A1C12] line-through`}
+                                            >
+                                                {formatValue(change.from)}
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3 align-middle">
+                                            <span
+                                                className={`${VALUE_CHIP} bg-[#E6F4F2] font-semibold text-[#145A53]`}
+                                            >
+                                                {formatValue(change.to)}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 )}
-            </section>
+            </div>
 
-            {screen && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-4">
-                    <span className="text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
-                        Console screen
+            <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-[#E6ECEE] pt-4 text-sm text-[#5D7180]">
+                <span>
+                    IP address{' '}
+                    <span className="font-mono text-[#17334B]">
+                        {entry.ipAddress}
                     </span>
-                    <Link
-                        href={screen.href}
-                        className="rounded-sm text-sm font-semibold text-[var(--teal-ink)] underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
-                        data-testid="link-audit-screen"
-                    >
-                        Open {screen.name}{' '}
-                        <ArrowRight
-                            className="inline size-3.5"
-                            aria-hidden="true"
-                        />
-                    </Link>
-                </div>
-            )}
+                </span>
+                <span>
+                    Entry{' '}
+                    <span className="font-mono text-[#17334B]">
+                        #{entry.id}
+                    </span>
+                </span>
+            </div>
         </EntitySheet>
     );
 }
@@ -366,7 +460,10 @@ export default function SystemAuditLog() {
         () => [
             { value: 'all', label: 'All actions' },
             ...Array.from(new Set(sorted.map((entry) => entry.action))).map(
-                (action) => ({ value: action, label: actionLabel(action) }),
+                (action) => ({
+                    value: action,
+                    label: auditActionLabel(action),
+                }),
             ),
         ],
         [sorted],
@@ -405,7 +502,7 @@ export default function SystemAuditLog() {
                 actorName(accountsById, entry.actorUserId),
                 entry.subjectLabel,
                 entry.action,
-                actionLabel(entry.action),
+                auditActionLabel(entry.action),
                 SUBJECT_LABELS[entry.subjectType],
                 ...entry.changes.map((change) => change.field),
             ].some((value) => value.toLowerCase().includes(needle));
@@ -501,7 +598,7 @@ export default function SystemAuditLog() {
                 width: '12%',
                 cell: (entry) => (
                     <StatusPill tone={actionTone(entry.action)}>
-                        {actionLabel(entry.action)}
+                        {auditActionLabel(entry.action)}
                     </StatusPill>
                 ),
             },
@@ -564,8 +661,8 @@ export default function SystemAuditLog() {
         <>
             <Head title="Audit log" />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     title="Audit log"
                     subtitle="Every change made from the console — who did it, when, and what changed."
                     data-testid="header-audit-log"
@@ -688,7 +785,9 @@ export default function SystemAuditLog() {
                                     {actionFilter !== 'all' && (
                                         <FilterChip
                                             label="Action"
-                                            value={actionLabel(actionFilter)}
+                                            value={auditActionLabel(
+                                                actionFilter,
+                                            )}
                                             onRemove={() =>
                                                 setActionFilter('all')
                                             }
@@ -737,7 +836,7 @@ export default function SystemAuditLog() {
                     }
                     data-testid="table-audit"
                 />
-            </SystemPage>
+            </DashboardPage>
 
             {selected && (
                 <AuditDetailSheet

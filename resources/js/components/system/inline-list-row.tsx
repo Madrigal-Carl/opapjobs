@@ -230,6 +230,7 @@ export function RenameableBody({
         return (
             <div className="min-w-0 flex-1" data-testid="row-rename">
                 <Input
+                    placeholder="Enter a name"
                     autoFocus
                     value={editName}
                     aria-invalid={editError !== null}

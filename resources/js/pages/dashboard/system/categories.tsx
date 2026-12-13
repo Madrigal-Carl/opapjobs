@@ -12,8 +12,8 @@ import {
     SubcategoryRow,
 } from '@/components/system/category-rows';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
-import { SystemPage } from '@/components/system/system-page';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { DashboardPage } from '@/components/dashboard/page';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
     categorySubcategories,
@@ -436,8 +436,8 @@ export default function SystemCategories() {
         <>
             <Head title="Categories" />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     title="Categories"
                     subtitle="The job categories and sub-categories Agencies file their job posts under, split by pathway."
                     data-testid="header-categories"
@@ -801,7 +801,7 @@ export default function SystemCategories() {
                         )}
                     </section>
                 </div>
-            </SystemPage>
+            </DashboardPage>
 
             <ConfirmDialog
                 open={archiving !== null}
@@ -810,7 +810,7 @@ export default function SystemCategories() {
                         setArchiving(null);
                     }
                 }}
-                title={`Archive ${archiving?.mode ?? 'category'}?`}
+                title={`Archive ${archiving?.mode === 'subcategory' ? 'sub-category' : 'category'}?`}
                 description={`“${archiving?.name ?? ''}” stops appearing in pickers straight away.`}
                 consequences={[
                     ...(archiving?.usage

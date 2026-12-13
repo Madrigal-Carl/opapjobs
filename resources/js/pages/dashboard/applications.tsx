@@ -1,10 +1,10 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
+import { SystemRowMenu } from '@/components/system/system-row-menu';
 import {
     ArrowRight,
     CircleX,
     Eye,
     FileSearch,
-    MoreHorizontal,
     SearchX,
     UserCheck,
     UserPlus,
@@ -30,13 +30,6 @@ import { InterviewScheduleDialog } from '@/components/dashboard/interview-schedu
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
-import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { useServerTable } from '@/hooks/use-server-table';
 import { applications as applicationsRoute } from '@/routes/dashboard';
 import { show as showApplication } from '@/routes/dashboard/applications';
@@ -161,67 +154,54 @@ function ApplicationRowMenu({
 
     return (
         <>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-9 text-[#5D7180]"
-                        aria-label={`Actions for ${row.applicant_name}`}
-                        data-testid={`button-application-actions-${row.id}`}
-                    >
-                        <MoreHorizontal
-                            className="size-[18px]"
-                            aria-hidden="true"
-                        />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuItem asChild>
-                        <Link
-                            href={showApplication(row.id)}
-                            data-testid={`button-view-application-${row.id}`}
-                        >
-                            <Eye className="size-4" aria-hidden="true" />
-                            View application
-                        </Link>
-                    </DropdownMenuItem>
-                    {canProceed && (
-                        <DropdownMenuItem
-                            disabled={processing}
-                            onSelect={() =>
-                                needsInterview
-                                    ? setScheduleOpen(true)
-                                    : proceed()
-                            }
-                            data-testid={`button-proceed-application-${row.id}`}
-                        >
-                            <ArrowRight className="size-4" aria-hidden="true" />
-                            Proceed
-                            {row.next_stage
-                                ? ` to ${APPLICATION_STAGE_LABELS[row.next_stage]}`
-                                : ''}
-                        </DropdownMenuItem>
-                    )}
-                    {canReject && (
-                        <DropdownMenuItem
-                            variant="destructive"
-                            disabled={processing}
-                            onSelect={() => setRejectOpen(true)}
-                            data-testid={`button-reject-application-${row.id}`}
-                        >
-                            <CircleX className="size-4" aria-hidden="true" />
-                            Mark as not selected
-                        </DropdownMenuItem>
-                    )}
-                </DropdownMenuContent>
-            </DropdownMenu>
+            <SystemRowMenu
+                label={`Actions for ${row.applicant_name}`}
+                testId={`button-application-actions-${row.id}`}
+                actions={[
+                    {
+                        label: 'View application',
+                        icon: Eye,
+                        testId: `button-view-application-${row.id}`,
+                        onSelect: () => router.get(showApplication(row.id).url),
+                    },
+                    ...(canProceed
+                        ? [
+                              {
+                                  label: row.next_stage
+                                      ? `Proceed to ${APPLICATION_STAGE_LABELS[row.next_stage]}`
+                                      : 'Proceed',
+                                  icon: ArrowRight,
+                                  testId: `button-proceed-application-${row.id}`,
+                                  disabled: processing,
+                                  onSelect: () =>
+                                      needsInterview
+                                          ? setScheduleOpen(true)
+                                          : proceed(),
+                              },
+                          ]
+                        : []),
+                    ...(canReject
+                        ? [
+                              {
+                                  label: 'Mark as not selected',
+                                  icon: CircleX,
+                                  testId: `button-reject-application-${row.id}`,
+                                  disabled: processing,
+                                  destructive: true,
+                                  hint: 'The applicant gets an email about it',
+                                  onSelect: () => setRejectOpen(true),
+                              },
+                          ]
+                        : []),
+                ]}
+            />
             {canProceed && needsInterview && (
                 <InterviewScheduleDialog
                     open={scheduleOpen}
                     onOpenChange={setScheduleOpen}
                     applicationId={row.id}
                     applicantName={row.applicant_name}
+                    subtitle={row.job_title}
                     only={TRANSITION_PROPS}
                 />
             )}

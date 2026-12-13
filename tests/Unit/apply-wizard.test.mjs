@@ -29,6 +29,21 @@ function load(path, overrides = {}, cache = new Map()) {
             DialogDescription: 'p',
             DialogFooter: 'footer',
         },
+        '@/components/modal': {
+            Modal: ({ open, title, description, children, footer }) =>
+                open
+                    ? React.createElement(
+                          'section',
+                          null,
+                          React.createElement('h2', null, title),
+                          React.createElement('p', null, description),
+                          children,
+                          React.createElement('footer', null, footer),
+                      )
+                    : null,
+            ModalAction: 'button',
+            ModalCancel: 'button',
+        },
         '@/components/form/form-select': {
             FormSelect: ({ options, placeholder, selectClassName, ...props }) =>
                 React.createElement(
@@ -697,7 +712,10 @@ await test('result dialogs render caller-provided messages safely and close thro
         assert.match(html, /Application result/);
         assert.match(html, /&lt;script&gt;/);
         assert.doesNotMatch(html, /<script>/);
-        find(tree, (node) => node.type === 'button').props.onClick();
+        find(
+            tree.props.footer,
+            (node) => node.type === 'button',
+        ).props.onClick();
         assert.deepEqual(changes, [false]);
         assert.equal(
             renderToStaticMarkup(ResultDialog({ ...props, open: false })),

@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,16 +24,20 @@ export function RowMenu({
     label = 'More actions',
     testId = 'row-menu',
     triggerClassName,
+    triggerRef,
 }: {
     children: ReactNode;
     label?: string;
     testId?: string;
     triggerClassName?: string;
+    /** Lets a dialog opened from the menu hand focus back to the trigger. */
+    triggerRef?: Ref<HTMLButtonElement>;
 }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button
+                    ref={triggerRef}
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -61,6 +65,8 @@ export type SystemRowAction = {
     icon: LucideIcon;
     onSelect: () => void;
     testId?: string;
+    /** Shown but not clickable, e.g. while a request is running. */
+    disabled?: boolean;
     /** Rendered in the danger tone and grouped after a separator. */
     destructive?: boolean;
     /**
@@ -82,11 +88,13 @@ export function SystemRowMenu({
     label = 'More actions',
     testId = 'row-menu',
     triggerClassName,
+    triggerRef,
 }: {
     actions: SystemRowAction[];
     label?: string;
     testId?: string;
     triggerClassName?: string;
+    triggerRef?: Ref<HTMLButtonElement>;
 }) {
     const safe = actions.filter((action) => !action.destructive);
     const destructive = actions.filter((action) => action.destructive);
@@ -97,6 +105,7 @@ export function SystemRowMenu({
             label={label}
             testId={testId}
             triggerClassName={triggerClassName}
+            triggerRef={triggerRef}
         >
             {safe.map((action) => {
                 const Icon = action.icon;
@@ -105,6 +114,7 @@ export function SystemRowMenu({
                     <DropdownMenuItem
                         key={action.label}
                         onSelect={action.onSelect}
+                        disabled={action.disabled}
                         data-testid={
                             action.testId ??
                             `menu-${action.label.toLowerCase()}`
@@ -130,6 +140,7 @@ export function SystemRowMenu({
                             <DropdownMenuItem
                                 key={action.label}
                                 onSelect={action.onSelect}
+                                disabled={action.disabled}
                                 data-testid={
                                     action.testId ??
                                     `menu-${action.label.toLowerCase()}`

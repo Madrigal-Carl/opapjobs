@@ -43,7 +43,9 @@ function accountsPage(canManageAccounts = true) {
             },
         },
         '@/components/dashboard/data-table': { DataTable: 'data-table' },
-        '@/components/ui/dialog': { Dialog: 'dialog' },
+        '@/components/system/confirm-dialog': {
+            ConfirmDialog: 'confirm-dialog',
+        },
         '@/hooks/use-server-table': {
             useServerTable: () => ({ values: {}, reset() {}, setPage() {} }),
         },
@@ -90,33 +92,26 @@ function accountsPage(canManageAccounts = true) {
             (element) => element.type === 'data-table',
         );
         const menu = table.props.renderRowActions(row).props.children[1];
-        return find(
-            menu.type(menu.props),
-            (element) =>
-                element.props?.['data-testid'] === 'button-remove-staff-2',
+        const rowMenu = find(menu.type(menu.props), (element) =>
+            Array.isArray(element.props?.actions),
+        );
+        return (
+            rowMenu?.props.actions.find(
+                (action) => action.testId === 'button-remove-staff-2',
+            ) ?? null
         );
     };
     const dialog = () =>
         find(
             render(),
             (element) =>
-                element.type === 'dialog' &&
-                Boolean(
-                    find(
-                        element.props.children,
-                        (child) =>
-                            child.props?.['data-testid'] ===
-                            'dialog-remove-staff',
-                    ),
-                ),
+                element.type === 'confirm-dialog' &&
+                element.props['data-testid'] === 'dialog-remove-staff',
         );
-    const confirm = () =>
-        find(
-            render(),
-            (element) =>
-                element.props?.['data-testid'] ===
-                'button-confirm-remove-staff',
-        );
+    const confirm = () => {
+        const { onConfirm, busy } = dialog().props;
+        return { props: { onClick: onConfirm, loading: busy } };
+    };
     return { requests, render, removeItem, dialog, confirm };
 }
 
@@ -124,8 +119,8 @@ await test('Remove asks for confirmation before archiving and closes only after 
     const page = accountsPage();
     const item = page.removeItem();
     assert.ok(item, 'The account actions should include Remove');
-    assert.equal(item.props.variant, 'destructive');
-    item.props.onSelect();
+    assert.equal(item.destructive, true);
+    item.onSelect();
     assert.equal(page.requests.length, 0);
     assert.equal(page.dialog().props.open, true);
 
@@ -143,7 +138,7 @@ await test('failed removal keeps confirmation open and busy removal cannot be re
     const page = accountsPage();
     const item = page.removeItem();
     assert.ok(item, 'The account actions should include Remove');
-    item.props.onSelect();
+    item.onSelect();
     page.confirm().props.onClick();
     assert.equal(page.confirm().props.loading, true);
     page.confirm().props.onClick();

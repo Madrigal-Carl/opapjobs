@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Permission;
+use App\Http\Controllers\AgencyLogoController;
 use App\Http\Controllers\ApplicantApplicationController;
 use App\Http\Controllers\ApplicantProfileController;
 use App\Http\Controllers\Dashboard\AccountController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Dashboard\EmployerController;
 use App\Http\Controllers\Dashboard\InterviewController;
 use App\Http\Controllers\Dashboard\JobPostController;
 use App\Http\Controllers\Dashboard\OverviewController;
+use App\Http\Controllers\Dashboard\SystemAgencyController;
 use App\Http\Controllers\RedirectController;
 use App\Http\Controllers\SavedJobPostController;
 use App\Http\Controllers\ViewController;
@@ -26,6 +28,11 @@ Route::get('agency/{slug}', [ViewController::class, 'agency'])
     ->where('slug', '[a-z0-9-]+')
     ->middleware(['redirect.staff', 'auth', 'verified', 'can:'.Permission::ViewAgencyProfile->value])
     ->name('agencies.show');
+
+// Agency logos are public branding, shown to visitors and staff alike.
+Route::get('agency-logos/{agency}', AgencyLogoController::class)
+    ->whereNumber('agency')
+    ->name('agencies.logo');
 
 Route::get('job/{job}', [ViewController::class, 'job'])
     ->where('job', '[a-z0-9-]+')
@@ -186,19 +193,31 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             /**
              * Super Admin console. Every screen is gated on the one
-             * superadmin-only capability (docs §2.3); the pages themselves
-             * run on mock data in the browser and write nothing.
+             * superadmin-only capability (docs §2.3). Agencies read and write
+             * the database; the other pages still run on mock data in the browser.
              */
             Route::prefix('system')
                 ->middleware('can:'.Permission::ViewSystemOverview->value)
                 ->group(function () {
-                    Route::get('agencies/new', [ViewController::class, 'systemAgenciesCreate'])->name('dashboard.system.agencies.create');
-                    Route::get('agencies/{agency}', [ViewController::class, 'systemAgenciesShow'])->name('dashboard.system.agencies.show');
-                    Route::get('agencies', [ViewController::class, 'systemAgencies'])->name('dashboard.system.agencies');
+                    Route::get('agencies/new', [SystemAgencyController::class, 'create'])->name('dashboard.system.agencies.create');
+                    Route::post('agencies', [SystemAgencyController::class, 'store'])->name('dashboard.system.agencies.store');
+                    Route::get('agencies/{agency}', [SystemAgencyController::class, 'show'])->whereNumber('agency')->name('dashboard.system.agencies.show');
+                    // POST, not PUT: the form uploads a logo as multipart data.
+                    Route::get('agencies/{agency}/edit', [SystemAgencyController::class, 'edit'])->whereNumber('agency')->name('dashboard.system.agencies.edit');
+                    Route::post('agencies/{agency}', [SystemAgencyController::class, 'update'])->whereNumber('agency')->name('dashboard.system.agencies.update');
+                    Route::post('agencies/{agency}/verify', [SystemAgencyController::class, 'verify'])->whereNumber('agency')->name('dashboard.system.agencies.verify');
+                    Route::post('agencies/{agency}/admin', [SystemAgencyController::class, 'changeAdmin'])->whereNumber('agency')->name('dashboard.system.agencies.admin');
+                    Route::get('agencies', [SystemAgencyController::class, 'index'])->name('dashboard.system.agencies');
+                    Route::post('agencies/archive', [SystemAgencyController::class, 'bulkArchive'])->name('dashboard.system.agencies.bulk-archive');
+                    Route::post('agencies/{agency}/suspend', [SystemAgencyController::class, 'suspend'])->whereNumber('agency')->name('dashboard.system.agencies.suspend');
+                    Route::post('agencies/{agency}/reactivate', [SystemAgencyController::class, 'reactivate'])->whereNumber('agency')->name('dashboard.system.agencies.reactivate');
+                    Route::post('agencies/{agency}/archive', [SystemAgencyController::class, 'archive'])->whereNumber('agency')->name('dashboard.system.agencies.archive');
+                    Route::post('agencies/{agency}/restore', [SystemAgencyController::class, 'restore'])->whereNumber('agency')->name('dashboard.system.agencies.restore');
 
                     Route::get('accounts', [ViewController::class, 'systemAccounts'])->name('dashboard.system.accounts');
 
                     Route::get('job-posts/new', [ViewController::class, 'systemJobPostsCreate'])->name('dashboard.system.job-posts.create');
+                    Route::get('job-posts/{jobPost}/edit', [ViewController::class, 'systemJobPostsEdit'])->name('dashboard.system.job-posts.edit');
                     Route::get('job-posts/{jobPost}', [ViewController::class, 'systemJobPostsShow'])->name('dashboard.system.job-posts.show');
                     Route::get('job-posts', [ViewController::class, 'systemJobPosts'])->name('dashboard.system.job-posts');
 

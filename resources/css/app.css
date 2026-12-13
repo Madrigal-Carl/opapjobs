@@ -374,6 +374,13 @@ html body[data-scroll-locked] {
 [data-sidebar='content'] {
     scrollbar-width: thin;
     scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+    /* Reaching the end of the link list doesn't scroll the page behind it. */
+    overscroll-behavior: contain;
+}
+
+/* No elastic bounce at the top or bottom of the dashboard, so the fixed sidebar never stretches. */
+html:has([data-slot='sidebar-wrapper']) {
+    overscroll-behavior-y: none;
 }
 
 body {

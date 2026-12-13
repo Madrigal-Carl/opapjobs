@@ -46,7 +46,7 @@ const allNavItems: NavItem[] = [
         ],
     },
     {
-        title: 'Jobs',
+        title: 'Job posts',
         href: jobs(),
         icon: BriefcaseBusiness,
         permissions: ['view jobs'],
@@ -183,7 +183,7 @@ export function AppSidebar() {
         item.permissions === undefined ||
         item.permissions.some((permission) => permissions.includes(permission));
 
-    // The whole Platform list (Overview, Jobs, Applications, Applicants,
+    // The whole Platform list (Overview, Job posts, Applications, Applicants,
     // Accounts) is the agency admin's own navigation. A superadmin works
     // only from the console groups below, so none of it is shown to them —
     // that is also what stops Accounts and Applications showing up twice.
@@ -197,12 +197,12 @@ export function AppSidebar() {
         ? [
               'Overview',
               'Applications',
-              'Jobs',
+              'Job posts',
               'Schedule',
               'Applicants',
               'Accounts',
           ]
-        : ['Overview', 'Applications', 'Schedule', 'Jobs', 'Applicants'];
+        : ['Overview', 'Applications', 'Schedule', 'Job posts', 'Applicants'];
     // Items missing from the order list go last, never first.
     const navRank = (title: string) =>
         navOrder.includes(title) ? navOrder.indexOf(title) : navOrder.length;

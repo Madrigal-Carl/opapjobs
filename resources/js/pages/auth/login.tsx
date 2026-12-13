@@ -132,6 +132,7 @@ export default function Login({ status, canResetPassword }: Props) {
                         {({ processing, errors }) => (
                             <>
                                 <Field
+                                    placeholder="Enter your email address"
                                     id="signin-email"
                                     label="Email address"
                                     type="email"
@@ -144,6 +145,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                 />
 
                                 <PasswordField
+                                    placeholder="Enter your password"
                                     id="signin-password"
                                     label="Password"
                                     name="password"

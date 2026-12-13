@@ -12,7 +12,7 @@ const source = ts.transpileModule(
         },
     },
 ).outputText;
-const { formatMonths } = await import(
+const { formatMonths, isSlug, slugInput } = await import(
     `data:text/javascript,${encodeURIComponent(source)}`
 );
 
@@ -23,4 +23,17 @@ void test('formatMonths spells out years and months', () => {
     assert.equal(formatMonths(12), '1 year');
     assert.equal(formatMonths(63), '5 years 3 months');
     assert.equal(formatMonths(25), '2 years 1 month');
+});
+
+void test('slugInput keeps a typed hyphen but only allowed characters', () => {
+    assert.equal(slugInput('kalinaw-'), 'kalinaw-');
+    assert.equal(slugInput('Kalinaw_Staffing'), 'kalinaw-staffing');
+    assert.equal(slugInput('-a--b c'), 'a-b-c');
+});
+
+void test('isSlug matches the public agency route', () => {
+    assert.equal(isSlug('kalinaw-staffing'), true);
+    assert.equal(isSlug('kalinaw-'), false);
+    assert.equal(isSlug('kalinaw--staffing'), false);
+    assert.equal(isSlug('Kalinaw'), false);
 });

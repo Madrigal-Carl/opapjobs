@@ -74,12 +74,48 @@ class DemoAuditLogSeeder extends Seeder
                 }
             }
 
+            // Every agency's detail page opens with a history: who added it, verified it, and what its team set up.
+            $superadminId = User::role('superadmin')->value('id');
+            foreach (Agency::withTrashed()->orderBy('id')->get() as $agency) {
+                $addedBy = $agency->created_by_user_id ?? $superadminId;
+                $events[] = [
+                    'actor_user_id' => $addedBy, 'action' => 'agency.created',
+                    'subject_type' => Agency::class, 'subject_id' => $agency->id,
+                    'changes' => ['changed' => ['agency_name', 'slug', 'pathway', 'dmw_license_number']],
+                    'created_at' => $agency->created_at,
+                ];
+                if ($agency->verified_at !== null) {
+                    $events[] = [
+                        'actor_user_id' => $addedBy, 'action' => 'agency.verified',
+                        'subject_type' => Agency::class, 'subject_id' => $agency->id,
+                        'changes' => ['before' => ['verified_at' => null], 'after' => ['verified_at' => $agency->getRawOriginal('verified_at')]],
+                        'created_at' => $agency->verified_at,
+                    ];
+                }
+                foreach (User::withTrashed()->where('agency_id', $agency->id)->get() as $member) {
+                    $events[] = [
+                        'actor_user_id' => $member->created_by_user_id ?? $addedBy, 'action' => 'account.created',
+                        'subject_type' => User::class, 'subject_id' => $member->id,
+                        'changes' => ['changed' => ['name', 'email']],
+                        'created_at' => $member->created_at,
+                    ];
+                }
+                foreach ($agency->jobPosts()->latest('created_at')->limit(5)->get() as $post) {
+                    $events[] = [
+                        'actor_user_id' => $post->posted_by_user_id, 'action' => 'job_post.created',
+                        'subject_type' => JobPost::class, 'subject_id' => $post->id,
+                        'changes' => ['status' => 'pending'],
+                        'created_at' => $post->created_at,
+                    ];
+                }
+            }
+
             foreach ($events as $index => $event) {
                 $log = AuditLog::firstOrNew([
                     'subject_type' => $event['subject_type'], 'subject_id' => $event['subject_id'],
                     'action' => $event['action'],
                 ]);
-                $log->forceFill([...$event, 'ip_address' => '192.0.2.'.($index + 1)])->save();
+                $log->forceFill([...$event, 'ip_address' => '192.0.2.'.($index % 254 + 1)])->save();
             }
         });
     }

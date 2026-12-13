@@ -32,16 +32,9 @@ import { DetailCard, DetailFact } from '@/components/dashboard/detail-card';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { FormattedText } from '@/components/formatted-text';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { SystemPage } from '@/components/system/system-page';
+import { DashboardPage } from '@/components/dashboard/page';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
-import {
-    EntitySheet,
-    SheetSaveActions,
-} from '@/components/system/entity-sheet';
-import { TextAreaField, TextField } from '@/components/system/form-text-field';
-import { LockedField } from '@/components/system/locked-field';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
     AGENCY_STATUS_LABELS,
     DISPLAY_STATUS_LABELS,
@@ -71,14 +64,18 @@ import type { JobPostDisplayStatus } from '@/types/job-post';
 import { formatJobPostSalary } from '@/lib/job-post-salary';
 import { cn } from '@/lib/utils';
 import { show as publicJob } from '@/routes/jobs';
+import { Input } from '@/components/ui/input';
+import { jobPostDialogCopy } from '@/data/system/job-post-dialog-copy';
+import { ModalField, modalInputClasses } from '@/components/modal';
 import * as system from '@/routes/dashboard/system';
 import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
+import { edit as jobPostEdit } from '@/routes/dashboard/system/job-posts';
 import {
     PageHeaderMeta,
     PageHeaderTile,
 } from '@/components/dashboard/page-header';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { postCategoryLabel } from '@/data/system/helpers';
 import { getNameInitials } from '@/lib/name-initials';
 import { Button } from '@/components/ui/button';
@@ -98,8 +95,6 @@ import { Button } from '@/components/ui/button';
  * store, so an id that no longer resolves gets a real "not found" rather
  * than an empty page.
  */
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Display status is what the operator reads, so tones are keyed off it. */
 const POST_TONE: Record<JobPostDisplayStatus, StatusPillTone> = {
@@ -202,24 +197,6 @@ type JobPostShowProps = {
     jobPostId: string;
 };
 
-type EditDraft = {
-    jobTitle: string;
-    workLocation: string;
-    vacantPositions: string;
-    closingDate: string;
-    monthlySalaryMin: string;
-    monthlySalaryMax: string;
-    isUrgent: 'yes' | 'no';
-    contactPersonName: string;
-    contactEmail: string;
-    contactPhone: string;
-    jobDescription: string;
-    otherRequirements: string;
-    applicationInstructions: string;
-};
-
-type EditErrors = Partial<Record<keyof EditDraft, string>>;
-
 function formatDate(value: string): string {
     return new Date(value).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -309,134 +286,8 @@ function salaryFor(post: JobPostRecord): {
     });
 }
 
-function toDraft(post: JobPostRecord): EditDraft {
-    return {
-        jobTitle: post.jobTitle,
-        workLocation: post.workLocation,
-        vacantPositions: String(post.vacantPositions),
-        closingDate: post.closingDate ?? '',
-        monthlySalaryMin:
-            post.monthlySalaryMin === null ? '' : String(post.monthlySalaryMin),
-        monthlySalaryMax:
-            post.monthlySalaryMax === null ? '' : String(post.monthlySalaryMax),
-        isUrgent: post.isUrgent ? 'yes' : 'no',
-        contactPersonName: post.contactPersonName ?? '',
-        contactEmail: post.contactEmail ?? '',
-        contactPhone: post.contactPhone ?? '',
-        jobDescription: post.jobDescription,
-        otherRequirements: post.otherRequirements ?? '',
-        applicationInstructions: post.applicationInstructions ?? '',
-    };
-}
-
-function validateDraft(draft: EditDraft): EditErrors {
-    const errors: EditErrors = {};
-
-    if (draft.jobTitle.trim() === '') {
-        errors.jobTitle = 'Enter the job title.';
-    }
-
-    if (draft.workLocation.trim() === '') {
-        errors.workLocation = 'Enter the work location.';
-    }
-
-    const vacancies = Number(draft.vacantPositions);
-
-    if (
-        draft.vacantPositions.trim() === '' ||
-        !Number.isInteger(vacancies) ||
-        vacancies < 1
-    ) {
-        errors.vacantPositions =
-            'Enter a whole number of positions, at least 1.';
-    }
-
-    if (
-        draft.closingDate.trim() !== '' &&
-        !/^\d{4}-\d{2}-\d{2}$/.test(draft.closingDate.trim())
-    ) {
-        errors.closingDate =
-            'Pick a date, or leave it empty for a post that never expires.';
-    }
-
-    const minimum =
-        draft.monthlySalaryMin.trim() === ''
-            ? null
-            : Number(draft.monthlySalaryMin.trim());
-    const maximum =
-        draft.monthlySalaryMax.trim() === ''
-            ? null
-            : Number(draft.monthlySalaryMax.trim());
-
-    if (minimum !== null && (!Number.isFinite(minimum) || minimum < 0)) {
-        errors.monthlySalaryMin = 'Enter a number, or leave it empty.';
-    }
-
-    if (maximum !== null && (!Number.isFinite(maximum) || maximum < 0)) {
-        errors.monthlySalaryMax = 'Enter a number, or leave it empty.';
-    }
-
-    if (
-        minimum !== null &&
-        maximum !== null &&
-        Number.isFinite(minimum) &&
-        Number.isFinite(maximum) &&
-        maximum < minimum
-    ) {
-        errors.monthlySalaryMax =
-            'The upper bound cannot be below the lower one.';
-    }
-
-    if (
-        draft.contactEmail.trim() !== '' &&
-        !EMAIL_PATTERN.test(draft.contactEmail.trim())
-    ) {
-        errors.contactEmail = 'Enter a valid email address, or leave it empty.';
-    }
-
-    if (draft.jobDescription.trim() === '') {
-        errors.jobDescription = 'Enter the job description.';
-    }
-
-    // Rich text in this app is plain text with a hard cap (§4.1 exception 1).
-    if (draft.jobDescription.length > 20_000) {
-        errors.jobDescription = 'Keep the description under 20,000 characters.';
-    }
-
-    if (draft.otherRequirements.length > 20_000) {
-        errors.otherRequirements = 'Keep this under 20,000 characters.';
-    }
-
-    if (draft.applicationInstructions.length > 20_000) {
-        errors.applicationInstructions =
-            'Keep the instructions under 20,000 characters.';
-    }
-
-    return errors;
-}
-
-/** Pairs the editable fields with their labels for the audit diff. */
-const EDIT_FIELDS: { key: keyof EditDraft; label: string }[] = [
-    { key: 'jobTitle', label: 'Job title' },
-    { key: 'workLocation', label: 'Work location' },
-    { key: 'vacantPositions', label: 'Vacant positions' },
-    { key: 'closingDate', label: 'Closing date' },
-    { key: 'monthlySalaryMin', label: 'Salary from' },
-    { key: 'monthlySalaryMax', label: 'Salary to' },
-    { key: 'isUrgent', label: 'Urgent' },
-    { key: 'contactPersonName', label: 'Contact person' },
-    { key: 'contactEmail', label: 'Contact email' },
-    { key: 'contactPhone', label: 'Contact phone' },
-    { key: 'jobDescription', label: 'Job description' },
-    { key: 'otherRequirements', label: 'Other requirements' },
-    { key: 'applicationInstructions', label: 'Application instructions' },
-];
-
 export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
     const state = useSystemState();
-    const [editOpen, setEditOpen] = useState(false);
-    const [draft, setDraft] = useState<EditDraft | null>(null);
-    const [errors, setErrors] = useState<EditErrors>({});
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [newClosingDate, setNewClosingDate] = useState('');
     const [reopenError, setReopenError] = useState<string | null>(null);
@@ -474,8 +325,8 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
         return (
             <>
                 <Head title="Job post" />
-                <SystemPage>
-                    <SystemPageHeader title="Job post not found" />
+                <DashboardPage>
+                    <PageHeader title="Job post not found" />
                     <DashboardEmptyState
                         icon={BriefcaseBusiness}
                         title="That job post is no longer in the console"
@@ -483,7 +334,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                         onReset={() => router.get(system.jobPosts().url)}
                         resetLabel="Back to job posts"
                     />
-                </SystemPage>
+                </DashboardPage>
             </>
         );
     }
@@ -502,141 +353,10 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
     const salary = salaryFor(record);
     const needsNewDateToReopen = reopeningNeedsNewDate(record);
 
-    function openEdit() {
-        if (!record) {
-            return;
-        }
-
-        setDraft(toDraft(record));
-        setErrors({});
-        setEditOpen(true);
-    }
-
-    function update(key: keyof EditDraft, value: string) {
-        setDraft((current) =>
-            current ? { ...current, [key]: value } : current,
-        );
-        setErrors((current) =>
-            current[key] === undefined
-                ? current
-                : { ...current, [key]: undefined },
-        );
-    }
-
     function requestAction(next: PendingAction) {
         setPending(next);
         setNewClosingDate('');
         setReopenError(null);
-    }
-
-    function saveEdit() {
-        if (!draft || !record) {
-            return;
-        }
-
-        const found = validateDraft(draft);
-
-        if (Object.keys(found).length > 0) {
-            setErrors(found);
-            return;
-        }
-
-        const original = toDraft(record);
-        const stamp = new Date().toISOString();
-
-        /**
-         * The draft holds form strings; Undo has to hand back the record's
-         * own values or numeric fields would be restored as text.
-         */
-        const undo: Partial<JobPostRecord> = {
-            jobTitle: record.jobTitle,
-            workLocation: record.workLocation,
-            vacantPositions: record.vacantPositions,
-            closingDate: record.closingDate,
-            monthlySalaryMin: record.monthlySalaryMin,
-            monthlySalaryMax: record.monthlySalaryMax,
-            isUrgent: record.isUrgent,
-            contactPersonName: record.contactPersonName,
-            contactEmail: record.contactEmail,
-            contactPhone: record.contactPhone,
-            jobDescription: record.jobDescription,
-            otherRequirements: record.otherRequirements,
-            applicationInstructions: record.applicationInstructions,
-            updatedAt: record.updatedAt,
-        };
-        const changes = EDIT_FIELDS.filter(
-            (field) => draft[field.key] !== original[field.key],
-        ).map((field) => ({
-            field: field.label,
-            from: original[field.key],
-            to: draft[field.key],
-        }));
-
-        if (changes.length === 0) {
-            setEditOpen(false);
-            return;
-        }
-
-        const patch: Partial<JobPostRecord> = {
-            jobTitle: draft.jobTitle.trim(),
-            workLocation: draft.workLocation.trim(),
-            vacantPositions: Number(draft.vacantPositions.trim()),
-            closingDate:
-                draft.closingDate.trim() === ''
-                    ? null
-                    : draft.closingDate.trim(),
-            monthlySalaryMin:
-                draft.monthlySalaryMin.trim() === ''
-                    ? null
-                    : Number(draft.monthlySalaryMin.trim()),
-            monthlySalaryMax:
-                draft.monthlySalaryMax.trim() === ''
-                    ? null
-                    : Number(draft.monthlySalaryMax.trim()),
-            isUrgent: draft.isUrgent === 'yes',
-            contactPersonName: draft.contactPersonName.trim() || null,
-            contactEmail: draft.contactEmail.trim() || null,
-            contactPhone: draft.contactPhone.trim() || null,
-            jobDescription: draft.jobDescription.trim(),
-            otherRequirements: draft.otherRequirements.trim() || null,
-            applicationInstructions:
-                draft.applicationInstructions.trim() || null,
-            updatedAt: stamp,
-        };
-
-        commitSystemChange({
-            action: 'update',
-            subjectType: 'job_post',
-            subjectId: record.id,
-            subjectLabel: record.jobTitle,
-            changes,
-            apply: (current) => ({
-                ...current,
-                jobPosts: current.jobPosts.map((entry) =>
-                    entry.id === record.id ? { ...entry, ...patch } : entry,
-                ),
-            }),
-        });
-
-        toast.success(`Changes to “${record.jobTitle}” saved.`, {
-            duration: 6000,
-            action: {
-                label: 'Undo',
-                onClick: () => {
-                    updateSystemState((current) => ({
-                        ...current,
-                        jobPosts: current.jobPosts.map((entry) =>
-                            entry.id === record.id
-                                ? { ...entry, ...undo }
-                                : entry,
-                        ),
-                    }));
-                    popAuditEntry();
-                },
-            },
-        });
-
-        setEditOpen(false);
     }
 
     function confirmPending() {
@@ -760,7 +480,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
     }
 
     function pendingCopy() {
-        if (!record) {
+        if (!record || pending === null) {
             return {
                 title: 'Confirm change',
                 description: 'This job post is no longer open in the console.',
@@ -771,70 +491,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
             };
         }
 
-        const dateLine =
-            record.closingDate === null
-                ? 'It has no closing date.'
-                : `Its closing date is ${formatDate(record.closingDate)}.`;
-
-        if (pending === 'close') {
-            return {
-                title: 'Close this job post?',
-                description: `“${record.jobTitle}” stops accepting applications.`,
-                consequences: [
-                    `${applications.length} ${applications.length === 1 ? 'application stays' : 'applications stay'} attached and keep ${applications.length === 1 ? 'its stage' : 'their stages'}.`,
-                    'Applicants can no longer apply, and it leaves every active search straight away.',
-                    needsNewDateToReopen
-                        ? 'Reopening will ask for a new closing date, because the current one is in the past.'
-                        : 'You can reopen it at any time.',
-                ],
-                confirmLabel: 'Close',
-                destructive: true,
-                testId: 'confirm-job-post-close',
-            };
-        }
-
-        if (pending === 'reopen') {
-            return {
-                title: 'Reopen this job post?',
-                description: `“${record.jobTitle}” starts accepting applications again.`,
-                consequences: [
-                    `${applications.length} existing ${applications.length === 1 ? 'application keeps' : 'applications keep'} ${applications.length === 1 ? 'its stage' : 'their stages'} and history.`,
-                    needsNewDateToReopen
-                        ? `The closing date has passed, so pick a new one below — reopening without one would show the post as Expired.`
-                        : `${dateLine} It comes back as Active.`,
-                ],
-                confirmLabel: 'Reopen',
-                destructive: false,
-                testId: 'confirm-job-post-reopen',
-            };
-        }
-
-        if (pending === 'archive') {
-            return {
-                title: 'Archive this job post?',
-                description: `“${record.jobTitle}” disappears from every list straight away.`,
-                consequences: [
-                    `${applications.length} ${applications.length === 1 ? 'application stays' : 'applications stay'} attached with ${applications.length === 1 ? 'its stage' : 'their stages'} and history.`,
-                    'It accepts no new applications while it is archived.',
-                    'Restoring keeps the existing closing date, so a past date brings it back as Expired until a new date is set.',
-                ],
-                confirmLabel: 'Archive',
-                destructive: true,
-                testId: 'confirm-job-post-archive',
-            };
-        }
-
-        return {
-            title: 'Restore this job post?',
-            description: `“${record.jobTitle}” returns to every list and picker.`,
-            consequences: [
-                `It shows its ${record.vacantPositions} vacant ${record.vacantPositions === 1 ? 'position' : 'positions'} again and accepts applications.`,
-                `${dateLine} Restore never forces a new closing date, so a past one brings it back as Expired.`,
-            ],
-            confirmLabel: 'Restore',
-            destructive: false,
-            testId: 'confirm-job-post-restore',
-        };
+        return jobPostDialogCopy(pending, record, applications.length);
     }
 
     const liveApplications = applications.filter(
@@ -974,19 +631,12 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
 
     const copy = pendingCopy();
 
-    /** Nothing to save until a field actually differs from the record. */
-    const draftDirty =
-        draft !== null &&
-        EDIT_FIELDS.some(
-            (field) => draft[field.key] !== toDraft(record)[field.key],
-        );
-
     return (
         <>
             <Head title={record.jobTitle} />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     leading={
                         <PageHeaderTile>
                             <Zap className="size-8" strokeWidth={1.8} />
@@ -1064,19 +714,18 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                     </a>
                                 </Button>
                             )}
-                            <Button
-                                variant="secondary"
-                                size="md"
-                                type="button"
-                                onClick={openEdit}
-                                data-testid="button-job-post-edit"
-                            >
-                                <Pencil
-                                    className="size-4"
-                                    strokeWidth={2}
-                                    aria-hidden="true"
-                                />
-                                Edit job post
+                            <Button variant="secondary" size="md" asChild>
+                                <Link
+                                    href={jobPostEdit({ jobPost: record.id })}
+                                    data-testid="button-job-post-edit"
+                                >
+                                    <Pencil
+                                        className="size-4"
+                                        strokeWidth={2}
+                                        aria-hidden="true"
+                                    />
+                                    Edit job post
+                                </Link>
                             </Button>
                             <SystemRowMenu
                                 label="Job post actions"
@@ -1745,183 +1394,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                         </section>
                     </aside>
                 </div>
-            </SystemPage>
-
-            {draft && (
-                <EntitySheet
-                    open={editOpen}
-                    onOpenChange={setEditOpen}
-                    title="Edit job post"
-                    description="What applicants see, and when this job post stops accepting applications."
-                    size="wide"
-                    data-testid="sheet-job-post-edit"
-                    footer={
-                        <SheetSaveActions
-                            onCancel={() => setEditOpen(false)}
-                            onSave={saveEdit}
-                            saveLabel="Save changes"
-                            saveDisabled={!draftDirty}
-                            data-testid="sheet-save-job-post"
-                        />
-                    }
-                >
-                    <TextField
-                        id="edit-job-post-title"
-                        label="Job title"
-                        required
-                        value={draft.jobTitle}
-                        onChange={(value) => update('jobTitle', value)}
-                        error={errors.jobTitle}
-                        data-testid="input-edit-job-post-title"
-                    />
-                    <TextField
-                        id="edit-job-post-location"
-                        label="Work location"
-                        required
-                        value={draft.workLocation}
-                        onChange={(value) => update('workLocation', value)}
-                        error={errors.workLocation}
-                        data-testid="input-edit-job-post-location"
-                    />
-
-                    <LockedField
-                        label="Category"
-                        value={postCategoryLabel(state, record)}
-                        reason={`Locked here: a job post is filed under the ${pathway === 'seabased' ? 'Sea-based' : 'Land-based'} subcategories of its Agency, so it can only move to another category from Categories.`}
-                        data-testid="locked-job-post-category"
-                    />
-
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        <TextField
-                            id="edit-job-post-vacancies"
-                            label="Vacant positions"
-                            required
-                            inputMode="numeric"
-                            value={draft.vacantPositions}
-                            onChange={(value) =>
-                                update('vacantPositions', value)
-                            }
-                            error={errors.vacantPositions}
-                            data-testid="input-edit-job-post-vacancies"
-                        />
-                        <TextField
-                            id="edit-job-post-closing"
-                            label="Closing date"
-                            type="date"
-                            value={draft.closingDate}
-                            onChange={(value) => update('closingDate', value)}
-                            error={errors.closingDate}
-                            hint="Leave empty for a post that never expires."
-                            data-testid="input-edit-job-post-closing"
-                        />
-                    </div>
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        <TextField
-                            id="edit-job-post-salary-min"
-                            label="Salary from"
-                            inputMode="numeric"
-                            value={draft.monthlySalaryMin}
-                            onChange={(value) =>
-                                update('monthlySalaryMin', value)
-                            }
-                            error={errors.monthlySalaryMin}
-                            hint={
-                                record.salaryCurrency === null
-                                    ? 'Monthly. Leave empty for no range.'
-                                    : `Monthly, in ${record.salaryCurrency}. Leave empty for no range.`
-                            }
-                        />
-                        <TextField
-                            id="edit-job-post-salary-max"
-                            label="Salary to"
-                            inputMode="numeric"
-                            value={draft.monthlySalaryMax}
-                            onChange={(value) =>
-                                update('monthlySalaryMax', value)
-                            }
-                            error={errors.monthlySalaryMax}
-                        />
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                        <span className="text-sm font-medium text-[var(--navy)]">
-                            Urgent
-                        </span>
-                        <SegmentedControl<'yes' | 'no'>
-                            value={draft.isUrgent}
-                            onValueChange={(value) => {
-                                setDraft((current) =>
-                                    current
-                                        ? { ...current, isUrgent: value }
-                                        : current,
-                                );
-                            }}
-                            options={[
-                                { value: 'yes', label: 'Urgent' },
-                                { value: 'no', label: 'Standard' },
-                            ]}
-                            aria-label="Urgent"
-                            data-testid="segmented-edit-job-post-urgent"
-                        />
-                    </div>
-
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        <TextField
-                            id="edit-job-post-contact-person"
-                            label="Contact person"
-                            value={draft.contactPersonName}
-                            onChange={(value) =>
-                                update('contactPersonName', value)
-                            }
-                        />
-                        <TextField
-                            id="edit-job-post-contact-phone"
-                            label="Contact phone"
-                            value={draft.contactPhone}
-                            onChange={(value) => update('contactPhone', value)}
-                        />
-                    </div>
-                    <TextField
-                        id="edit-job-post-contact-email"
-                        label="Contact email"
-                        type="email"
-                        value={draft.contactEmail}
-                        onChange={(value) => update('contactEmail', value)}
-                        error={errors.contactEmail}
-                    />
-                    <TextAreaField
-                        id="edit-job-post-description"
-                        label="Job description"
-                        required
-                        value={draft.jobDescription}
-                        onChange={(value) => update('jobDescription', value)}
-                        error={errors.jobDescription}
-                        maxLength={20_000}
-                        hint="Plain text."
-                        data-testid="input-edit-job-post-description"
-                    />
-                    <TextAreaField
-                        id="edit-job-post-other"
-                        label="Other requirements"
-                        value={draft.otherRequirements}
-                        onChange={(value) => update('otherRequirements', value)}
-                        error={errors.otherRequirements}
-                        maxLength={20_000}
-                        hint="Plain text. Shown as additional qualifications."
-                    />
-                    <TextAreaField
-                        id="edit-job-post-instructions"
-                        label="Application instructions"
-                        value={draft.applicationInstructions}
-                        onChange={(value) =>
-                            update('applicationInstructions', value)
-                        }
-                        error={errors.applicationInstructions}
-                        maxLength={20_000}
-                        hint="Plain text."
-                    />
-                </EntitySheet>
-            )}
+            </DashboardPage>
 
             {pending && (
                 <ConfirmDialog
@@ -1938,26 +1411,31 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                     consequences={copy.consequences}
                     confirmLabel={copy.confirmLabel}
                     destructive={copy.destructive}
+                    pause={copy.pause}
                     data-testid={copy.testId}
                     onConfirm={confirmPending}
                 >
                     {pending === 'reopen' && needsNewDateToReopen && (
-                        <div className="flex flex-col gap-2">
-                            <TextField
+                        <ModalField
+                            label="New closing date"
+                            htmlFor="reopen-closing-date"
+                            error={reopenError ?? undefined}
+                            hint="The current closing date has passed, so pick a new one."
+                        >
+                            <Input
                                 id="reopen-closing-date"
-                                label="New closing date"
-                                required
                                 type="date"
+                                required
                                 value={newClosingDate}
-                                onChange={(value) => {
-                                    setNewClosingDate(value);
+                                onChange={(event) => {
+                                    setNewClosingDate(event.target.value);
                                     setReopenError(null);
                                 }}
-                                error={reopenError}
-                                hint="A past date would show the post as Expired straight away."
+                                aria-invalid={reopenError ? true : undefined}
+                                className={modalInputClasses}
                                 data-testid="input-reopen-closing-date"
                             />
-                        </div>
+                        </ModalField>
                     )}
                 </ConfirmDialog>
             )}

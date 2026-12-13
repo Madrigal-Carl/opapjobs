@@ -25,7 +25,7 @@ import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { SystemPage } from '@/components/system/system-page';
+import { DashboardPage } from '@/components/dashboard/page';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { DetailCard, DetailFact } from '@/components/dashboard/detail-card';
 import { SystemTabs } from '@/components/system/system-tabs';
@@ -56,7 +56,7 @@ import {
     PageHeaderMeta,
     PageHeaderTile,
 } from '@/components/dashboard/page-header';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { ApplicantEditSheet } from '@/components/system/applicant-edit-sheet';
 import { plural } from '@/lib/format';
 import { offerUndo } from '@/data/system/helpers';
@@ -316,8 +316,8 @@ export default function SystemApplicantShow({
         return (
             <>
                 <Head title="Applicant" />
-                <SystemPage>
-                    <SystemPageHeader title="Applicant not found" />
+                <DashboardPage>
+                    <PageHeader title="Applicant not found" />
                     <DashboardEmptyState
                         icon={Users}
                         title="That applicant is no longer in the console"
@@ -325,7 +325,7 @@ export default function SystemApplicantShow({
                         onReset={() => router.get(system.applicants().url)}
                         resetLabel="Back to applicants"
                     />
-                </SystemPage>
+                </DashboardPage>
             </>
         );
     }
@@ -410,7 +410,9 @@ export default function SystemApplicantShow({
                 description: `“${account?.name ?? 'This applicant'}” disappears from the applicant directory straight away.`,
                 consequences: [
                     plural(apps, 'application') +
-                        ' stay attached to their job posts and keep the stage they already have.',
+                        (apps === 1
+                            ? ' stays attached to its job post and keeps the stage it already has.'
+                            : ' stay attached to their job posts and keep the stage they already have.'),
                     `${docs} documents stay on file while they are archived.`,
                     `${experiences.length} experience ${experiences.length === 1 ? 'entry' : 'entries'} and ${certifications.length} certifications stay attached to the profile.`,
                     'Restore them at any time.',
@@ -425,7 +427,10 @@ export default function SystemApplicantShow({
             title: 'Restore this applicant?',
             description: `“${account?.name ?? 'This applicant'}” returns to the applicant directory and every picker.`,
             consequences: [
-                plural(apps, 'application') + ' need no change of their own.',
+                plural(apps, 'application') +
+                    (apps === 1
+                        ? ' needs no change of its own.'
+                        : ' need no change of their own.'),
                 `Their ${docs} documents become visible again.`,
             ],
             confirmLabel: 'Restore',
@@ -458,8 +463,8 @@ export default function SystemApplicantShow({
         <>
             <Head title={account.name} />
 
-            <SystemPage>
-                <SystemPageHeader
+            <DashboardPage>
+                <PageHeader
                     data-testid="header-applicant"
                     leading={
                         <PageHeaderTile round>
@@ -1187,7 +1192,7 @@ export default function SystemApplicantShow({
                         </Card>
                     </div>
                 )}
-            </SystemPage>
+            </DashboardPage>
 
             {editOpen && (
                 <ApplicantEditSheet

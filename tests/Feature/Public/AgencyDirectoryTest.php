@@ -136,3 +136,14 @@ test('the keyword and country narrow the directory together and the suggestions 
             ->where('filters.country', 'qatar')
             ->where('countryOptions', ['Kuwait', 'Qatar']));
 });
+
+test('agency cards carry the uploaded logo link, or null without one', function () {
+    $withLogo = PublicCatalog::agency(Pathway::Landbased, ['agency_name' => 'Alpha Manpower', 'logo_path' => 'agencies/1/logo/mark.png']);
+    PublicCatalog::agency(Pathway::Landbased, ['agency_name' => 'Bravo Manpower']);
+
+    $this->get(route('agencies.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('agencies.items.0.name', 'Alpha Manpower')
+            ->where('agencies.items.0.logoUrl', $withLogo->fresh()->logoUrl())
+            ->where('agencies.items.1.logoUrl', null));
+});

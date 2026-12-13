@@ -11,7 +11,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { SystemPageHeader } from '@/components/system/system-page-header';
+import { PageHeader } from '@/components/dashboard/page-header';
 import { overview as overviewRoute } from '@/routes/dashboard';
 import {
     accounts,
@@ -27,7 +27,7 @@ import {
 } from '@/routes/dashboard/system/agencies';
 import type { SystemOverviewData } from '@/types/overview';
 import { DetailCard } from '@/components/dashboard/detail-card';
-import { SystemPage } from '@/components/system/system-page';
+import { DashboardPage } from '@/components/dashboard/page';
 
 const ROLE_SLICES = [
     ['applicant', 'Applicants', '#5B8DEF'],
@@ -290,8 +290,8 @@ export default function DashboardOverviewSystem({
     return (
         <>
             <Head title="Platform overview" />
-            <SystemPage className="text-[#17334B]">
-                <SystemPageHeader
+            <DashboardPage className="text-[#17334B]">
+                <PageHeader
                     title="Platform overview"
                     subtitle={`${today} · Agencies, users, job posts and applications across the whole platform.`}
                     action={{ label: 'Add agency', href: agencyCreate() }}
@@ -734,7 +734,7 @@ export default function DashboardOverviewSystem({
                         )}
                     </DetailCard>
                 </div>
-            </SystemPage>
+            </DashboardPage>
         </>
     );
 }

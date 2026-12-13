@@ -131,6 +131,7 @@ export default function Register({ passwordRules }: Props) {
                         {({ processing, errors }) => (
                             <>
                                 <Field
+                                    placeholder="Enter your full name"
                                     id="signup-full-name"
                                     label="Full name"
                                     type="text"
@@ -143,6 +144,7 @@ export default function Register({ passwordRules }: Props) {
                                 />
 
                                 <Field
+                                    placeholder="Enter your email address"
                                     id="signup-email"
                                     label="Email address"
                                     type="email"
@@ -155,6 +157,7 @@ export default function Register({ passwordRules }: Props) {
                                 />
 
                                 <PasswordField
+                                    placeholder="Create a password"
                                     id="signup-password"
                                     label="Password"
                                     name="password"
@@ -167,6 +170,7 @@ export default function Register({ passwordRules }: Props) {
                                 />
 
                                 <PasswordField
+                                    placeholder="Re-enter your password"
                                     id="signup-confirm-password"
                                     label="Confirm password"
                                     name="password_confirmation"

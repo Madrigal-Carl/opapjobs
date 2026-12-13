@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { UserX } from 'lucide-react';
+import { ModalField, modalTextareaClasses } from '@/components/modal';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
     proceed as proceedRoute,
@@ -85,27 +86,32 @@ export function RejectApplicationDialog({
         <ConfirmDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="Mark this application as not selected?"
-            description={`${applicantName} will be moved to the Not Selected stage and emailed that the agency is not proceeding. This cannot be undone.`}
+            title="Mark as not selected?"
+            description={`${applicantName} moves to Not Selected and is emailed that the agency is not proceeding. This can’t be undone.`}
             confirmLabel="Mark as not selected"
             destructive
+            icon={UserX}
+            width={540}
             busy={busy}
             onConfirm={() => onConfirm(note)}
             data-testid={`dialog-reject-application-${applicationId}`}
         >
-            <div className="flex flex-col gap-2">
-                <Label htmlFor={`reject-note-${applicationId}`}>
-                    Reason (optional)
-                </Label>
+            <ModalField
+                label="Reason"
+                htmlFor={`reject-note-${applicationId}`}
+                optional
+                hint="Only staff see this note."
+            >
                 <Textarea
                     id={`reject-note-${applicationId}`}
                     value={note}
                     maxLength={500}
                     onChange={(event) => setNote(event.target.value)}
-                    placeholder="Why was this applicant not selected? Only staff see this note."
+                    placeholder="Why was this applicant not selected?"
+                    className={modalTextareaClasses}
                     data-testid={`input-reject-note-${applicationId}`}
                 />
-            </div>
+            </ModalField>
         </ConfirmDialog>
     );
 }
