@@ -40,6 +40,30 @@ export function AgencyLogoField({
     error,
 }: AgencyLogoFieldProps) {
     const preview = useFilePreview(file);
+    // Checked here so an oversized photo gets a message instead of the server's "too large" page.
+    const [pickError, setPickError] = useState<string | undefined>();
+    const shownError = pickError ?? error;
+
+    function pick(selected: File | undefined) {
+        if (!selected) {
+            return;
+        }
+
+        if (!/^image\/(png|jpeg|webp)$/.test(selected.type)) {
+            setPickError('Choose a PNG, JPG or WebP image.');
+
+            return;
+        }
+
+        if (selected.size > 2 * 1024 * 1024) {
+            setPickError('Choose an image no larger than 2 MB.');
+
+            return;
+        }
+
+        setPickError(undefined);
+        onChange(selected);
+    }
 
     const shown = preview ?? currentUrl;
 
@@ -68,7 +92,7 @@ export function AgencyLogoField({
                 )}
                 <span className="min-w-0 flex-[1_1_220px]">
                     <b className="block text-base text-[#102A43]">
-                        {file ? file.name : 'Drop a logo here'}
+                        {file ? file.name : 'Choose a logo'}
                     </b>
                     <span className="text-sm text-[#5D7180]">
                         Square PNG, JPG or WebP, at least 256 px, up to 2 MB.
@@ -91,16 +115,17 @@ export function AgencyLogoField({
                         type="file"
                         accept="image/png,image/jpeg,image/webp"
                         className="sr-only"
-                        onChange={(event) =>
-                            onChange(event.target.files?.[0] ?? null)
-                        }
+                        onChange={(event) => {
+                            pick(event.target.files?.[0]);
+                            event.target.value = '';
+                        }}
                         data-testid="input-agency-logo"
                     />
                 </label>
             </div>
-            {error && (
+            {shownError && (
                 <p role="alert" className="text-sm font-medium text-[#C4373C]">
-                    {error}
+                    {shownError}
                 </p>
             )}
         </div>

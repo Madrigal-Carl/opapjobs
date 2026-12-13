@@ -26,7 +26,8 @@ abstract class SystemAgencyFormRequest extends FormRequest
 
         return [
             'agency_name' => ['required', 'string', 'max:160'],
-            'slug' => ['required', 'string', 'max:80', 'alpha_dash:ascii', Rule::unique('agencies', 'slug')->ignore($ignore)],
+            // Matches the public agency/{slug} route constraint, so every saved slug has a working page.
+            'slug' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('agencies', 'slug')->ignore($ignore)],
             'pathway' => ['required', Rule::enum(Pathway::class)],
             'dmw_license_number' => ['required', 'string', 'max:60', Rule::unique('agencies', 'dmw_license_number')->ignore($ignore)],
             'headquarters_city' => ['required', 'string', 'max:120'],
@@ -50,6 +51,7 @@ abstract class SystemAgencyFormRequest extends FormRequest
     {
         return [
             'slug.unique' => 'Another agency already uses this slug.',
+            'slug.regex' => 'Use lowercase letters, numbers and single hyphens, e.g. kalinaw-staffing.',
             'dmw_license_number.unique' => 'Another agency already holds this licence.',
         ];
     }

@@ -73,7 +73,7 @@ import {
     PageHeaderTile,
 } from '@/components/dashboard/page-header';
 import { SystemPageHeader } from '@/components/system/system-page-header';
-import { kebab, looksLikeUrl, withScheme } from '@/lib/format';
+import { isSlug, looksLikeUrl, slugInput, withScheme } from '@/lib/format';
 import { getNameInitials } from '@/lib/name-initials';
 
 /**
@@ -319,6 +319,9 @@ function validateDraft(draft: EditDraft): EditErrors {
 
     if (draft.slug.trim() === '') {
         errors.slug = 'Enter a slug.';
+    } else if (!isSlug(draft.slug.trim())) {
+        errors.slug =
+            'Use lowercase letters, numbers and single hyphens, e.g. kalinaw-staffing.';
     }
 
     if (draft.dmwLicenseNumber.trim() === '') {
@@ -607,6 +610,11 @@ export default function SystemAgencyShow({
 
                     setErrors(mapped);
                     setLogoError(serverErrors.logo);
+
+                    // Pathway is a toggle with no message slot of its own.
+                    if (serverErrors.pathway) {
+                        toast.error(serverErrors.pathway);
+                    }
                 },
             },
         );
@@ -1578,7 +1586,7 @@ export default function SystemAgencyShow({
                         onChange={(value) => {
                             setDraft((current) =>
                                 current
-                                    ? { ...current, slug: kebab(value) }
+                                    ? { ...current, slug: slugInput(value) }
                                     : current,
                             );
                             setErrors((current) => ({
@@ -1663,6 +1671,7 @@ export default function SystemAgencyShow({
                             value={draft.agencySize}
                             onChange={(value) => update('agencySize', value)}
                             hint="Free text."
+                            error={errors.agencySize}
                         />
                     </div>
                     <div className="grid gap-5 sm:grid-cols-2">
@@ -1679,6 +1688,7 @@ export default function SystemAgencyShow({
                             label="Public phone"
                             value={draft.publicPhone}
                             onChange={(value) => update('publicPhone', value)}
+                            error={errors.publicPhone}
                         />
                     </div>
                     <TextField
@@ -1686,6 +1696,7 @@ export default function SystemAgencyShow({
                         label="Public address"
                         value={draft.publicAddress}
                         onChange={(value) => update('publicAddress', value)}
+                        error={errors.publicAddress}
                     />
                     <div className="grid gap-5 sm:grid-cols-2">
                         <TextField

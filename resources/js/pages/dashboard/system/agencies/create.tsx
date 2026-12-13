@@ -27,7 +27,13 @@ import {
     create as agencyCreate,
     store as agencyStore,
 } from '@/routes/dashboard/system/agencies';
-import { kebab, looksLikeUrl, withScheme } from '@/lib/format';
+import {
+    isSlug,
+    kebab,
+    looksLikeUrl,
+    slugInput,
+    withScheme,
+} from '@/lib/format';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -251,6 +257,9 @@ function validate(step: number, values: AgencyDraft): DraftErrors {
 
         if (slug === '') {
             errors.slug = 'Enter a slug.';
+        } else if (!isSlug(slug)) {
+            errors.slug =
+                'Use lowercase letters, numbers and single hyphens, e.g. kalinaw-staffing.';
         }
 
         const licence = values.dmwLicenseNumber.trim();
@@ -383,12 +392,15 @@ export default function SystemAgencyCreate() {
                 'dmwLicenseNumber',
                 'headquartersCity',
                 'yearEstablished',
+                'agencySize',
             ];
         }
 
         if (which === 2) {
             return [
                 'publicEmail',
+                'publicPhone',
+                'publicAddress',
                 'facebookUrl',
                 'instagramUrl',
                 'xUrl',
@@ -469,6 +481,19 @@ export default function SystemAgencyCreate() {
 
                     setErrors(mapped);
                     setLogoError(serverErrors.logo);
+
+                    const shown = new Set<string>([
+                        ...errorsForStep(1),
+                        ...errorsForStep(2),
+                        ...errorsForStep(3),
+                    ]);
+                    const unplaced = Object.keys(mapped).find(
+                        (key) => !shown.has(key),
+                    );
+
+                    if (unplaced) {
+                        toast.error(mapped[unplaced as StringKey]);
+                    }
 
                     const firstStep = serverErrors.logo
                         ? 1
@@ -705,7 +730,9 @@ export default function SystemAgencyCreate() {
                                                     setSlugEdited(true);
                                                     setField(
                                                         'slug',
-                                                        event.target.value,
+                                                        slugInput(
+                                                            event.target.value,
+                                                        ),
                                                     );
                                                 }}
                                                 aria-invalid={
@@ -871,10 +898,12 @@ export default function SystemAgencyCreate() {
                                             label="Agency size"
                                             optional
                                             hint="Free text, as the Agency describes itself."
+                                            error={errors.agencySize}
                                         >
                                             <input
                                                 id="agency-size"
                                                 className={inputClass}
+                                                maxLength={60}
                                                 value={values.agencySize}
                                                 onChange={(event) =>
                                                     setField(
@@ -940,15 +969,25 @@ export default function SystemAgencyCreate() {
                                                 labelledBy="agency-phone-label"
                                                 testIdPrefix="agency-phone"
                                             />
+                                            {errors.publicPhone && (
+                                                <p
+                                                    role="alert"
+                                                    className="text-sm font-medium text-[#C4373C]"
+                                                >
+                                                    {errors.publicPhone}
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
                                     <Field
                                         id="agency-address"
                                         label="Public address"
+                                        error={errors.publicAddress}
                                     >
                                         <input
                                             id="agency-address"
                                             className={inputClass}
+                                            maxLength={255}
                                             value={values.publicAddress}
                                             onChange={(event) =>
                                                 setField(

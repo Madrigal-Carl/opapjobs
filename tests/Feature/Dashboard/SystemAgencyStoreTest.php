@@ -99,3 +99,10 @@ test('agency admins cannot create agencies', function () {
 
     $this->actingAs($admin)->post(route('dashboard.system.agencies.store'), newAgencyPayload())->assertForbidden();
 });
+
+test('rejects a slug the public agency page cannot serve', function (string $slug) {
+    $this->actingAs($this->superadmin)->post(route('dashboard.system.agencies.store'), newAgencyPayload(['slug' => $slug]))
+        ->assertSessionHasErrors('slug');
+
+    expect(Agency::query()->count())->toBe(0);
+})->with(['uppercase' => 'Kalinaw-Staffing', 'underscore' => 'kalinaw_staffing', 'edge hyphen' => '-kalinaw', 'double hyphen' => 'kalinaw--staffing']);
