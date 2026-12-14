@@ -113,6 +113,9 @@ export function DataTable<T>({
     ...props
 }: DataTableProps<T>) {
     const columnCount = columns.length + (renderRowActions ? 1 : 0);
+    // Keep the current rows (faded) while a filter reloads, so the table does not blink.
+    const showSkeleton = loading && data.length === 0;
+    const refreshing = loading && data.length > 0;
 
     const handleRowKeyDown = (
         event: KeyboardEvent<HTMLTableRowElement>,
@@ -197,8 +200,13 @@ export function DataTable<T>({
                         )}
                     </TableRow>
                 </TableHeader>
-                <TableBody>
-                    {loading &&
+                <TableBody
+                    className={cn(
+                        'transition-opacity',
+                        refreshing && 'pointer-events-none opacity-60',
+                    )}
+                >
+                    {showSkeleton &&
                         Array.from({ length: 5 }).map((_, index) => (
                             <TableRow key={`skeleton-${index}`}>
                                 {columns.map((column) => (
@@ -217,7 +225,7 @@ export function DataTable<T>({
                             </TableRow>
                         ))}
 
-                    {!loading &&
+                    {!showSkeleton &&
                         data.map((row) => {
                             const accent = getRowAccent?.(row) ?? undefined;
 
