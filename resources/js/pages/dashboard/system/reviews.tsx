@@ -80,7 +80,6 @@ type Filters = SystemReviewFilters;
 
 const DEFAULT_FILTERS: Filters = {
     q: null,
-    agency: null,
     rating: null,
     status: 'all',
     sort: 'newest',
@@ -567,12 +566,10 @@ function ReviewEditDialog({
 export default function SystemReviews({
     reviews,
     filters,
-    agencies,
     kpis,
 }: {
     reviews: Paginated<SystemReviewRow>;
     filters: Partial<SystemReviewFilters>;
-    agencies: { id: number; name: string }[];
     kpis?: SystemReviewKpis;
 }) {
     const actorName = usePage().props.auth.user.name;
@@ -587,7 +584,6 @@ export default function SystemReviews({
     const serverFilters = useMemo<Filters>(
         () => ({
             q: filters.q ?? null,
-            agency: filters.agency ?? null,
             rating: filters.rating ?? null,
             status: filters.status ?? 'all',
             sort: filters.sort ?? 'newest',
@@ -603,23 +599,9 @@ export default function SystemReviews({
         only: TABLE_PROPS,
     });
 
-    const { q, agency, rating, status, sort } = table.values;
+    const { q, rating, status, sort } = table.values;
     const isFiltered =
-        (q ?? '').trim() !== '' ||
-        agency !== null ||
-        rating !== null ||
-        status !== 'all';
-
-    const agencyOptions = useMemo(
-        () => [
-            { value: 'all', label: 'All Agencies' },
-            ...agencies.map((entry) => ({
-                value: String(entry.id),
-                label: entry.name,
-            })),
-        ],
-        [agencies],
-    );
+        (q ?? '').trim() !== '' || rating !== null || status !== 'all';
 
     function openPending(kind: PendingKind, review: SystemReviewRow) {
         setReason('');
@@ -910,28 +892,6 @@ export default function SystemReviews({
                                 />
                             </DataTableField>
                             <DataTableField
-                                label="Agency"
-                                htmlFor="filter-review-agency"
-                            >
-                                <DataTableSelect<string>
-                                    id="filter-review-agency"
-                                    value={
-                                        agency === null ? 'all' : String(agency)
-                                    }
-                                    onValueChange={(value) =>
-                                        table.setFilter(
-                                            'agency',
-                                            value === 'all'
-                                                ? null
-                                                : Number(value),
-                                        )
-                                    }
-                                    options={agencyOptions}
-                                    ariaLabel="Filter by Agency"
-                                    data-testid="select-review-agency"
-                                />
-                            </DataTableField>
-                            <DataTableField
                                 label="Rating"
                                 htmlFor="filter-review-rating"
                             >
@@ -1007,7 +967,7 @@ export default function SystemReviews({
                             }
                             message={
                                 isFiltered
-                                    ? 'Try a different Agency, rating or status.'
+                                    ? 'Try a different search, rating or status.'
                                     : 'Applicants’ reviews of Agencies will appear here.'
                             }
                             onReset={isFiltered ? table.reset : undefined}

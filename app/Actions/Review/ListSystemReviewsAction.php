@@ -22,10 +22,4 @@ class ListSystemReviewsAction
     {
         return $this->service->kpis();
     }
-
-    /** @return list<array{id: int, name: string}> */
-    public function agencyOptions(): array
-    {
-        return $this->service->agencyOptions();
-    }
 }

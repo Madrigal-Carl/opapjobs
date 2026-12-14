@@ -18,7 +18,6 @@ class SystemReviewIndexRequest extends FormRequest
     {
         return [
             'q' => ['nullable', 'string', 'max:100'],
-            'agency' => ['nullable', 'integer', 'min:1'],
             'rating' => ['nullable', 'integer', 'between:1,5'],
             'status' => ['nullable', Rule::in(ReviewIndexFilters::STATUSES)],
             'sort' => ['nullable', Rule::in(ReviewIndexFilters::SORTS)],

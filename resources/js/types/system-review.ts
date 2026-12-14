@@ -18,7 +18,6 @@ export type SystemReviewRow = {
 
 export type SystemReviewFilters = {
     q: string | null;
-    agency: number | null;
     rating: number | null;
     status: 'all' | 'live' | 'hidden' | 'edited' | 'archived';
     sort: 'newest' | 'oldest' | 'highest' | 'lowest';

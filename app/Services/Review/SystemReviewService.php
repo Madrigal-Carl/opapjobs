@@ -27,12 +27,6 @@ class SystemReviewService
         return $this->reviews->kpis();
     }
 
-    /** @return list<array{id: int, name: string}> */
-    public function agencyOptions(): array
-    {
-        return $this->reviews->agencyOptions();
-    }
-
     public function update(User $actor, int $id, int $rating, ?string $text, string $reason, bool $notify, string $ipAddress): AgencyReview
     {
         $review = $this->reviews->findForModeration($id);

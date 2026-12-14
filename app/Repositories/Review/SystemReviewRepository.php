@@ -2,7 +2,6 @@
 
 namespace App\Repositories\Review;
 
-use App\Models\Agency;
 use App\Models\AgencyReview;
 use App\Models\Scopes\VisibleReviewScope;
 use App\Repositories\Site\Concerns\SearchesPublicText;
@@ -78,13 +77,6 @@ class SystemReviewRepository
         $review->restore();
     }
 
-    /** @return list<array{id: int, name: string}> */
-    public function agencyOptions(): array
-    {
-        return array_values(Agency::query()->orderBy('agency_name')->get(['id', 'agency_name'])
-            ->map(fn (Agency $agency): array => ['id' => $agency->id, 'name' => $agency->agency_name])->all());
-    }
-
     /**
      * The row's agency's visible, non-archived reviews, for the hide/unhide before-and-after counts.
      *
@@ -119,10 +111,6 @@ class SystemReviewRepository
             'archived' => $query->onlyTrashed(),
             default => null,
         };
-
-        if ($filters->agency !== null) {
-            $query->where('agency_reviews.agency_id', $filters->agency);
-        }
 
         if ($filters->rating !== null) {
             $query->where('agency_reviews.rating', $filters->rating);

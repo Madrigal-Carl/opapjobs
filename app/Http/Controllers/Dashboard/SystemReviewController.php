@@ -32,7 +32,6 @@ class SystemReviewController extends Controller
                 ],
             ],
             'filters' => $filters->toArray(),
-            'agencies' => $list->agencyOptions(),
             'kpis' => Inertia::defer(fn (): array => $list->kpis()),
         ]);
     }

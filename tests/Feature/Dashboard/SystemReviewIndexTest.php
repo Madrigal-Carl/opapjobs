@@ -41,7 +41,7 @@ test('lists reviews newest first, hidden ones included, with the row fields', fu
                 'edited_at', 'edited_by', 'hidden_at', 'hidden_by', 'hidden_reason', 'reviewer', 'agency', 'agency_live']))
             ->where('reviews.data.1.id', $older->id)
             ->where('reviews.data.2.status', 'hidden')
-            ->has('agencies', 1)
+            ->missing('agencies')
             ->missing('kpis')
             ->loadDeferredProps(fn (Assert $reload) => $reload
                 ->where('kpis', ['average' => 4, 'live' => 2, 'five_star_share' => 50, 'hidden' => 1])));
@@ -82,17 +82,17 @@ test('the status filter returns only reviews in that state', function (string $s
     'all' => ['all', 'edited,hidden,live'],
 ]);
 
-test('filters by agency and rating, and sorts lowest first', function () {
-    $kept = Agency::factory()->create();
-    consoleReview($kept, ['rating' => 5]);
-    consoleReview($kept, ['rating' => 2]);
-    consoleReview(Agency::factory()->create(), ['rating' => 2]);
+test('filters by rating and sorts lowest first', function () {
+    $agency = Agency::factory()->create();
+    consoleReview($agency, ['rating' => 5]);
+    consoleReview($agency, ['rating' => 2]);
+    consoleReview(Agency::factory()->create(), ['rating' => 3]);
 
-    $this->actingAs($this->superadmin)->get(route('dashboard.system.reviews', ['agency' => $kept->id, 'rating' => 2]))
-        ->assertInertia(fn (Assert $page) => $page->where('reviews.meta.total', 1)->where('filters.agency', $kept->id)->where('filters.rating', 2));
+    $this->actingAs($this->superadmin)->get(route('dashboard.system.reviews', ['rating' => 2]))
+        ->assertInertia(fn (Assert $page) => $page->where('reviews.meta.total', 1)->where('filters.rating', 2)->missing('filters.agency'));
 
-    $this->actingAs($this->superadmin)->get(route('dashboard.system.reviews', ['agency' => $kept->id, 'sort' => 'lowest']))
-        ->assertInertia(fn (Assert $page) => $page->where('reviews.data.0.rating', 2)->where('reviews.data.1.rating', 5));
+    $this->actingAs($this->superadmin)->get(route('dashboard.system.reviews', ['sort' => 'lowest']))
+        ->assertInertia(fn (Assert $page) => $page->where('reviews.data.0.rating', 2)->where('reviews.data.2.rating', 5));
 });
 
 test('shows ten reviews per page', function () {
