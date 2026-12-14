@@ -19,7 +19,6 @@ import {
     PathwayBadge,
     PostingTypeBadge,
 } from '@/components/dashboard/badges';
-import { formatJobPostSalary } from '@/lib/job-post-salary';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
@@ -316,13 +315,13 @@ export default function SystemJobPosts({
         {
             key: 'position',
             header: 'Position',
-            width: '23%',
+            width: '22%',
             cell: (post) => (
                 <Link
                     href={jobPostShow({ jobPost: post.id })}
                     data-testid={`link-job-post-${post.id}`}
                     title={post.job_title}
-                    className="block max-w-[20rem] truncate text-sm font-bold text-[#102A43]! hover:text-[#1F6F66]!"
+                    className="block max-w-[14rem] truncate text-sm font-bold text-[#102A43]! hover:text-[#1F6F66]!"
                 >
                     {post.job_title}
                 </Link>
@@ -331,7 +330,7 @@ export default function SystemJobPosts({
         {
             key: 'agency',
             header: 'Agency',
-            width: '21%',
+            width: '26%',
             cell: (post) => {
                 const own = post.agency;
 
@@ -344,15 +343,16 @@ export default function SystemJobPosts({
                 }
 
                 return (
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
                         <Link
                             href={agencyShow({ agency: own.id })}
                             data-testid={`link-agency-${post.id}`}
-                            className="block truncate text-sm font-medium text-[var(--navy)] underline-offset-2 transition-colors hover:text-[var(--teal-ink)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none motion-reduce:transition-none"
+                            title={own.name}
+                            className="min-w-0 truncate text-sm font-medium text-[var(--navy)] underline-offset-2 transition-colors hover:text-[var(--teal-ink)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none motion-reduce:transition-none"
                         >
                             {own.name}
                         </Link>
-                        <span className="mt-1 flex items-center gap-1.5">
+                        <span className="shrink-0">
                             <PathwayBadge pathway={own.pathway} />
                         </span>
                     </div>
@@ -362,9 +362,13 @@ export default function SystemJobPosts({
         {
             key: 'job_order',
             header: 'Job order no.',
-            width: '9%',
+            width: '14%',
             cell: (post) =>
-                post.job_order_number ?? (
+                post.job_order_number ? (
+                    <span className="whitespace-nowrap">
+                        {post.job_order_number}
+                    </span>
+                ) : (
                     <span className="text-[#5D7180]">—</span>
                 ),
         },
@@ -376,29 +380,9 @@ export default function SystemJobPosts({
             cell: (post) => formatDate(post.created_at),
         },
         {
-            key: 'salary',
-            header: 'Salary',
-            width: '16%',
-            cell: (post) => {
-                const { amount, period } = formatJobPostSalary(post);
-
-                return (
-                    <>
-                        <b>{amount}</b>
-                        {period && (
-                            <span className="text-xs text-[#5D7180]">
-                                {' '}
-                                / {period}
-                            </span>
-                        )}
-                    </>
-                );
-            },
-        },
-        {
             key: 'type',
             header: 'Type',
-            width: '10%',
+            width: '11%',
             cell: (post) => (
                 <PostingTypeBadge
                     postingType={post.recruitment_type}
@@ -409,7 +393,7 @@ export default function SystemJobPosts({
         {
             key: 'status',
             header: 'Status',
-            width: '10%',
+            width: '11%',
             cell: (post) => <JobPostStatusBadge status={post.display_status} />,
         },
     ];
