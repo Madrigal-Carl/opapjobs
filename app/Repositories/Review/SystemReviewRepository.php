@@ -55,6 +55,29 @@ class SystemReviewRepository
         ];
     }
 
+    /** Any review, hidden or archived, locked for the change about to be made. */
+    public function findForModeration(int $id): AgencyReview
+    {
+        return $this->console()->withTrashed()->with(['applicant', 'agency' => fn ($agency) => $agency->withTrashed()])
+            ->lockForUpdate()->findOrFail($id);
+    }
+
+    /** @param array<string, mixed> $attributes */
+    public function save(AgencyReview $review, array $attributes): void
+    {
+        $review->forceFill($attributes)->save();
+    }
+
+    public function archive(AgencyReview $review): void
+    {
+        $review->delete();
+    }
+
+    public function restore(AgencyReview $review): void
+    {
+        $review->restore();
+    }
+
     /** @return list<array{id: int, name: string}> */
     public function agencyOptions(): array
     {

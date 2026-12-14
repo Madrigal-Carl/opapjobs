@@ -233,6 +233,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::get('applicants', [ViewController::class, 'systemApplicants'])->name('dashboard.system.applicants');
 
                     Route::get('reviews', [SystemReviewController::class, 'index'])->name('dashboard.system.reviews');
+                    Route::put('reviews/{review}', [SystemReviewController::class, 'update'])->whereNumber('review')->name('dashboard.system.reviews.update');
+                    Route::post('reviews/{review}/status', [SystemReviewController::class, 'status'])->whereNumber('review')->name('dashboard.system.reviews.status');
 
                     Route::get('categories', [ViewController::class, 'systemCategories'])->name('dashboard.system.categories');
 

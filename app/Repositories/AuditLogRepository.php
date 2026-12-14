@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Enums\ApplicationStage;
 use App\Models\Agency;
+use App\Models\AgencyReview;
 use App\Models\Application;
 use App\Models\ApplicationInterview;
 use App\Models\AuditLog;
@@ -80,6 +81,20 @@ class AuditLogRepository
             'action' => 'agency.'.$action,
             'subject_type' => Agency::class,
             'subject_id' => $agency->id,
+            'changes' => $changes,
+            'ip_address' => $ipAddress,
+            'created_at' => now(),
+        ]);
+    }
+
+    /** @param array<string, mixed> $changes */
+    public function recordReviewChange(User $actor, string $action, AgencyReview $review, array $changes = [], ?string $ipAddress = null): void
+    {
+        AuditLog::query()->create([
+            'actor_user_id' => $actor->id,
+            'action' => 'review.'.$action,
+            'subject_type' => AgencyReview::class,
+            'subject_id' => $review->id,
             'changes' => $changes,
             'ip_address' => $ipAddress,
             'created_at' => now(),
