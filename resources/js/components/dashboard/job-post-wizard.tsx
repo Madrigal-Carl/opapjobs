@@ -334,14 +334,21 @@ function StepBadge({
 }
 
 export type JobPostWizardProps = JobPostFormProps & {
-    /** Superadmin console: its own copy and agency picker, and a local save instead of the server. */
+    /** Superadmin console: its own copy and agency picker, and its own save route. */
     console?: {
         title: string;
         subtitle: string;
         backHref: string;
         backLabel: string;
         beforeSteps: ReactNode;
-        onPublish: (values: JobForm) => void;
+        /** Where to send the form, with extra fields; `null` stops the save (the page shows why). */
+        onPublish: (values: JobForm) => {
+            url: string;
+            method: 'post' | 'put';
+            data?: Record<string, unknown>;
+        } | null;
+        /** Server errors on fields outside the four steps, such as `agency_id`. */
+        onServerErrors?: (errors: Record<string, string>) => void;
     };
 };
 
@@ -400,6 +407,17 @@ export function JobPostWizard(props: JobPostWizardProps) {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [categories]);
+    // A new agency on Add means another employer list; an edit keeps its (possibly archived) employer.
+    useEffect(() => {
+        if (
+            !jobPost &&
+            form.employerId !== null &&
+            !props.employers.some((employer) => employer.id === form.employerId)
+        ) {
+            setValue('employerId', null);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [props.employers]);
     const selectedSubcategory = subCategoryOptions.find(
         (subCategory) => subCategory.id === form.subcategoryId,
     );
@@ -408,6 +426,7 @@ export function JobPostWizard(props: JobPostWizardProps) {
         form.title,
         form.subcategoryId,
         jobPost?.id,
+        props.console ? agency.id : undefined,
     );
     const previewJob = buildJobPostPreview(form, {
         agency,
@@ -573,23 +592,31 @@ export function JobPostWizard(props: JobPostWizardProps) {
     const publish = () =>
         handleSubmit(
             (values) => {
-                if (props.console) {
+                if (publishingRef.current) return;
+                const target = props.console
+                    ? props.console.onPublish(values)
+                    : {
+                          url: jobPost
+                              ? updateJobPost(jobPost.id).url
+                              : storeJobPost().url,
+                          method: jobPost
+                              ? ('put' as const)
+                              : ('post' as const),
+                      };
+                if (target === null) {
                     setReviewOpen(false);
-                    props.console.onPublish(values);
                     return;
                 }
-                if (publishingRef.current) return;
                 publishingRef.current = true;
-                router[jobPost ? 'put' : 'post'](
-                    jobPost
-                        ? updateJobPost(jobPost.id).url
-                        : storeJobPost().url,
-                    toJobPostPayload(values),
+                router[target.method](
+                    target.url,
+                    { ...toJobPostPayload(values), ...target.data },
                     {
                         preserveScroll: true,
                         preserveState: 'errors',
                         onStart: () => setPublishing(true),
                         onError: (serverErrors) => {
+                            props.console?.onServerErrors?.(serverErrors);
                             let hasFieldErrors = false;
                             for (const [key, message] of Object.entries(
                                 serverErrors,

@@ -58,6 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $isJobForm = fn (Request $request): bool => $request->routeIs(
             'dashboard.jobs.create', 'dashboard.jobs.store', 'dashboard.jobs.edit', 'dashboard.jobs.update',
             'dashboard.jobs.status', 'dashboard.jobs.archive', 'dashboard.jobs.duplicates', 'dashboard.employers.store',
+            'dashboard.system.job-posts.store', 'dashboard.system.job-posts.update', 'dashboard.system.job-posts.status',
         );
 
         $exceptions->render(function (AccountException $exception, Request $request) {

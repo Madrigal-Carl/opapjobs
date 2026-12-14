@@ -54,7 +54,7 @@ export function jobPostDisplayStatus(
 
 /** True when reopening requires a new closing date (§8.2). */
 export function reopeningNeedsNewDate(
-    post: JobPostRecord,
+    post: Pick<JobPostRecord, 'closingDate'>,
     today: Today = todayIso(),
 ): boolean {
     return post.closingDate !== null && post.closingDate < today;

@@ -33,7 +33,12 @@ class JobPostService
 
     public function create(User $user, StoreJobPostData $data): JobPost
     {
-        $agency = $this->agencies->forPosting($user);
+        return $this->createFor($user, $this->agencies->forPosting($user), $data);
+    }
+
+    /** Creates a post for the given agency; the superadmin console names the agency explicitly. */
+    public function createFor(User $user, Agency $agency, StoreJobPostData $data): JobPost
+    {
         $this->validateSelections($data, $agency);
 
         // Manpooling employers stay visible to staff; redact them in future applicant-facing responses.
@@ -84,7 +89,11 @@ class JobPostService
 
     public function update(User $user, int $id, UpdateJobPostData $data): JobPost
     {
-        $post = $this->editablePost($user, $id);
+        return $this->updatePost($user, $this->editablePost($user, $id), $data);
+    }
+
+    public function updatePost(User $user, JobPost $post, UpdateJobPostData $data): JobPost
+    {
         $this->validateSelections($data, $post->agency);
         $this->posts->update($post, $data->attributes);
         $this->posts->syncLanguages($post, $data->languages);
@@ -113,7 +122,7 @@ class JobPostService
     }
 
     /** @return array<string, mixed> */
-    private function formDataForAgency(Agency $agency): array
+    public function formDataForAgency(Agency $agency): array
     {
 
         return [

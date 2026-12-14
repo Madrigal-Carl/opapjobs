@@ -35,7 +35,7 @@ function applicationsPhrase(count: number, one: string, many: string): string {
  */
 export function jobPostDialogCopy(
     kind: JobPostDialogKind,
-    post: JobPostRecord,
+    post: Pick<JobPostRecord, 'jobTitle' | 'closingDate'>,
     applications: number,
     today: Today = todayIso(),
 ): JobPostDialogCopy {

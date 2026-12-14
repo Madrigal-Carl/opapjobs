@@ -12,6 +12,7 @@ use App\Http\Controllers\Dashboard\InterviewController;
 use App\Http\Controllers\Dashboard\JobPostController;
 use App\Http\Controllers\Dashboard\OverviewController;
 use App\Http\Controllers\Dashboard\SystemAgencyController;
+use App\Http\Controllers\Dashboard\SystemJobPostController;
 use App\Http\Controllers\RedirectController;
 use App\Http\Controllers\SavedJobPostController;
 use App\Http\Controllers\ViewController;
@@ -216,10 +217,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                     Route::get('accounts', [ViewController::class, 'systemAccounts'])->name('dashboard.system.accounts');
 
-                    Route::get('job-posts/new', [ViewController::class, 'systemJobPostsCreate'])->name('dashboard.system.job-posts.create');
-                    Route::get('job-posts/{jobPost}/edit', [ViewController::class, 'systemJobPostsEdit'])->name('dashboard.system.job-posts.edit');
-                    Route::get('job-posts/{jobPost}', [ViewController::class, 'systemJobPostsShow'])->name('dashboard.system.job-posts.show');
-                    Route::get('job-posts', [ViewController::class, 'systemJobPosts'])->name('dashboard.system.job-posts');
+                    Route::get('job-posts/new', [SystemJobPostController::class, 'create'])->name('dashboard.system.job-posts.create');
+                    Route::get('job-posts/duplicates', [SystemJobPostController::class, 'duplicates'])->name('dashboard.system.job-posts.duplicates');
+                    Route::post('job-posts', [SystemJobPostController::class, 'store'])->name('dashboard.system.job-posts.store');
+                    Route::get('job-posts/{jobPost}/edit', [SystemJobPostController::class, 'edit'])->whereNumber('jobPost')->name('dashboard.system.job-posts.edit');
+                    Route::put('job-posts/{jobPost}', [SystemJobPostController::class, 'update'])->whereNumber('jobPost')->name('dashboard.system.job-posts.update');
+                    Route::post('job-posts/{jobPost}/status', [SystemJobPostController::class, 'status'])->whereNumber('jobPost')->name('dashboard.system.job-posts.status');
+                    Route::get('job-posts/{jobPost}', [SystemJobPostController::class, 'show'])->whereNumber('jobPost')->name('dashboard.system.job-posts.show');
+                    Route::get('job-posts', [SystemJobPostController::class, 'index'])->name('dashboard.system.job-posts');
 
                     Route::get('applications', [ViewController::class, 'systemApplications'])->name('dashboard.system.applications');
 
