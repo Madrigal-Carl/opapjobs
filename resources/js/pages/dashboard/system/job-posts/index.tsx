@@ -321,9 +321,10 @@ export default function SystemJobPosts({
                 <Link
                     href={jobPostShow({ jobPost: post.id })}
                     data-testid={`link-job-post-${post.id}`}
-                    className="text-sm font-bold text-[#102A43]! hover:text-[#1F6F66]!"
+                    title={post.job_title}
+                    className="block max-w-[20rem] truncate text-sm font-bold text-[#102A43]! hover:text-[#1F6F66]!"
                 >
-                    {post.job_title} — {post.work_location}
+                    {post.job_title}
                 </Link>
             ),
         },

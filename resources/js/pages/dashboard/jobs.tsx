@@ -98,7 +98,8 @@ const jobPostColumns: Column<JobPostRow>[] = [
         cell: (post) => (
             <Link
                 href={jobShow(post.id)}
-                className="text-sm font-bold text-[#102A43]! hover:text-[#1F6F66]!"
+                title={post.job_title}
+                className="block max-w-[20rem] truncate text-sm font-bold text-[#102A43]! hover:text-[#1F6F66]!"
             >
                 {post.job_title}
             </Link>
