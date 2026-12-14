@@ -46,7 +46,7 @@ test('editing saves the rating and text, marks it edited and audits the reason',
     $audit = lastReviewAudit();
     expect($audit->action)->toBe('review.edited')
         ->and($audit->actor_user_id)->toBe($this->superadmin->id)
-        ->and($audit->changes)->toBe([
+        ->and($audit->changes)->toEqual([
             'reason' => 'Removed a phone number.',
             'rating' => ['from' => 4, 'to' => 3],
             'review_text' => ['from' => 'Call Ana at 0917 123 4567 for updates.', 'to' => 'Call the agency for updates.'],

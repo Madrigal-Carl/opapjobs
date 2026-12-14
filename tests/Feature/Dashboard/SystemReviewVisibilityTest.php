@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Pathway;
+use App\Models\Agency;
 use App\Models\AgencyReview;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -27,4 +28,14 @@ test('the superadmin agencies list ignores hidden reviews in the rating', functi
         ->assertInertia(fn (Assert $page) => $page
             ->where('agencies.data.0.rating', 5)
             ->where('agencies.data.0.reviewCount', 1));
+});
+
+test('an archived review does not block a new live one from the same applicant', function () {
+    $agency = Agency::factory()->create();
+    $applicant = User::factory()->applicant()->create();
+    AgencyReview::query()->create(['agency_id' => $agency->id, 'applicant_user_id' => $applicant->id, 'rating' => 2])->delete();
+
+    AgencyReview::query()->create(['agency_id' => $agency->id, 'applicant_user_id' => $applicant->id, 'rating' => 5]);
+
+    expect(AgencyReview::query()->withTrashed()->where('agency_id', $agency->id)->count())->toBe(2);
 });
