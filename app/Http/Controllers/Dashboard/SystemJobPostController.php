@@ -9,10 +9,12 @@ use App\Actions\JobPost\ShowSystemJobPostAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\ChangeSystemJobPostStatusRequest;
 use App\Http\Requests\Dashboard\StoreSystemJobPostRequest;
+use App\Http\Requests\Dashboard\SystemJobPostDuplicateRequest;
 use App\Http\Requests\Dashboard\SystemJobPostIndexRequest;
 use App\Http\Requests\Dashboard\UpdateJobPostRequest;
 use App\Http\Resources\SystemJobPostRowResource;
 use App\Support\Toast;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -51,6 +53,11 @@ class SystemJobPostController extends Controller
         Toast::success(__('Job post published.'));
 
         return to_route('dashboard.system.job-posts.show', $post->id);
+    }
+
+    public function duplicates(SystemJobPostDuplicateRequest $request, ShowSystemJobPostAction $action): JsonResponse
+    {
+        return response()->json(['duplicates' => $action->duplicates($request->user(), $request->agencyId(), $request->toDto())]);
     }
 
     public function show(int $jobPost, ShowSystemJobPostAction $action): Response

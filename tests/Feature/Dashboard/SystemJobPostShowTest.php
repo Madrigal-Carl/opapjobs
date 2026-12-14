@@ -134,3 +134,25 @@ test('unknown job posts return 404', function (string $method, string $route) {
     ['get', 'dashboard.system.job-posts.edit'],
     ['put', 'dashboard.system.job-posts.update'],
 ]);
+
+test('the console duplicate check looks in the chosen agency, also for a suspended agency post', function () {
+    $input = JobPostInput::for($this->agencyAdmin);
+    $post = JobPost::factory()->forPoster($this->agencyAdmin)->create(['job_title' => 'Ship Electrician', 'job_subcategory_id' => $input['job_subcategory_id']]);
+    JobPost::factory()->create(['job_title' => 'Ship Electrician', 'job_subcategory_id' => $input['job_subcategory_id']]);
+    $query = ['job_title' => ' ship  electrician ', 'job_subcategory_id' => $input['job_subcategory_id']];
+
+    $this->actingAs($this->superadmin)
+        ->getJson(route('dashboard.system.job-posts.duplicates', [...$query, 'agency_id' => $this->agency->id]))
+        ->assertOk()->assertJsonCount(1, 'duplicates')->assertJsonPath('duplicates.0.id', $post->id);
+
+    $this->agency->update(['suspended_at' => now()]);
+    $this->actingAs($this->superadmin)
+        ->getJson(route('dashboard.system.job-posts.duplicates', [...$query, 'exclude_job_post_id' => $post->id]))
+        ->assertOk()->assertJsonCount(0, 'duplicates');
+
+    $this->actingAs($this->superadmin)->getJson(route('dashboard.system.job-posts.duplicates', $query))
+        ->assertUnprocessable()->assertJsonValidationErrors('agency_id');
+    $this->actingAs($this->agencyAdmin)
+        ->getJson(route('dashboard.system.job-posts.duplicates', [...$query, 'agency_id' => $this->agency->id]))
+        ->assertForbidden();
+});

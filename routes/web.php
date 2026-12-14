@@ -218,6 +218,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::get('accounts', [ViewController::class, 'systemAccounts'])->name('dashboard.system.accounts');
 
                     Route::get('job-posts/new', [SystemJobPostController::class, 'create'])->name('dashboard.system.job-posts.create');
+                    Route::get('job-posts/duplicates', [SystemJobPostController::class, 'duplicates'])->name('dashboard.system.job-posts.duplicates');
                     Route::post('job-posts', [SystemJobPostController::class, 'store'])->name('dashboard.system.job-posts.store');
                     Route::get('job-posts/{jobPost}/edit', [SystemJobPostController::class, 'edit'])->whereNumber('jobPost')->name('dashboard.system.job-posts.edit');
                     Route::put('job-posts/{jobPost}', [SystemJobPostController::class, 'update'])->whereNumber('jobPost')->name('dashboard.system.job-posts.update');

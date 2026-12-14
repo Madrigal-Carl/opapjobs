@@ -407,6 +407,17 @@ export function JobPostWizard(props: JobPostWizardProps) {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [categories]);
+    // A new agency on Add means another employer list; an edit keeps its (possibly archived) employer.
+    useEffect(() => {
+        if (
+            !jobPost &&
+            form.employerId !== null &&
+            !props.employers.some((employer) => employer.id === form.employerId)
+        ) {
+            setValue('employerId', null);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [props.employers]);
     const selectedSubcategory = subCategoryOptions.find(
         (subCategory) => subCategory.id === form.subcategoryId,
     );
@@ -415,6 +426,7 @@ export function JobPostWizard(props: JobPostWizardProps) {
         form.title,
         form.subcategoryId,
         jobPost?.id,
+        props.console ? agency.id : undefined,
     );
     const previewJob = buildJobPostPreview(form, {
         agency,

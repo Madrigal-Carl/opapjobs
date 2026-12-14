@@ -78,6 +78,7 @@ $notPlainPages = [
     'dashboard.system.settings', // not working yet: the route renders a React page that does not exist
     'dashboard', // redirects by role: RedirectControllerTest
     'dashboard.jobs.duplicates', // JSON: JobPostDuplicatesTest
+    'dashboard.system.job-posts.duplicates', // JSON: SystemJobPostShowTest
     'dashboard.jobs.edit', // needs a record: the job post flow below
     'dashboard.jobs.show', // needs a record: the job post flow below
     'dashboard.applicants.show', // needs a record: covered by ApplicantProfileTest

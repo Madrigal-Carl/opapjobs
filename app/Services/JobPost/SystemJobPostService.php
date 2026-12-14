@@ -2,6 +2,7 @@
 
 namespace App\Services\JobPost;
 
+use App\Data\JobPost\JobPostDuplicateData;
 use App\Data\JobPost\StoreJobPostData;
 use App\Data\JobPost\UpdateJobPostData;
 use App\Enums\JobPostStatus;
@@ -13,6 +14,7 @@ use App\Repositories\JobPost\JobPostRepository;
 use App\Repositories\JobPost\SystemJobPostRepository;
 use App\Support\SystemJobPostIndexFilters;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /** Job posts of any agency, managed from the superadmin console with the agency side's own rules. */
@@ -74,6 +76,18 @@ class SystemJobPostService
                 'headquarters_city' => $post->agency->headquarters_city,
             ],
         ];
+    }
+
+    /**
+     * Possible duplicates in the agency picked on Add, or in the edited post's own agency (suspended or not).
+     *
+     * @return list<array{id: int, job_title: string, created_at: ?string, display_status: string}>
+     */
+    public function duplicates(User $actor, ?int $agencyId, JobPostDuplicateData $data): array
+    {
+        $agencyId = $data->excludeId === null ? (int) $agencyId : $this->system->find($data->excludeId)->agency_id;
+
+        return $this->posts->findDuplicates($actor, $agencyId, $data->employerId, Str::lower(Str::squish($data->title)), $data->subcategoryId, $data->excludeId);
     }
 
     /** @return array<string, mixed> */
