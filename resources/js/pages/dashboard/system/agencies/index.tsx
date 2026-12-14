@@ -17,7 +17,6 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { PathwayBadge, StatusPill } from '@/components/dashboard/badges';
-import { FilterChip } from '@/components/dashboard/filter-chip';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import type { Column } from '@/components/dashboard/data-table';
 import {
@@ -35,7 +34,6 @@ import { SeatMeter } from '@/components/system/seat-meter';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
-import { Button } from '@/components/ui/button';
 import { useServerTable } from '@/hooks/use-server-table';
 import * as system from '@/routes/dashboard/system';
 import {
@@ -55,7 +53,6 @@ import type {
     SystemAgencyKpis,
     SystemAgencyRow,
 } from '@/types/system-agency';
-import { pathwayLabel } from '@/data/system/helpers';
 
 /**
  * Agencies, all agencies in one list (§4.4).
@@ -479,47 +476,6 @@ export default function SystemAgencies({
                         data-testid="kpi-agencies-seats"
                     />
                 </KpiGrid>
-
-                {isFiltered && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        {q.trim() !== '' && (
-                            <FilterChip
-                                label="Search"
-                                value={q.trim()}
-                                onRemove={() => table.setFilter('q', null)}
-                                testId="chip-search"
-                            />
-                        )}
-                        {pathway !== 'all' && (
-                            <FilterChip
-                                label="Pathway"
-                                value={pathwayLabel(pathway)}
-                                onRemove={() =>
-                                    table.setFilter('pathway', null)
-                                }
-                                testId="chip-pathway"
-                            />
-                        )}
-                        {status !== 'all' && (
-                            <FilterChip
-                                label="Status"
-                                value={STATUS_LABELS[status]}
-                                onRemove={() =>
-                                    table.setFilter('status', 'all')
-                                }
-                                testId="chip-status"
-                            />
-                        )}
-                        <Button
-                            variant="link"
-                            size="sm"
-                            onClick={resetFilters}
-                            data-testid="button-clear-filters"
-                        >
-                            Clear all
-                        </Button>
-                    </div>
-                )}
 
                 <DataTable<SystemAgencyRow>
                     columns={columns}

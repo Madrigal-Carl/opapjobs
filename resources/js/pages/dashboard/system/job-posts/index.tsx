@@ -20,7 +20,6 @@ import {
     PostingTypeBadge,
 } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
-import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import type { Column } from '@/components/dashboard/data-table';
@@ -36,12 +35,7 @@ import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { PageHeader } from '@/components/dashboard/page-header';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
-import { Button } from '@/components/ui/button';
-import {
-    DISPLAY_STATUS_LABELS,
-    reopeningNeedsNewDate,
-    todayIso,
-} from '@/data/system/selectors';
+import { reopeningNeedsNewDate, todayIso } from '@/data/system/selectors';
 import type { JobPostDisplayStatus } from '@/types/job-post';
 import type { Pathway } from '@/types/agency';
 import { jobPostDialogCopy } from '@/data/system/job-post-dialog-copy';
@@ -53,7 +47,6 @@ import {
     status as jobPostStatus,
 } from '@/routes/dashboard/system/job-posts';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
-import { pathwayLabel } from '@/data/system/helpers';
 import { useServerTable } from '@/hooks/use-server-table';
 import type { Paginated } from '@/types/pagination';
 import type {
@@ -406,11 +399,6 @@ export default function SystemJobPosts({
               today,
           )
         : null;
-    const agencyFilterName =
-        agency === null
-            ? null
-            : (agencies.find((entry) => entry.id === agency)?.name ??
-              'Unknown Agency');
 
     const agencyOptions = [
         { value: 'all', label: 'All Agencies' },
@@ -474,55 +462,6 @@ export default function SystemJobPosts({
                         data-testid="kpi-job-posts-closed"
                     />
                 </KpiGrid>
-
-                {isFiltered && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        {q.trim() !== '' && (
-                            <FilterChip
-                                label="Search"
-                                value={q.trim()}
-                                onRemove={() => table.setFilter('q', null)}
-                                testId="chip-search"
-                            />
-                        )}
-                        {status !== 'all' && (
-                            <FilterChip
-                                label="Status"
-                                value={DISPLAY_STATUS_LABELS[status]}
-                                onRemove={() =>
-                                    table.setFilter('status', 'all')
-                                }
-                                testId="chip-status"
-                            />
-                        )}
-                        {agency !== null && agencyFilterName !== null && (
-                            <FilterChip
-                                label="Agency"
-                                value={agencyFilterName}
-                                onRemove={() => table.setFilter('agency', null)}
-                                testId="chip-agency"
-                            />
-                        )}
-                        {pathway !== 'all' && (
-                            <FilterChip
-                                label="Pathway"
-                                value={pathwayLabel(pathway)}
-                                onRemove={() =>
-                                    table.setFilter('pathway', null)
-                                }
-                                testId="chip-pathway"
-                            />
-                        )}
-                        <Button
-                            variant="link"
-                            size="sm"
-                            onClick={resetFilters}
-                            data-testid="button-clear-filters"
-                        >
-                            Clear all
-                        </Button>
-                    </div>
-                )}
 
                 <DataTable<SystemJobPostRow>
                     columns={columns}

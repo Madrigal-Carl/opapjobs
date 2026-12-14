@@ -26,6 +26,8 @@ type ConfirmDialogProps = {
     pause?: boolean;
     tone?: ModalTone;
     icon?: LucideIcon;
+    /** Icon shown before the confirm label. */
+    confirmIcon?: LucideIcon;
     width?: number;
     onConfirm: () => void;
     busy?: boolean;
@@ -52,6 +54,7 @@ export function ConfirmDialog({
     pause = false,
     tone,
     icon,
+    confirmIcon: ConfirmIcon,
     width = 520,
     onConfirm,
     busy = false,
@@ -89,6 +92,12 @@ export function ConfirmDialog({
                         onClick={onConfirm}
                         data-testid="confirm-dialog-confirm"
                     >
+                        {ConfirmIcon && !busy && (
+                            <ConfirmIcon
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                        )}
                         {confirmLabel}
                     </ModalAction>
                 </>

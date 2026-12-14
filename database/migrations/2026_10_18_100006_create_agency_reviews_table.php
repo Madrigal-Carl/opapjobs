@@ -18,6 +18,11 @@ return new class extends Migration
             $table->foreignId('applicant_user_id')->constrained('users')->restrictOnDelete();
             $table->unsignedTinyInteger('rating');
             $table->text('review_text')->nullable();
+            $table->timestamp('hidden_at')->nullable()->index();
+            $table->foreignId('hidden_by_user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('hidden_reason', 500)->nullable();
+            $table->timestamp('edited_at')->nullable();
+            $table->foreignId('edited_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->softDeletes();
             $table->timestamps();
         });

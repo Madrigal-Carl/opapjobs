@@ -186,11 +186,6 @@ class ViewController extends Controller
         ]);
     }
 
-    public function systemReviews(): Response
-    {
-        return Inertia::render('dashboard/system/reviews');
-    }
-
     public function systemCategories(): Response
     {
         return Inertia::render('dashboard/system/categories');

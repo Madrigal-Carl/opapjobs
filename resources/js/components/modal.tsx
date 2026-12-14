@@ -245,11 +245,14 @@ export function ModalAction({
 export function ModalConsequences({
     items,
     danger = false,
+    amber = false,
     caption = 'What happens',
     marker = 'dot',
 }: {
     items: string[];
     danger?: boolean;
+    /** Dot colour for non-danger lists; amber for pauses such as hiding. */
+    amber?: boolean;
     caption?: string;
     /** 'info' for "Good to know" lists, 'dot' for "What happens". */
     marker?: 'dot' | 'info';
@@ -287,7 +290,13 @@ export function ModalConsequences({
                                     cy="12"
                                     r="3"
                                     fill="none"
-                                    stroke={danger ? '#B42318' : '#1F6F66'}
+                                    stroke={
+                                        danger
+                                            ? '#B42318'
+                                            : amber
+                                              ? '#8A5308'
+                                              : '#1F6F66'
+                                    }
                                     strokeWidth="2.4"
                                 />
                             </svg>

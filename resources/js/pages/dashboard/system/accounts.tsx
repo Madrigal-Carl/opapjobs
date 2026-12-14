@@ -19,7 +19,6 @@ import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
-import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import type { Column } from '@/components/dashboard/data-table';
@@ -52,7 +51,6 @@ import { SeatMeter } from '@/components/system/seat-meter';
 import { PageHeader } from '@/components/dashboard/page-header';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFormChanges } from '@/hooks/use-form-changes';
 import {
@@ -1351,43 +1349,6 @@ export default function SystemAccounts() {
                         data-testid="kpi-accounts-agencies"
                     />
                 </KpiGrid>
-
-                {isFiltered && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        {q.trim() !== '' && (
-                            <FilterChip
-                                label="Search"
-                                value={q.trim()}
-                                onRemove={() => setQ('')}
-                                testId="chip-search"
-                            />
-                        )}
-                        {role !== 'all' && (
-                            <FilterChip
-                                label="Role"
-                                value={ROLE_LABELS[role]}
-                                onRemove={() => setRole('all')}
-                                testId="chip-role"
-                            />
-                        )}
-                        {status !== 'all' && (
-                            <FilterChip
-                                label="Status"
-                                value={ACCOUNT_STATUS_LABELS[status]}
-                                onRemove={() => setStatus('all')}
-                                testId="chip-status"
-                            />
-                        )}
-                        <Button
-                            variant="link"
-                            size="sm"
-                            onClick={resetFilters}
-                            data-testid="button-clear-filters"
-                        >
-                            Clear all
-                        </Button>
-                    </div>
-                )}
 
                 <DataTable<UserRecord>
                     columns={columns}
