@@ -15,7 +15,6 @@ import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
-import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import type { Column } from '@/components/dashboard/data-table';
@@ -48,7 +47,6 @@ import { LockedField } from '@/components/system/locked-field';
 import { PageHeader } from '@/components/dashboard/page-header';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFormChanges } from '@/hooks/use-form-changes';
 import type { SystemState } from '@/data/system/store';
@@ -1105,67 +1103,6 @@ export default function SystemApplications() {
                         data-testid="kpi-applications-archived"
                     />
                 </KpiGrid>
-
-                {isFiltered && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        {q.trim() !== '' && (
-                            <FilterChip
-                                label="Search"
-                                value={q.trim()}
-                                onRemove={() => setQ('')}
-                                testId="chip-search"
-                            />
-                        )}
-                        {stage !== 'all' && (
-                            <FilterChip
-                                label="Stage"
-                                value={APPLICATION_STAGE_LABELS[stage]}
-                                onRemove={() => setStage('all')}
-                                testId="chip-stage"
-                            />
-                        )}
-                        {agency !== 'all' && (
-                            <FilterChip
-                                label="Agency"
-                                value={
-                                    state.agencies.find(
-                                        (entry) => String(entry.id) === agency,
-                                    )?.agencyName ?? 'Unknown Agency'
-                                }
-                                onRemove={() => setAgency('all')}
-                                testId="chip-agency"
-                            />
-                        )}
-                        {jobPost !== 'all' && (
-                            <FilterChip
-                                label="Job post"
-                                value={
-                                    state.jobPosts.find(
-                                        (entry) => String(entry.id) === jobPost,
-                                    )?.jobTitle ?? 'Unknown job post'
-                                }
-                                onRemove={() => setJobPost('all')}
-                                testId="chip-job-post"
-                            />
-                        )}
-                        {status !== 'all' && (
-                            <FilterChip
-                                label="Status"
-                                value={STATUS_LABELS[status]}
-                                onRemove={() => setStatus('all')}
-                                testId="chip-status"
-                            />
-                        )}
-                        <Button
-                            variant="link"
-                            size="sm"
-                            onClick={resetFilters}
-                            data-testid="button-clear-filters"
-                        >
-                            Clear all
-                        </Button>
-                    </div>
-                )}
 
                 <DataTable<ApplicationRecord>
                     columns={columns}

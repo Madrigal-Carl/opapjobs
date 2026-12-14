@@ -13,7 +13,6 @@ import { useMemo, useState } from 'react';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
-import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import type { Column } from '@/components/dashboard/data-table';
@@ -46,7 +45,7 @@ import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import type { Pathway } from '@/types/agency';
 import { ApplicantEditSheet } from '@/components/system/applicant-edit-sheet';
 import { plural } from '@/lib/format';
-import { offerUndo, pathwayLabel } from '@/data/system/helpers';
+import { offerUndo } from '@/data/system/helpers';
 import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
 
 /**
@@ -587,51 +586,6 @@ export default function SystemApplicants() {
                         data-testid="kpi-applicants-archived"
                     />
                 </KpiGrid>
-
-                {isFiltered && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        {q.trim() !== '' && (
-                            <FilterChip
-                                label="Search"
-                                value={q.trim()}
-                                onRemove={() => setQ('')}
-                                testId="chip-search"
-                            />
-                        )}
-                        {pathway !== 'all' && (
-                            <FilterChip
-                                label="Pathway"
-                                value={pathwayLabel(pathway)}
-                                onRemove={() => setPathway('all')}
-                                testId="chip-pathway"
-                            />
-                        )}
-                        {availability !== 'all' && (
-                            <FilterChip
-                                label="Availability"
-                                value={AVAILABILITY_LABELS[availability]}
-                                onRemove={() => setAvailability('all')}
-                                testId="chip-availability"
-                            />
-                        )}
-                        {status !== 'all' && (
-                            <FilterChip
-                                label="Status"
-                                value={STATUS_LABELS[status]}
-                                onRemove={() => setStatus('all')}
-                                testId="chip-status"
-                            />
-                        )}
-                        <Button
-                            variant="link"
-                            size="sm"
-                            onClick={resetFilters}
-                            data-testid="button-clear-filters"
-                        >
-                            Clear all
-                        </Button>
-                    </div>
-                )}
 
                 <DataTable<ApplicantRow>
                     columns={columns}

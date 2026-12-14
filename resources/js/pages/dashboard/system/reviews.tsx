@@ -24,7 +24,6 @@ import {
     DataTableToolbar,
 } from '@/components/dashboard/data-table';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
-import { FilterChip } from '@/components/dashboard/filter-chip';
 import type { KpiCardProps } from '@/components/system/system-kpi-card';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
@@ -47,7 +46,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { PageHeader } from '@/components/dashboard/page-header';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
-import { Button } from '@/components/ui/button';
 import { useFormChanges } from '@/hooks/use-form-changes';
 import { agencyRating } from '@/data/system/selectors';
 import {
@@ -916,54 +914,6 @@ export default function SystemReviews() {
                         />
                     ))}
                 </KpiGrid>
-
-                {isFiltered && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        {q.trim() !== '' && (
-                            <FilterChip
-                                label="Search"
-                                value={q.trim()}
-                                onRemove={() => setQ('')}
-                                testId="chip-search"
-                            />
-                        )}
-                        {agency !== 'all' && (
-                            <FilterChip
-                                label="Agency"
-                                value={
-                                    agenciesById.get(Number(agency))
-                                        ?.agencyName ?? `Agency #${agency}`
-                                }
-                                onRemove={() => setAgency('all')}
-                                testId="chip-agency"
-                            />
-                        )}
-                        {rating !== 'all' && (
-                            <FilterChip
-                                label="Rating"
-                                value={`${rating} star${rating === '1' ? '' : 's'}`}
-                                onRemove={() => setRating('all')}
-                                testId="chip-rating"
-                            />
-                        )}
-                        {status !== 'all' && (
-                            <FilterChip
-                                label="Status"
-                                value={STATUS_LABELS[status]}
-                                onRemove={() => setStatus('all')}
-                                testId="chip-status"
-                            />
-                        )}
-                        <Button
-                            variant="link"
-                            size="sm"
-                            onClick={resetFilters}
-                            data-testid="button-clear-filters"
-                        >
-                            Clear all
-                        </Button>
-                    </div>
-                )}
 
                 <DataTable<AgencyReviewRecord>
                     columns={columns}

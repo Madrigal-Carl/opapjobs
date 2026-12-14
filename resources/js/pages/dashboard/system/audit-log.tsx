@@ -23,7 +23,6 @@ import {
 } from '@/components/dashboard/data-table';
 import type { Column } from '@/components/dashboard/data-table';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
-import { FilterChip } from '@/components/dashboard/filter-chip';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import {
@@ -771,43 +770,6 @@ export default function SystemAuditLog() {
                                     data-testid="button-refresh-audit"
                                 />
                             </DataTableToolbar>
-
-                            {isFiltered && (
-                                <div className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] px-5 py-3">
-                                    {search.trim() !== '' && (
-                                        <FilterChip
-                                            label="Search"
-                                            value={search.trim()}
-                                            onRemove={() => setSearch('')}
-                                            testId="chip-audit-search"
-                                        />
-                                    )}
-                                    {actionFilter !== 'all' && (
-                                        <FilterChip
-                                            label="Action"
-                                            value={auditActionLabel(
-                                                actionFilter,
-                                            )}
-                                            onRemove={() =>
-                                                setActionFilter('all')
-                                            }
-                                            testId="chip-audit-action"
-                                        />
-                                    )}
-                                    {subjectFilter !== 'all' && (
-                                        <FilterChip
-                                            label="Subject"
-                                            value={
-                                                SUBJECT_LABELS[subjectFilter]
-                                            }
-                                            onRemove={() =>
-                                                setSubjectFilter('all')
-                                            }
-                                            testId="chip-audit-subject"
-                                        />
-                                    )}
-                                </div>
-                            )}
                         </>
                     }
                     pagination={{
