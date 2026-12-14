@@ -5,6 +5,7 @@ namespace App\Actions\Review;
 use App\Models\AgencyReview;
 use App\Models\User;
 use App\Services\Review\SystemReviewService;
+use Illuminate\Support\Facades\DB;
 
 class UpdateSystemReviewAction
 {
@@ -12,6 +13,6 @@ class UpdateSystemReviewAction
 
     public function execute(User $actor, int $id, int $rating, ?string $text, string $reason, bool $notify, string $ipAddress): AgencyReview
     {
-        return $this->service->update($actor, $id, $rating, $text, $reason, $notify, $ipAddress);
+        return DB::transaction(fn () => $this->service->update($actor, $id, $rating, $text, $reason, $notify, $ipAddress));
     }
 }

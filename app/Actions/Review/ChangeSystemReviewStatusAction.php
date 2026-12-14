@@ -5,6 +5,7 @@ namespace App\Actions\Review;
 use App\Models\AgencyReview;
 use App\Models\User;
 use App\Services\Review\SystemReviewService;
+use Illuminate\Support\Facades\DB;
 
 class ChangeSystemReviewStatusAction
 {
@@ -12,6 +13,6 @@ class ChangeSystemReviewStatusAction
 
     public function execute(User $actor, int $id, string $action, ?string $reason, string $ipAddress): AgencyReview
     {
-        return $this->service->changeStatus($actor, $id, $action, $reason, $ipAddress);
+        return DB::transaction(fn () => $this->service->changeStatus($actor, $id, $action, $reason, $ipAddress));
     }
 }

@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\Scopes\VisibleReviewScope;
 use App\Models\User;
 use App\Notifications\ReviewEditedNotification;
+use App\Repositories\AuditLogRepository;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
@@ -153,4 +155,38 @@ test('agency staff cannot moderate reviews and a missing review is not found', f
         ->assertForbidden();
     $this->actingAs($this->superadmin)->post(route('dashboard.system.reviews.status', 999999), ['action' => 'archive'])
         ->assertNotFound();
+});
+
+test('a failed audit entry rolls the edit back', function () {
+    Notification::fake();
+    $this->mock(AuditLogRepository::class)
+        ->shouldReceive('recordReviewChange')->andThrow(new RuntimeException('audit down'));
+
+    $this->withoutExceptionHandling();
+    expect(fn () => $this->actingAs($this->superadmin)->put(route('dashboard.system.reviews.update', $this->review->id), [
+        'rating' => 2, 'review_text' => 'Changed.', 'reason' => 'Removed a phone number.', 'notify' => false,
+    ]))->toThrow(RuntimeException::class);
+
+    expect(moderatedReview($this->review->id)->rating)->toBe(4)
+        ->and(moderatedReview($this->review->id)->edited_at)->toBeNull();
+});
+
+test('a failed audit entry rolls a hide back', function () {
+    $this->mock(AuditLogRepository::class)
+        ->shouldReceive('recordReviewChange')->andThrow(new RuntimeException('audit down'));
+
+    $this->withoutExceptionHandling();
+    expect(fn () => $this->actingAs($this->superadmin)->post(route('dashboard.system.reviews.status', $this->review->id), [
+        'action' => 'hide', 'reason' => 'Names a staff member.',
+    ]))->toThrow(RuntimeException::class);
+
+    expect(moderatedReview($this->review->id)->hidden_at)->toBeNull();
+});
+
+test('the edited email is queued until the edit is saved', function () {
+    $notification = new ReviewEditedNotification($this->review, 'Removed a phone number.');
+
+    expect($notification)->toBeInstanceOf(ShouldQueue::class)
+        ->and($notification->afterCommit)->toBeTrue()
+        ->and($notification->tries)->toBe(3);
 });

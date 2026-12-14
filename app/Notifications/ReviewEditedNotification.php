@@ -4,12 +4,24 @@ namespace App\Notifications;
 
 use App\Models\AgencyReview;
 use App\Models\User;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class ReviewEditedNotification extends Notification
+class ReviewEditedNotification extends Notification implements ShouldQueue
 {
-    public function __construct(public AgencyReview $review, public string $reason) {}
+    use Queueable;
+
+    /** Retries ride out a briefly unavailable mail server. */
+    public int $tries = 3;
+
+    public int $backoff = 60;
+
+    public function __construct(public AgencyReview $review, public string $reason)
+    {
+        $this->afterCommit();
+    }
 
     /** @return array<int, string> */
     public function via(User $notifiable): array
