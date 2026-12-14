@@ -7,7 +7,14 @@ use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon|null $created_at
+ * @property Carbon|null $hidden_at
+ * @property Carbon|null $edited_at
+ * @property string|null $hidden_reason
+ */
 #[ScopedBy(VisibleReviewScope::class)]
 class AgencyReview extends Model
 {
