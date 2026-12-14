@@ -169,11 +169,6 @@ class ViewController extends Controller
         return Inertia::render('dashboard/system/accounts');
     }
 
-    public function systemJobPosts(): Response
-    {
-        return Inertia::render('dashboard/system/job-posts/index');
-    }
-
     public function systemJobPostsCreate(): Response
     {
         return Inertia::render('dashboard/system/job-posts/create');
