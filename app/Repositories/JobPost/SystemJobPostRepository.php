@@ -21,7 +21,8 @@ class SystemJobPostRepository
     /** @return LengthAwarePaginator<int, JobPost> */
     public function paginate(SystemJobPostIndexFilters $filters): LengthAwarePaginator
     {
-        $query = $this->filtered($filters)->with(['agency' => fn ($agency) => $agency->withTrashed()->select(['id', 'agency_name', 'pathway'])]);
+        $query = $this->filtered($filters)->withCount('applications')
+            ->with(['agency' => fn ($agency) => $agency->withTrashed()->select(['id', 'agency_name', 'pathway'])]);
 
         match ($filters->sort) {
             'oldest' => $query->oldest('job_posts.created_at'),
@@ -79,7 +80,8 @@ class SystemJobPostRepository
     /** @return array<string, mixed> */
     public function details(int $id): array
     {
-        $post = $this->find($id)->load(['languages', 'poster']);
+        $post = $this->find($id)->load(['languages', 'poster', 'subcategory.category']);
+        $applications = Application::query()->where('job_post_id', $post->id);
 
         return [
             ...$post->only([
@@ -100,19 +102,23 @@ class SystemJobPostRepository
             'languages' => $post->languages->map(fn (JobPostLanguage $language): array => [
                 'language' => $language->language->value, 'proficiency' => $language->proficiency->value,
             ])->all(),
-            'poster' => $post->poster === null ? null : ['id' => $post->poster->id, 'name' => $post->poster->name],
+            'category' => $post->subcategory === null ? null
+                : $post->subcategory->category?->category_name.' · '.$post->subcategory->subcategory_name,
+            'poster' => $post->poster === null ? null : ['id' => $post->poster->id, 'name' => $post->poster->name, 'email' => $post->poster->email],
             'agency' => [
                 'id' => $post->agency->id, 'name' => $post->agency->agency_name, 'pathway' => $post->agency->pathway->value,
                 'headquarters_city' => $post->agency->headquarters_city, 'suspended' => $post->agency->suspended_at !== null,
             ],
-            'stage_counts' => Application::query()->where('job_post_id', $post->id)
+            'archived_applications' => (clone $applications)->whereNotNull('applicant_archived_at')->count(),
+            'stage_counts' => (clone $applications)
                 ->selectRaw('stage, count(*) as total')->groupBy('stage')->pluck('total', 'stage')
                 ->map(fn ($total): int => (int) $total)->all(),
-            'recent_applications' => Application::query()->where('job_post_id', $post->id)->with('applicant:id,name')
+            'recent_applications' => (clone $applications)->whereNull('applicant_archived_at')->with('applicant:id,name,email')
                 ->latest('submitted_at')->latest('id')->limit(5)->get()
                 ->map(fn (Application $application): array => [
-                    'id' => $application->id, 'applicant_name' => $application->applicant?->name,
-                    'stage' => $application->stage->value, 'submitted_at' => $application->submitted_at->toISOString(),
+                    'id' => $application->id, 'applicant_user_id' => $application->applicant_user_id,
+                    'applicant_name' => $application->applicant?->name, 'applicant_email' => $application->applicant?->email,
+                    'availability' => $application->availability?->value, 'stage' => $application->stage->value, 'submitted_at' => $application->submitted_at->toISOString(),
                 ])->all(),
             'audit' => AuditLog::query()->where('subject_type', JobPost::class)->where('subject_id', $post->id)
                 ->with('actor:id,name')->latest('created_at')->latest('id')->limit(10)->get()

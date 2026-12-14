@@ -23,44 +23,36 @@ import {
     Users,
     Zap,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import type { StatusPillTone } from '@/components/dashboard/badges';
-import { StatusPill } from '@/components/dashboard/badges';
+import { StageBadge, StatusPill } from '@/components/dashboard/badges';
 
 import { DetailCard, DetailFact } from '@/components/dashboard/detail-card';
-import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { FormattedText } from '@/components/formatted-text';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import {
-    AGENCY_STATUS_LABELS,
     DISPLAY_STATUS_LABELS,
-    agencyDisplayStatus,
-    jobPostDisplayStatus,
     reopeningNeedsNewDate,
-    subcategoryPathway,
     todayIso,
 } from '@/data/system/selectors';
 import {
-    commitSystemChange,
-    popAuditEntry,
-    updateSystemState,
-    useSystemState,
-} from '@/data/system/store';
-import {
-    APPLICATION_STAGE_LABELS,
     AVAILABILITY_LABELS,
-    type ApplicationStage,
+    type Availability,
     type ContractType,
     type EducationLevel,
     type GenderRequirement,
-    type JobPostRecord,
     type RecruitmentType,
 } from '@/data/system/types';
+import {
+    APPLICATION_STAGE_LABELS,
+    type ApplicationStageValue,
+} from '@/types/dashboard-application';
 import type { JobPostDisplayStatus } from '@/types/job-post';
+import type { SystemJobPostDetails } from '@/types/system-job-post';
 import { formatJobPostSalary } from '@/lib/job-post-salary';
 import { cn } from '@/lib/utils';
 import { show as publicJob } from '@/routes/jobs';
@@ -70,13 +62,15 @@ import { ModalField, modalInputClasses } from '@/components/modal';
 import * as system from '@/routes/dashboard/system';
 import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
-import { edit as jobPostEdit } from '@/routes/dashboard/system/job-posts';
+import {
+    edit as jobPostEdit,
+    status as jobPostStatus,
+} from '@/routes/dashboard/system/job-posts';
 import {
     PageHeaderMeta,
     PageHeaderTile,
 } from '@/components/dashboard/page-header';
 import { PageHeader } from '@/components/dashboard/page-header';
-import { postCategoryLabel } from '@/data/system/helpers';
 import { getNameInitials } from '@/lib/name-initials';
 import { Button } from '@/components/ui/button';
 
@@ -91,9 +85,8 @@ import { Button } from '@/components/ui/button';
  *
  * The stored status is only ever `pending | closed | archived`; the pill
  * shows the *display* status (`active | expired | closed | archived`) that
- * applicants and agencies actually read. A refresh loses the in-memory
- * store, so an id that no longer resolves gets a real "not found" rather
- * than an empty page.
+ * applicants and agencies actually read. Data comes from
+ * `SystemJobPostController::show`; status changes post to its `status` route.
  */
 
 /** Display status is what the operator reads, so tones are keyed off it. */
@@ -129,15 +122,6 @@ const RECRUITMENT_LABELS: Record<RecruitmentType, string> = {
     manpooling: 'Manpower pooling',
 };
 
-/** Square stage tag colours from the canvas. */
-const STAGE_TAG: Record<ApplicationStage, string> = {
-    applied: 'bg-[#EEF1F3] text-[#3E5466]',
-    reviewed: 'bg-[#D9EEEB] text-[#1F6F66]',
-    interview: 'bg-[#ECE8FA] text-[#5B45B8]',
-    hired: 'bg-[#E2F3EA] text-[#1F7A4D]',
-    pending: 'bg-[#FDF5E3] text-[#A86A0C]',
-};
-
 function shortDate(value: string): string {
     return new Date(
         value.length === 10 ? `${value}T00:00:00` : value,
@@ -154,48 +138,16 @@ function timeOfDay(value: string): string {
     });
 }
 
-function auditValue(value: string | number | boolean | null): string {
-    if (value === null || value === '') {
-        return '—';
-    }
-
-    if (typeof value === 'boolean') {
-        return value ? 'Yes' : 'No';
-    }
-
-    return String(value);
-}
-
-/** "Marked urgent" for a flag switched on, otherwise "<Field> updated" / the action. */
-function changeTitle(
-    action: string,
-    change: { field: string; to: string | number | boolean | null } | undefined,
-): string {
-    if (change && typeof change.to === 'boolean') {
-        return change.to
-            ? `Marked ${change.field.toLowerCase()}`
-            : `${change.field} removed`;
-    }
-
-    const titles: Record<string, string> = {
-        close: 'Job post closed',
-        reopen: 'Job post reopened',
-        archive: 'Job post archived',
-        restore: 'Job post restored',
-    };
-
-    if (titles[action]) {
-        return titles[action];
-    }
-
-    return change ? `${change.field} updated` : sentence(action);
-}
+const AUDIT_TITLES: Record<string, string> = {
+    'job_post.created': 'Job post created',
+    'job_post.updated': 'Job post updated',
+    'job_post.closed': 'Job post closed',
+    'job_post.opened': 'Job post reopened',
+    'job_post.archived': 'Job post archived',
+    'job_post.restored': 'Job post restored',
+};
 
 type PendingAction = 'close' | 'reopen' | 'archive' | 'restore';
-
-type JobPostShowProps = {
-    jobPostId: string;
-};
 
 function formatDate(value: string): string {
     return new Date(value).toLocaleDateString('en-US', {
@@ -222,12 +174,12 @@ function daysUntil(value: string): number {
 }
 
 /** Countdown line under the closing-date KPI. */
-function closingCountdown(post: JobPostRecord): string {
-    if (post.closingDate === null) {
+function closingCountdown(post: SystemJobPostDetails): string {
+    if (post.closing_date === null) {
         return 'No closing date — never expires';
     }
 
-    const days = daysUntil(post.closingDate);
+    const days = daysUntil(post.closing_date);
 
     if (days > 1) {
         return `Closes in ${days} days`;
@@ -246,8 +198,8 @@ function closingCountdown(post: JobPostRecord): string {
         : `Date passed ${-days} days ago`;
 }
 
-function experienceLabel(post: JobPostRecord): string {
-    const { minExperienceYears: min, maxExperienceYears: max } = post;
+function experienceLabel(post: SystemJobPostDetails): string {
+    const { min_experience_years: min, max_experience_years: max } = post;
 
     if (min === null && max === null) {
         return 'No experience required';
@@ -264,94 +216,31 @@ function experienceLabel(post: JobPostRecord): string {
     return max === null ? 'No experience required' : `Up to ${max} years`;
 }
 
-/**
- * Salary through the canonical formatter. The shared helper speaks the
- * API row's snake_case strings, so the record's numbers are adapted here
- * rather than the formatter being re-written.
- */
-function salaryFor(post: JobPostRecord): {
-    amount: string;
-    period: 'mo' | null;
-} {
-    return formatJobPostSalary({
-        salary_currency: post.salaryCurrency,
-        monthly_salary_min:
-            post.monthlySalaryMin === null
-                ? null
-                : String(post.monthlySalaryMin),
-        monthly_salary_max:
-            post.monthlySalaryMax === null
-                ? null
-                : String(post.monthlySalaryMax),
-    });
-}
-
-export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
-    const state = useSystemState();
+export default function SystemJobPostShow({
+    post,
+}: {
+    post: SystemJobPostDetails;
+}) {
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [newClosingDate, setNewClosingDate] = useState('');
     const [reopenError, setReopenError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
 
-    const record = state.jobPosts.find(
-        (entry) => String(entry.id) === String(jobPostId),
-    );
-
-    const applications = useMemo(
-        () =>
-            record
-                ? state.applications.filter(
-                      (application) => application.jobPostId === record.id,
-                  )
-                : [],
-        [state, record],
-    );
-
-    /**
-     * The title only exists client-side, so the trail is set here rather
-     * than on the static `layout`, which cannot know it. Runs before the
-     * not-found branch so a stale link still reports where it came from.
-     */
     setLayoutProps({
         breadcrumbs: [
             { title: 'Job posts', href: system.jobPosts() },
-            {
-                title: record?.jobTitle ?? 'Job post not found',
-                href: '#',
-            },
+            { title: post.job_title, href: '#' },
         ],
     });
 
-    if (!record) {
-        return (
-            <>
-                <Head title="Job post" />
-                <DashboardPage>
-                    <PageHeader title="Job post not found" />
-                    <DashboardEmptyState
-                        icon={BriefcaseBusiness}
-                        title="That job post is no longer in the console"
-                        message="Demo data resets whenever the page reloads, so a link opened later will not resolve."
-                        onReset={() => router.get(system.jobPosts().url)}
-                        resetLabel="Back to job posts"
-                    />
-                </DashboardPage>
-            </>
-        );
-    }
-
-    const displayStatus = jobPostDisplayStatus(record);
-    const agency = state.agencies.find((entry) => entry.id === record.agencyId);
-    // The post's pathway comes from its subcategory's category; the
-    // Agency's single pathway is the fallback if the lookup is missing.
-    const pathway =
-        subcategoryPathway(state, record.jobSubcategoryId) ??
-        agency?.pathway ??
-        null;
-    const poster = state.accounts.find(
-        (entry) => entry.id === record.postedByUserId,
-    );
-    const salary = salaryFor(record);
-    const needsNewDateToReopen = reopeningNeedsNewDate(record);
+    const displayStatus = post.display_status;
+    const agency = post.agency;
+    const pathway = agency.pathway;
+    const poster = post.poster;
+    const salary = formatJobPostSalary(post);
+    const needsNewDateToReopen = reopeningNeedsNewDate({
+        closingDate: post.closing_date,
+    });
 
     function requestAction(next: PendingAction) {
         setPending(next);
@@ -360,13 +249,12 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
     }
 
     function confirmPending() {
-        if (!pending || !record) {
+        if (!pending) {
             return;
         }
 
-        // §8.2: reopening a post whose closing date has passed needs a new
-        // future date, or the post would come straight back as expired.
-        if (pending === 'reopen' && reopeningNeedsNewDate(record)) {
+        // Reopening a post whose closing date has passed needs a new date, or it would come straight back as expired.
+        if (pending === 'reopen' && needsNewDateToReopen) {
             const picked = newClosingDate.trim();
 
             if (picked === '' || picked < todayIso()) {
@@ -375,147 +263,66 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                 );
                 return;
             }
-
-            mutateStatus('reopen', new Date().toISOString(), picked);
-            setPending(null);
-            setNewClosingDate('');
-            setReopenError(null);
-            return;
         }
 
-        mutateStatus(pending, new Date().toISOString(), null);
-        setPending(null);
-    }
+        router.post(
+            jobPostStatus({ jobPost: post.id }).url,
+            {
+                action: pending,
+                closing_date:
+                    pending === 'reopen' && needsNewDateToReopen
+                        ? newClosingDate.trim()
+                        : null,
+            },
+            {
+                preserveScroll: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+                onSuccess: () => {
+                    setPending(null);
+                    setNewClosingDate('');
+                    setReopenError(null);
+                },
+                onError: (errors) => {
+                    if (errors.closing_date) {
+                        setReopenError(errors.closing_date);
+                        return;
+                    }
 
-    function mutateStatus(
-        verb: 'close' | 'reopen' | 'archive' | 'restore',
-        stamp: string,
-        newDate: string | null,
-    ) {
-        if (!record) {
-            return;
-        }
-
-        let patch: Partial<JobPostRecord>;
-        let original: Partial<JobPostRecord>;
-        let from: string;
-        let to: string;
-        let pastTense: string;
-
-        if (verb === 'close') {
-            patch = { status: 'closed' };
-            original = { status: record.status };
-            from = 'Pending';
-            to = 'Closed';
-            pastTense = 'closed';
-        } else if (verb === 'reopen') {
-            patch =
-                newDate === null
-                    ? { status: 'pending' }
-                    : { status: 'pending', closingDate: newDate };
-            original = {
-                status: record.status,
-                closingDate: record.closingDate,
-            };
-            from = 'Closed';
-            to = 'Pending';
-            pastTense = 'reopened';
-        } else if (verb === 'archive') {
-            patch = { status: 'archived' };
-            original = { status: record.status };
-            from = 'Pending';
-            to = 'Archived';
-            pastTense = 'archived';
-        } else {
-            patch = { status: 'pending' };
-            original = { status: record.status };
-            from = 'Archived';
-            to = 'Pending';
-            pastTense = 'restored';
-        }
-
-        const changes: { field: string; from: string | null; to: string }[] = [
-            { field: 'Status', from, to },
-        ];
-
-        if (newDate !== null) {
-            changes.push({
-                field: 'Closing date',
-                from: record.closingDate,
-                to: newDate,
-            });
-        }
-
-        commitSystemChange({
-            action: verb,
-            subjectType: 'job_post',
-            subjectId: record.id,
-            subjectLabel: record.jobTitle,
-            changes,
-            apply: (current) => ({
-                ...current,
-                jobPosts: current.jobPosts.map((entry) =>
-                    entry.id === record.id ? { ...entry, ...patch } : entry,
-                ),
-            }),
-        });
-
-        toast.success(`“${record.jobTitle}” ${pastTense}.`, {
-            duration: 6000,
-            action: {
-                label: 'Undo',
-                onClick: () => {
-                    updateSystemState((current) => ({
-                        ...current,
-                        jobPosts: current.jobPosts.map((entry) =>
-                            entry.id === record.id
-                                ? { ...entry, ...original }
-                                : entry,
-                        ),
-                    }));
-                    popAuditEntry();
+                    toast.error(
+                        errors.action ?? 'That didn’t save. Try again.',
+                    );
                 },
             },
-        });
+        );
     }
 
-    function pendingCopy() {
-        if (!record || pending === null) {
-            return {
-                title: 'Confirm change',
-                description: 'This job post is no longer open in the console.',
-                consequences: [],
-                confirmLabel: 'Confirm',
-                destructive: false,
-                testId: 'confirm-job-post',
-            };
-        }
-
-        return jobPostDialogCopy(pending, record, applications.length);
+    function pendingCopy(kind: PendingAction) {
+        return jobPostDialogCopy(
+            kind,
+            { jobTitle: post.job_title, closingDate: post.closing_date },
+            totalApplications,
+        );
     }
 
-    const liveApplications = applications.filter(
-        (application) => application.applicantArchivedAt === null,
+    const stageCount = (stage: ApplicationStageValue) =>
+        post.stage_counts[stage] ?? 0;
+    const totalApplications = Object.values(post.stage_counts).reduce<number>(
+        (sum, count) => sum + (count ?? 0),
+        0,
     );
-    const archivedApplications = applications.filter(
-        (application) => application.applicantArchivedAt !== null,
-    );
-    const interviewCount = applications.filter(
-        (application) => application.stage === 'interview',
-    ).length;
-    const hiredCount = applications.filter(
-        (application) => application.stage === 'hired',
-    ).length;
+    const interviewCount = stageCount('for_interview');
+    const hiredCount = stageCount('endorsed');
     const stillOpen = Math.max(
         0,
-        record.vacantPositions - interviewCount - hiredCount,
+        post.vacant_positions - interviewCount - hiredCount,
     );
     const daysLeft =
-        record.closingDate === null
+        post.closing_date === null
             ? 0
-            : Math.max(0, daysUntil(record.closingDate));
+            : Math.max(0, daysUntil(post.closing_date));
     const windowPct = (() => {
-        if (record.closingDate === null) {
+        if (post.closing_date === null) {
             return 0;
         }
 
@@ -523,8 +330,8 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
             return 100;
         }
 
-        const start = new Date(record.createdAt).getTime();
-        const end = new Date(`${record.closingDate}T23:59:59`).getTime();
+        const start = new Date(post.created_at).getTime();
+        const end = new Date(`${post.closing_date}T23:59:59`).getTime();
 
         return Math.min(
             100,
@@ -538,34 +345,31 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
         {
             icon: Layers,
             label: 'Category',
-            value: postCategoryLabel(state, record).replace(' / ', ' · '),
+            value: post.category ?? '—',
         },
         {
             icon: FileText,
             label: 'Contract',
-            value: CONTRACT_LABELS[record.contractType],
+            value: CONTRACT_LABELS[post.contract_type as ContractType],
         },
         {
             icon: ClipboardList,
             label: 'Recruitment',
-            value: RECRUITMENT_LABELS[record.recruitmentType],
+            value: RECRUITMENT_LABELS[post.recruitment_type as RecruitmentType],
         },
-        { icon: History, label: 'Experience', value: experienceLabel(record) },
+        { icon: History, label: 'Experience', value: experienceLabel(post) },
         {
             icon: GraduationCap,
             label: 'Education',
-            value:
-                record.educationLevel === null
-                    ? 'Not required'
-                    : EDUCATION_LABELS[record.educationLevel],
+            value: EDUCATION_LABELS[post.education_level as EducationLevel],
         },
         {
             icon: Languages,
             label: 'Languages',
             value:
-                record.languages.length === 0
+                post.languages.length === 0
                     ? 'Not required'
-                    : record.languages
+                    : post.languages
                           .map(
                               (entry) =>
                                   `${sentence(entry.language)} (${entry.proficiency.toLowerCase()})`,
@@ -575,7 +379,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
         {
             icon: UserRound,
             label: 'Gender',
-            value: GENDER_LABELS[record.genderRequirement],
+            value: GENDER_LABELS[post.gender_requirement as GenderRequirement],
         },
         {
             icon: Banknote,
@@ -586,54 +390,19 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                     : salary.amount,
         },
     ];
-    const changeLog = [
-        ...state.audit
-            .filter(
-                (entry) =>
-                    entry.subjectType === 'job_post' &&
-                    String(entry.subjectId) === String(record.id) &&
-                    entry.action !== 'create',
-            )
-            .map((entry) => {
-                const actor = state.accounts.find(
-                    (account) => account.id === entry.actorUserId,
-                );
-                const change = entry.changes[0];
+    const changeLog = post.audit.map((entry) => ({
+        id: entry.id,
+        createdAt: entry.created_at,
+        time: timeOfDay(entry.created_at),
+        title: AUDIT_TITLES[entry.action] ?? sentence(entry.action),
+        note: entry.actor_name ?? '',
+    }));
 
-                return {
-                    id: entry.id,
-                    createdAt: entry.createdAt,
-                    time: timeOfDay(entry.createdAt),
-                    title: changeTitle(entry.action, change),
-                    note: [
-                        change
-                            ? `${change.field}: ${auditValue(change.from)} → ${auditValue(change.to)}`
-                            : '',
-                        actor?.name ?? '',
-                    ]
-                        .filter(Boolean)
-                        .join(' · '),
-                };
-            }),
-        {
-            id: 'created',
-            createdAt: record.createdAt,
-            time: '',
-            title: 'Job post created',
-            note: [poster?.name, agency?.agencyName.split(' ')[0]]
-                .filter(Boolean)
-                .join(' · '),
-        },
-    ].sort(
-        (a, b) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
-
-    const copy = pendingCopy();
+    const copy = pending ? pendingCopy(pending) : null;
 
     return (
         <>
-            <Head title={record.jobTitle} />
+            <Head title={post.job_title} />
 
             <DashboardPage>
                 <PageHeader
@@ -642,7 +411,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                             <Zap className="size-8" strokeWidth={1.8} />
                         </PageHeaderTile>
                     }
-                    title={record.jobTitle}
+                    title={post.job_title}
                     badges={
                         <>
                             <StatusPill
@@ -652,7 +421,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                             >
                                 {DISPLAY_STATUS_LABELS[displayStatus]}
                             </StatusPill>
-                            {record.isUrgent && (
+                            {post.is_urgent && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-[#FCEDEC] px-2.5 py-[3px] text-xs font-bold text-[#C4373C]">
                                     <Zap
                                         className="size-3"
@@ -681,17 +450,17 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                         })}
                                         className="font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
                                     >
-                                        {agency.agencyName}
+                                        {agency.name}
                                     </Link>
                                 ) : (
                                     'Agency not found'
                                 )}
                             </PageHeaderMeta>
                             <PageHeaderMeta icon={MapPin}>
-                                {record.workLocation}
+                                {post.work_location}
                             </PageHeaderMeta>
                             <PageHeaderMeta icon={CalendarClock}>
-                                Posted {formatDate(record.createdAt)}
+                                Posted {formatDate(post.created_at)}
                                 {poster ? ` by ${poster.name}` : ''}
                             </PageHeaderMeta>
                         </>
@@ -701,7 +470,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                             {displayStatus === 'active' && (
                                 <Button asChild variant="secondary" size="md">
                                     <a
-                                        href={publicJob(record.id).url}
+                                        href={publicJob(post.id).url}
                                         target="_blank"
                                         rel="noreferrer"
                                     >
@@ -716,7 +485,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                             )}
                             <Button variant="secondary" size="md" asChild>
                                 <Link
-                                    href={jobPostEdit({ jobPost: record.id })}
+                                    href={jobPostEdit({ jobPost: post.id })}
                                     data-testid="button-job-post-edit"
                                 >
                                     <Pencil
@@ -743,7 +512,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                               },
                                           ]
                                         : [
-                                              ...(record.status === 'closed'
+                                              ...(post.status === 'closed'
                                                   ? [
                                                         {
                                                             label: 'Reopen job post',
@@ -785,7 +554,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                 <KpiGrid>
                     <KpiCard
                         label="Vacancies"
-                        value={record.vacantPositions}
+                        value={post.vacant_positions}
                         caption={
                             hiredCount === 0
                                 ? 'None filled yet'
@@ -797,8 +566,8 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                     />
                     <KpiCard
                         label="Applications"
-                        value={applications.length}
-                        caption={`${interviewCount} in interview · ${archivedApplications.length} archived`}
+                        value={totalApplications}
+                        caption={`${interviewCount} in interview · ${post.archived_applications} archived`}
                         icon={Users}
                         tone="violet"
                         data-testid="kpi-job-post-applicants"
@@ -806,15 +575,15 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                     <KpiCard
                         label={displayStatus === 'active' ? 'Closes' : 'Closed'}
                         value={
-                            record.closingDate === null
+                            post.closing_date === null
                                 ? 'None'
-                                : shortDate(record.closingDate)
+                                : shortDate(post.closing_date)
                         }
                         caption={
                             displayStatus === 'active' &&
-                            record.closingDate !== null
+                            post.closing_date !== null
                                 ? `In ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`
-                                : closingCountdown(record)
+                                : closingCountdown(post)
                         }
                         icon={CalendarClock}
                         tone="amber"
@@ -847,9 +616,9 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                             }
                         >
                             <div className="flex flex-col gap-[18px] p-5">
-                                {record.jobDescription && (
+                                {post.job_description && (
                                     <FormattedText
-                                        value={record.jobDescription}
+                                        value={post.job_description}
                                         className="text-[15px] leading-[1.65] text-[#17334B]"
                                     />
                                 )}
@@ -882,8 +651,15 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                             }
                             className="overflow-hidden"
                             aside={
+                                // shortcut: superadmin Applications still runs on demo data, so this search finds nothing real until it is connected.
                                 <Link
-                                    href={system.applications()}
+                                    href={system.applications({
+                                        query: {
+                                            q:
+                                                post.job_order_number ??
+                                                post.job_title,
+                                        },
+                                    })}
                                     className="inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
                                 >
                                     All applications
@@ -901,7 +677,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                 </span>
                                 <div
                                     role="img"
-                                    aria-label={`${record.vacantPositions} vacancies: ${interviewCount} in interview, ${stillOpen} still open`}
+                                    aria-label={`${post.vacant_positions} vacancies: ${interviewCount} in interview, ${stillOpen} still open`}
                                     className="flex h-3 flex-[1_1_240px] gap-[3px] overflow-hidden rounded"
                                 >
                                     {interviewCount > 0 && (
@@ -974,96 +750,84 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {liveApplications.map((application) => {
-                                            const applicant =
-                                                state.accounts.find(
-                                                    (account) =>
-                                                        account.id ===
-                                                        application.applicantUserId,
-                                                );
-                                            const name =
-                                                applicant?.name ??
-                                                `Applicant #${application.applicantUserId}`;
+                                        {post.recent_applications.map(
+                                            (application) => {
+                                                const name =
+                                                    application.applicant_name ??
+                                                    `Applicant #${application.applicant_user_id}`;
 
-                                            return (
-                                                <tr
-                                                    key={application.id}
-                                                    data-testid={`job-post-application-${application.id}`}
-                                                >
-                                                    <th scope="row">
-                                                        <div className="flex items-center gap-2.5">
-                                                            <span
-                                                                aria-hidden="true"
-                                                                className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-[#D9EEEB] text-xs font-bold text-[#1F6F66]"
-                                                            >
-                                                                {getNameInitials(
-                                                                    name,
-                                                                )}
-                                                            </span>
-                                                            <span className="min-w-0">
-                                                                <b className="block font-semibold text-[#102A43]">
-                                                                    {name}
-                                                                </b>
-                                                                <span className="text-xs text-[#5D7180]">
-                                                                    {applicant?.email ??
-                                                                        'No account on file'}
+                                                return (
+                                                    <tr
+                                                        key={application.id}
+                                                        data-testid={`job-post-application-${application.id}`}
+                                                    >
+                                                        <th scope="row">
+                                                            <div className="flex items-center gap-2.5">
+                                                                <span
+                                                                    aria-hidden="true"
+                                                                    className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-[#D9EEEB] text-xs font-bold text-[#1F6F66]"
+                                                                >
+                                                                    {getNameInitials(
+                                                                        name,
+                                                                    )}
                                                                 </span>
-                                                            </span>
-                                                        </div>
-                                                    </th>
-                                                    <td>
-                                                        {formatDate(
-                                                            application.submittedAt,
-                                                        )}
-                                                    </td>
-                                                    <td>
-                                                        <span
-                                                            className={cn(
-                                                                'rounded-[5px] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap',
-                                                                STAGE_TAG[
-                                                                    application
-                                                                        .stage
-                                                                ],
+                                                                <span className="min-w-0">
+                                                                    <b className="block font-semibold text-[#102A43]">
+                                                                        {name}
+                                                                    </b>
+                                                                    <span className="text-xs text-[#5D7180]">
+                                                                        {application.applicant_email ??
+                                                                            'No account on file'}
+                                                                    </span>
+                                                                </span>
+                                                            </div>
+                                                        </th>
+                                                        <td>
+                                                            {formatDate(
+                                                                application.submitted_at,
                                                             )}
-                                                        >
-                                                            {
-                                                                APPLICATION_STAGE_LABELS[
-                                                                    application
-                                                                        .stage
+                                                        </td>
+                                                        <td>
+                                                            <StageBadge
+                                                                stage={
+                                                                    APPLICATION_STAGE_LABELS[
+                                                                        application
+                                                                            .stage
+                                                                    ]
+                                                                }
+                                                            />
+                                                        </td>
+                                                        <td>
+                                                            {application.availability ===
+                                                            null ? (
+                                                                <span className="text-[#5D7180]">
+                                                                    Not given
+                                                                </span>
+                                                            ) : (
+                                                                AVAILABILITY_LABELS[
+                                                                    application.availability as Availability
                                                                 ]
-                                                            }
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        {application.availability ===
-                                                        null ? (
-                                                            <span className="text-[#5D7180]">
-                                                                Not given
-                                                            </span>
-                                                        ) : (
-                                                            AVAILABILITY_LABELS[
-                                                                application
-                                                                    .availability
-                                                            ]
-                                                        )}
-                                                    </td>
-                                                    <td className="text-right">
-                                                        <Link
-                                                            href={applicantShow(
-                                                                {
-                                                                    applicant:
-                                                                        application.applicantUserId,
-                                                                },
                                                             )}
-                                                            className="font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
-                                                        >
-                                                            View
-                                                        </Link>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                        {liveApplications.length === 0 && (
+                                                        </td>
+                                                        <td className="text-right">
+                                                            <Link
+                                                                href={applicantShow(
+                                                                    {
+                                                                        applicant:
+                                                                            application.applicant_user_id,
+                                                                    },
+                                                                )}
+                                                                className="font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
+                                                            >
+                                                                View
+                                                            </Link>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            },
+                                        )}
+                                        {post.recent_applications.length ===
+                                            0 && (
                                             <tr>
                                                 <td
                                                     colSpan={5}
@@ -1076,10 +840,10 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                     </tbody>
                                 </table>
                             </div>
-                            {archivedApplications.length > 0 && (
+                            {post.archived_applications > 0 && (
                                 <p className="border-t border-[#DBE3E5] bg-[#F9FBFB] px-5 py-3 text-[13px] text-[#5D7180]">
-                                    {archivedApplications.length} more{' '}
-                                    {archivedApplications.length === 1
+                                    {post.archived_applications} more{' '}
+                                    {post.archived_applications === 1
                                         ? 'application is'
                                         : 'applications are'}{' '}
                                     archived and hidden.
@@ -1101,7 +865,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                     )}
                                 >
                                     {displayStatus === 'active' &&
-                                    record.closingDate !== null
+                                    post.closing_date !== null
                                         ? `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`
                                         : DISPLAY_STATUS_LABELS[displayStatus]}
                                 </span>
@@ -1110,7 +874,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                             <div className="flex flex-col gap-2.5 px-5 pt-[18px] pb-5">
                                 <div
                                     role="img"
-                                    aria-label={`Posted ${shortDate(record.createdAt)}${record.closingDate ? `, closes ${shortDate(record.closingDate)}` : ''}`}
+                                    aria-label={`Posted ${shortDate(post.created_at)}${post.closing_date ? `, closes ${shortDate(post.closing_date)}` : ''}`}
                                     className="relative h-2.5 rounded-[5px] bg-[#E3E9EC]"
                                 >
                                     <span
@@ -1133,7 +897,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                 <div className="flex justify-between text-[13px] text-[#5D7180]">
                                     <span>
                                         <b className="block text-[#17334B]">
-                                            {shortDate(record.createdAt)}
+                                            {shortDate(post.created_at)}
                                         </b>
                                         Posted
                                     </span>
@@ -1147,8 +911,8 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                     )}
                                     <span className="text-right">
                                         <b className="block text-[#17334B]">
-                                            {record.closingDate
-                                                ? shortDate(record.closingDate)
+                                            {post.closing_date
+                                                ? shortDate(post.closing_date)
                                                 : 'No date'}
                                         </b>
                                         {displayStatus === 'active'
@@ -1183,23 +947,24 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                         aria-hidden="true"
                                         className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#EEF1F3] text-sm font-bold text-[#183B56]"
                                     >
-                                        {getNameInitials(agency.agencyName)}
+                                        {getNameInitials(agency.name)}
                                     </span>
                                     <span className="min-w-0">
                                         <b className="block text-[15px] font-semibold text-[#102A43]">
-                                            {agency.agencyName}
+                                            {agency.name}
                                         </b>
                                         <span className="text-[13px] text-[#5D7180]">
-                                            {agency.headquartersCity} ·{' '}
-                                            {agency.pathway === 'landbased'
-                                                ? 'Landbased'
-                                                : 'Seabased'}{' '}
-                                            ·{' '}
-                                            {
-                                                AGENCY_STATUS_LABELS[
-                                                    agencyDisplayStatus(agency)
-                                                ]
-                                            }
+                                            {[
+                                                agency.headquarters_city,
+                                                agency.pathway === 'landbased'
+                                                    ? 'Landbased'
+                                                    : 'Seabased',
+                                                agency.suspended
+                                                    ? 'Suspended'
+                                                    : 'Active',
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
                                         </span>
                                     </span>
                                 </div>
@@ -1208,7 +973,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                 <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2.5 text-sm [&_dd]:min-w-0 [&_dd]:break-words [&_dd]:text-[#17334B] [&_dt]:text-[#5D7180]">
                                     <dt>Contact</dt>
                                     <dd>
-                                        {record.contactPersonName ?? (
+                                        {post.contact_person_name ?? (
                                             <span className="text-[#5D7180]">
                                                 Not given
                                             </span>
@@ -1216,12 +981,12 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                     </dd>
                                     <dt>Email</dt>
                                     <dd>
-                                        {record.contactEmail ? (
+                                        {post.contact_email ? (
                                             <a
-                                                href={`mailto:${record.contactEmail}`}
+                                                href={`mailto:${post.contact_email}`}
                                                 className="text-[#102A43]! underline! hover:text-[#1F6F66]!"
                                             >
-                                                {record.contactEmail}
+                                                {post.contact_email}
                                             </a>
                                         ) : (
                                             <span className="text-[#5D7180]">
@@ -1231,7 +996,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                     </dd>
                                     <dt>Phone</dt>
                                     <dd>
-                                        {record.contactPhone ?? (
+                                        {post.contact_phone ?? (
                                             <span className="text-[#5D7180]">
                                                 Not given
                                             </span>
@@ -1335,13 +1100,13 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                         <div className="flex items-center gap-3 border-b border-[#EEF2F4] py-2.5">
                                             <span className="min-w-0 flex-1">
                                                 <b className="font-semibold">
-                                                    {record.status === 'closed'
+                                                    {post.status === 'closed'
                                                         ? 'Reopen job post'
                                                         : 'Close job post'}
                                                 </b>
                                                 <br />
                                                 <span className="text-[13px] text-[#5D7180]">
-                                                    {record.status === 'closed'
+                                                    {post.status === 'closed'
                                                         ? 'Takes applications again.'
                                                         : 'Stops new applications now.'}
                                                 </span>
@@ -1352,15 +1117,14 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                                                 type="button"
                                                 onClick={() =>
                                                     requestAction(
-                                                        record.status ===
-                                                            'closed'
+                                                        post.status === 'closed'
                                                             ? 'reopen'
                                                             : 'close',
                                                     )
                                                 }
                                                 data-testid="button-job-post-close"
                                             >
-                                                {record.status === 'closed'
+                                                {post.status === 'closed'
                                                     ? 'Reopen'
                                                     : 'Close'}
                                             </Button>
@@ -1396,7 +1160,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                 </div>
             </DashboardPage>
 
-            {pending && (
+            {pending && copy && (
                 <ConfirmDialog
                     open
                     onOpenChange={(open) => {
@@ -1413,6 +1177,7 @@ export default function SystemJobPostShow({ jobPostId }: JobPostShowProps) {
                     destructive={copy.destructive}
                     pause={copy.pause}
                     data-testid={copy.testId}
+                    busy={saving}
                     onConfirm={confirmPending}
                 >
                     {pending === 'reopen' && needsNewDateToReopen && (

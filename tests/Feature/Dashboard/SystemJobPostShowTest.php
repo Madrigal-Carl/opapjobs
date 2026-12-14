@@ -102,6 +102,7 @@ test('the detail page shows the post, its hiring progress, latest applications a
     $post = JobPost::factory()->forPoster($this->agencyAdmin)->neverExpires()->create(['job_title' => 'Welder']);
     Application::factory()->count(2)->create(['job_post_id' => $post->id, 'stage' => ApplicationStage::Pending]);
     Application::factory()->create(['job_post_id' => $post->id, 'stage' => ApplicationStage::Endorsed]);
+    Application::factory()->create(['job_post_id' => $post->id, 'applicant_archived_at' => now()]);
     AuditLog::query()->create([
         'actor_user_id' => $this->agencyAdmin->id, 'action' => 'job_post.created', 'subject_type' => JobPost::class,
         'subject_id' => $post->id, 'changes' => ['status' => 'pending'], 'ip_address' => '127.0.0.1', 'created_at' => now(),
@@ -114,9 +115,13 @@ test('the detail page shows the post, its hiring progress, latest applications a
             ->where('post.display_status', 'active')
             ->where('post.agency.name', 'Harbor Crewing')
             ->where('post.poster.id', $this->agencyAdmin->id)
-            ->where('post.stage_counts.pending', 2)
+            ->where('post.category', $post->subcategory->category->category_name.' · '.$post->subcategory->subcategory_name)
+            ->where('post.poster.email', $this->agencyAdmin->email)
             ->where('post.stage_counts.endorsed', 1)
+            ->where('post.archived_applications', 1)
             ->has('post.recent_applications', 3)
+            ->has('post.recent_applications.0', fn (Assert $row) => $row
+                ->hasAll(['id', 'applicant_user_id', 'applicant_name', 'applicant_email', 'availability', 'stage', 'submitted_at']))
             ->has('post.audit', 1)
             ->where('post.audit.0.action', 'job_post.created'));
 });

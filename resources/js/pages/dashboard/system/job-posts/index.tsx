@@ -7,7 +7,6 @@ import {
     CalendarX2,
     CircleCheck,
     CircleX,
-    Clock,
     Eye,
     Pencil,
     RotateCcw,
@@ -39,25 +38,11 @@ import { PageHeader } from '@/components/dashboard/page-header';
 import type { SystemRowAction } from '@/components/system/system-row-menu';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { Button } from '@/components/ui/button';
-import type { SystemState } from '@/data/system/store';
-import {
-    commitSystemChange,
-    popAuditEntry,
-    updateSystemState,
-    useSystemState,
-} from '@/data/system/store';
 import {
     DISPLAY_STATUS_LABELS,
-    jobPostDisplayStatus,
     reopeningNeedsNewDate,
     todayIso,
-    visibleAgencies,
 } from '@/data/system/selectors';
-import type {
-    AgencyRecord,
-    AuditChange,
-    JobPostRecord,
-} from '@/data/system/types';
 import type { JobPostDisplayStatus } from '@/types/job-post';
 import type { Pathway } from '@/types/agency';
 import { jobPostDialogCopy } from '@/data/system/job-post-dialog-copy';
@@ -66,10 +51,17 @@ import {
     create as jobPostCreate,
     edit as jobPostEdit,
     show as jobPostShow,
+    status as jobPostStatus,
 } from '@/routes/dashboard/system/job-posts';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
 import { pathwayLabel } from '@/data/system/helpers';
-import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
+import { useServerTable } from '@/hooks/use-server-table';
+import type { Paginated } from '@/types/pagination';
+import type {
+    SystemJobPostFilters,
+    SystemJobPostKpis,
+    SystemJobPostRow,
+} from '@/types/system-job-post';
 
 /**
  * Job posts, every post on the platform in one list (§8.2).
@@ -78,8 +70,8 @@ import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
  * work location, status/Agency/pathway filters, a sort, and a
  * row menu offering only the reversible verbs. Detail and creation live on
  * their own routes (`/job-posts/{id}` and `/job-posts/new`) so they can be
- * linked to and reloaded; everything here is derived from the in-memory
- * store, so a browser refresh resets it.
+ * linked to and reloaded. Filters, sort and page live in the URL and the
+ * server does the filtering (`SystemJobPostController::index`).
  *
  * The stored status is only ever `pending | closed | archived` — `active`
  * and `expired` are derived from the closing date, so the operator always
@@ -87,11 +79,25 @@ import { useResetPageOnChange, useUrlState } from '@/hooks/use-url-state';
  * post, archived included.
  */
 
-const PER_PAGE = 10;
-
 type StatusFilter = 'all' | JobPostDisplayStatus;
 type PathwayFilter = 'all' | Pathway;
-type SortKey = 'newest' | 'oldest' | 'closing' | 'title';
+type SortKey = SystemJobPostFilters['sort'];
+type Filters = {
+    q: string | null;
+    status: StatusFilter;
+    agency: number | null;
+    pathway: Pathway | null;
+    sort: SortKey;
+};
+
+const DEFAULT_FILTERS: Filters = {
+    q: null,
+    status: 'all',
+    agency: null,
+    pathway: null,
+    sort: 'newest',
+};
+const TABLE_PROPS = ['posts', 'filters'];
 
 const RECRUITMENT_TYPE_LABELS = {
     joborder: 'Job order',
@@ -142,198 +148,72 @@ function formatDate(value: string): string {
     );
 }
 
-/** Adds whole days to a `YYYY-MM-DD` string, staying in UTC. */
-function addDays(iso: string, days: number): string {
-    const date = new Date(`${iso}T00:00:00.000Z`);
-    date.setUTCDate(date.getUTCDate() + days);
-
-    return date.toISOString().slice(0, 10);
-}
-
-/**
- * An open post closing within the next seven days (inclusive). Only a
- * `pending` post can be "closing soon" — closed and archived posts are not
- * accepting applications whatever their date says.
- */
-function isClosingSoon(post: JobPostRecord, today: string): boolean {
-    return (
-        post.status === 'pending' &&
-        post.closingDate !== null &&
-        post.closingDate >= today &&
-        post.closingDate <= addDays(today, 7)
-    );
-}
-
-function agencyOf(
-    state: SystemState,
-    post: JobPostRecord,
-): AgencyRecord | undefined {
-    return state.agencies.find((agency) => agency.id === post.agencyId);
-}
-
-/** Applications already submitted to one job post. */
-function applicationsOn(state: SystemState, jobPostId: number): number {
-    return state.applications.filter(
-        (application) => application.jobPostId === jobPostId,
-    ).length;
-}
-
 type PendingAction = {
     kind: 'close' | 'reopen' | 'archive' | 'restore';
-    post: JobPostRecord;
+    post: SystemJobPostRow;
 };
 
-/**
- * Applies a patch to one job post, writes its audit row, and offers Undo.
- *
- * Undo does not commit a second audit entry — it restores the record's own
- * field values (numbers, nulls and enums, never a string draft) and drops
- * the entry this call just wrote, so a change that was reversed within the
- * toast's window never appears to have happened.
- */
-function mutateJobPost(
-    post: JobPostRecord,
-    options: {
-        action: string;
-        changes: AuditChange[];
-        patch: Partial<JobPostRecord>;
-        undo: Partial<JobPostRecord>;
-        message: string;
-    },
-): void {
-    commitSystemChange({
-        action: options.action,
-        subjectType: 'job_post',
-        subjectId: post.id,
-        subjectLabel: post.jobTitle,
-        changes: options.changes,
-        apply: (current) => ({
-            ...current,
-            jobPosts: current.jobPosts.map((entry) =>
-                entry.id === post.id ? { ...entry, ...options.patch } : entry,
-            ),
-        }),
-    });
-
-    toast.success(options.message, {
-        duration: 6000,
-        action: {
-            label: 'Undo',
-            onClick: () => {
-                updateSystemState((current) => ({
-                    ...current,
-                    jobPosts: current.jobPosts.map((entry) =>
-                        entry.id === post.id
-                            ? { ...entry, ...options.undo }
-                            : entry,
-                    ),
-                }));
-                popAuditEntry();
-            },
-        },
-    });
+/** The two fields the shared dialog wording and date check read. */
+function dialogPost(post: SystemJobPostRow) {
+    return { jobTitle: post.job_title, closingDate: post.closing_date };
 }
 
-export default function SystemJobPosts() {
-    const state = useSystemState();
+const PAST_TENSE: Record<PendingAction['kind'], string> = {
+    close: 'closed',
+    reopen: 'reopened',
+    archive: 'archived',
+    restore: 'restored',
+};
+
+export default function SystemJobPosts({
+    posts,
+    filters,
+    agencies,
+    kpis,
+}: {
+    posts: Paginated<SystemJobPostRow>;
+    filters: Partial<SystemJobPostFilters>;
+    agencies: { id: number; name: string }[];
+    kpis?: SystemJobPostKpis;
+}) {
     const today = todayIso();
-
-    const [q, setQ] = useUrlState('q', '');
-    const [status, setStatus] = useUrlState<StatusFilter>('status', 'all');
-    const [agency, setAgency] = useUrlState('agency', 'all');
-    const [pathway, setPathway] = useUrlState<PathwayFilter>('pathway', 'all');
-    const [sort, setSort] = useUrlState<SortKey>('sort', 'newest');
-    const [page, setPage] = useUrlState('page', 1);
     const [pending, setPending] = useState<PendingAction | null>(null);
+    const [saving, setSaving] = useState(false);
 
-    useResetPageOnChange([q, status, agency, pathway, sort], setPage);
+    // Stable identity: the table re-syncs whenever this object changes.
+    const serverFilters = useMemo<Filters>(
+        () => ({
+            q: filters.q ?? null,
+            status: filters.status ?? 'all',
+            agency: filters.agency ?? null,
+            pathway: filters.pathway ?? null,
+            sort: filters.sort ?? 'newest',
+        }),
+        [filters],
+    );
 
-    const rows = useMemo(() => {
-        const needle = q.trim().toLowerCase();
+    const table = useServerTable<Filters>({
+        url: system.jobPosts().url,
+        filters: serverFilters,
+        page: posts.meta?.current_page ?? 1,
+        defaults: DEFAULT_FILTERS,
+        only: TABLE_PROPS,
+    });
 
-        const filtered = state.jobPosts.filter((post) => {
-            const displayStatus = jobPostDisplayStatus(post, today);
-
-            if (status !== 'all' && displayStatus !== status) {
-                return false;
-            }
-
-            if (agency !== 'all' && String(post.agencyId) !== agency) {
-                return false;
-            }
-
-            if (pathway !== 'all') {
-                const own = state.agencies.find(
-                    (entry) => entry.id === post.agencyId,
-                );
-
-                if (own === undefined || own.pathway !== pathway) {
-                    return false;
-                }
-            }
-
-            if (needle === '') {
-                return true;
-            }
-
-            return [post.jobTitle, post.workLocation].some((value) =>
-                value.toLowerCase().includes(needle),
-            );
-        });
-
-        return [...filtered].sort((a, b) => {
-            if (sort === 'oldest') {
-                return a.createdAt.localeCompare(b.createdAt);
-            }
-
-            if (sort === 'title') {
-                return a.jobTitle.localeCompare(b.jobTitle);
-            }
-
-            if (sort === 'closing') {
-                const aDate = a.closingDate ?? '9999-12-31';
-                const bDate = b.closingDate ?? '9999-12-31';
-
-                return aDate.localeCompare(bDate);
-            }
-
-            return b.createdAt.localeCompare(a.createdAt);
-        });
-    }, [state, q, status, agency, pathway, sort, today]);
-
-    const stats = useMemo(() => {
-        const live = state.jobPosts.filter(
-            (post) => jobPostDisplayStatus(post, today) !== 'archived',
-        );
-
-        return {
-            total: live.length,
-            active: live.filter(
-                (post) => jobPostDisplayStatus(post, today) === 'active',
-            ).length,
-            closingSoon: live.filter((post) => isClosingSoon(post, today))
-                .length,
-            expired: live.filter(
-                (post) => jobPostDisplayStatus(post, today) === 'expired',
-            ).length,
-        };
-    }, [state, today]);
-
-    const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
-    const pageRows = rows.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+    const q = table.values.q ?? '';
+    const status = table.values.status;
+    const agency = table.values.agency;
+    const pathway: PathwayFilter = table.values.pathway ?? 'all';
+    const sort = table.values.sort;
 
     const isFiltered =
         q.trim() !== '' ||
         status !== 'all' ||
-        agency !== 'all' ||
+        agency !== null ||
         pathway !== 'all';
 
     const resetFilters = () => {
-        setQ('');
-        setStatus('all');
-        setAgency('all');
-        setPathway('all');
-        setPage(1);
+        table.reset();
     };
 
     function confirmPending() {
@@ -343,55 +223,27 @@ export default function SystemJobPosts() {
 
         const { post, kind } = pending;
 
-        if (kind === 'close') {
-            mutateJobPost(post, {
-                action: 'close',
-                changes: [{ field: 'Closed', from: false, to: true }],
-                patch: { status: 'closed' },
-                undo: { status: post.status },
-                message: `“${post.jobTitle}” closed.`,
-            });
-        } else if (kind === 'reopen') {
-            mutateJobPost(post, {
-                action: 'reopen',
-                changes: [{ field: 'Closed', from: true, to: false }],
-                patch: { status: 'pending' },
-                undo: { status: post.status },
-                message: `“${post.jobTitle}” reopened.`,
-            });
-        } else if (kind === 'archive') {
-            mutateJobPost(post, {
-                action: 'archive',
-                changes: [{ field: 'Archived', from: false, to: true }],
-                patch: { status: 'archived' },
-                undo: { status: post.status },
-                message: `“${post.jobTitle}” archived.`,
-            });
-        } else {
-            mutateJobPost(post, {
-                action: 'restore',
-                changes: [{ field: 'Archived', from: true, to: false }],
-                patch: { status: 'pending' },
-                undo: { status: post.status },
-                message: `“${post.jobTitle}” restored.`,
-            });
-        }
-
-        setPending(null);
-    }
-
-    function dialogCopy(action: PendingAction) {
-        return jobPostDialogCopy(
-            action.kind,
-            action.post,
-            applicationsOn(state, action.post.id),
-            today,
+        router.post(
+            jobPostStatus({ jobPost: post.id }).url,
+            { action: kind },
+            {
+                preserveScroll: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+                onSuccess: () => setPending(null),
+                onError: (errors) =>
+                    toast.error(
+                        errors.closing_date ??
+                            errors.action ??
+                            `“${post.job_title}” wasn’t ${PAST_TENSE[kind]}. Try again.`,
+                    ),
+            },
         );
     }
 
-    function rowMenu(post: JobPostRecord) {
-        const displayStatus = jobPostDisplayStatus(post, today);
-        const needsNewDate = reopeningNeedsNewDate(post, today);
+    function rowMenu(post: SystemJobPostRow) {
+        const displayStatus = post.display_status;
+        const needsNewDate = reopeningNeedsNewDate(dialogPost(post), today);
 
         const actions: SystemRowAction[] = [
             {
@@ -400,13 +252,6 @@ export default function SystemJobPosts() {
                 testId: 'menu-view-job-post',
                 onSelect: () =>
                     router.get(jobPostShow({ jobPost: post.id }).url),
-            },
-            {
-                label: 'Edit job post',
-                icon: Pencil,
-                testId: 'menu-edit-job-post',
-                onSelect: () =>
-                    router.get(jobPostEdit({ jobPost: post.id }).url),
             },
         ];
 
@@ -421,32 +266,28 @@ export default function SystemJobPosts() {
             return <SystemRowMenu actions={actions} />;
         }
 
-        if (post.status === 'closed') {
-            if (needsNewDate) {
-                // Reopening with a past closing date is refused (§8.2) —
-                // the way out is a new date, so open the edit page.
-                actions.push({
-                    label: 'Set new closing date',
-                    icon: CalendarClock,
-                    testId: 'menu-set-closing-date',
-                    onSelect: () =>
-                        router.get(jobPostEdit({ jobPost: post.id }).url),
-                });
-            } else {
-                actions.push({
-                    label: 'Reopen job post',
-                    icon: RotateCcw,
-                    testId: 'menu-reopen-job-post',
-                    onSelect: () => setPending({ kind: 'reopen', post }),
-                });
-            }
-        } else if (displayStatus === 'expired') {
+        actions.push({
+            label: 'Edit job post',
+            icon: Pencil,
+            testId: 'menu-edit-job-post',
+            onSelect: () => router.get(jobPostEdit({ jobPost: post.id }).url),
+        });
+
+        if (needsNewDate && displayStatus !== 'active') {
+            // Reopening with a past closing date is refused, so the way out is a new date on the edit page.
             actions.push({
                 label: 'Set new closing date',
                 icon: CalendarClock,
                 testId: 'menu-set-closing-date',
                 onSelect: () =>
                     router.get(jobPostEdit({ jobPost: post.id }).url),
+            });
+        } else if (post.status === 'closed') {
+            actions.push({
+                label: 'Reopen job post',
+                icon: RotateCcw,
+                testId: 'menu-reopen-job-post',
+                onSelect: () => setPending({ kind: 'reopen', post }),
             });
         }
 
@@ -471,7 +312,7 @@ export default function SystemJobPosts() {
         return <SystemRowMenu actions={actions} />;
     }
 
-    const columns: Column<JobPostRecord>[] = [
+    const columns: Column<SystemJobPostRow>[] = [
         {
             key: 'position',
             header: 'Position',
@@ -482,7 +323,7 @@ export default function SystemJobPosts() {
                     data-testid={`link-job-post-${post.id}`}
                     className="text-sm font-bold text-[#102A43]! hover:text-[#1F6F66]!"
                 >
-                    {post.jobTitle} — {post.workLocation}
+                    {post.job_title} — {post.work_location}
                 </Link>
             ),
         },
@@ -491,9 +332,9 @@ export default function SystemJobPosts() {
             header: 'Agency',
             width: '21%',
             cell: (post) => {
-                const own = agencyOf(state, post);
+                const own = post.agency;
 
-                if (own === undefined) {
+                if (own === null) {
                     return (
                         <span className="text-sm text-[var(--slate)]">
                             Agency not found
@@ -508,7 +349,7 @@ export default function SystemJobPosts() {
                             data-testid={`link-agency-${post.id}`}
                             className="block truncate text-sm font-medium text-[var(--navy)] underline-offset-2 transition-colors hover:text-[var(--teal-ink)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none motion-reduce:transition-none"
                         >
-                            {own.agencyName}
+                            {own.name}
                         </Link>
                         <span className="mt-1 flex items-center gap-1.5">
                             <PathwayBadge pathway={own.pathway} />
@@ -521,32 +362,24 @@ export default function SystemJobPosts() {
             key: 'job_order',
             header: 'Job order no.',
             width: '9%',
-            // shortcut: demo job posts have no job order number yet; show it once Job posts reads the database.
-            cell: () => <span className="text-[#5D7180]">—</span>,
+            cell: (post) =>
+                post.job_order_number ?? (
+                    <span className="text-[#5D7180]">—</span>
+                ),
         },
         {
             key: 'posted',
             header: 'Posted',
             width: '10%',
             className: 'text-[#5D7180]',
-            cell: (post) => formatDate(post.createdAt),
+            cell: (post) => formatDate(post.created_at),
         },
         {
             key: 'salary',
             header: 'Salary',
             width: '16%',
             cell: (post) => {
-                const { amount, period } = formatJobPostSalary({
-                    salary_currency: post.salaryCurrency,
-                    monthly_salary_min:
-                        post.monthlySalaryMin === null
-                            ? null
-                            : String(post.monthlySalaryMin),
-                    monthly_salary_max:
-                        post.monthlySalaryMax === null
-                            ? null
-                            : String(post.monthlySalaryMax),
-                });
+                const { amount, period } = formatJobPostSalary(post);
 
                 return (
                     <>
@@ -567,7 +400,7 @@ export default function SystemJobPosts() {
             width: '10%',
             cell: (post) => (
                 <PostingTypeBadge
-                    postingType={post.recruitmentType}
+                    postingType={post.recruitment_type}
                     labels={RECRUITMENT_TYPE_LABELS}
                 />
             ),
@@ -576,26 +409,29 @@ export default function SystemJobPosts() {
             key: 'status',
             header: 'Status',
             width: '10%',
-            cell: (post) => (
-                <JobPostStatusBadge
-                    status={jobPostDisplayStatus(post, today)}
-                />
-            ),
+            cell: (post) => <JobPostStatusBadge status={post.display_status} />,
         },
     ];
 
-    const copy = pending ? dialogCopy(pending) : null;
+    const copy = pending
+        ? jobPostDialogCopy(
+              pending.kind,
+              dialogPost(pending.post),
+              pending.post.applications_count,
+              today,
+          )
+        : null;
     const agencyFilterName =
-        agency === 'all'
+        agency === null
             ? null
-            : (state.agencies.find((entry) => String(entry.id) === agency)
-                  ?.agencyName ?? 'Unknown Agency');
+            : (agencies.find((entry) => entry.id === agency)?.name ??
+              'Unknown Agency');
 
     const agencyOptions = [
         { value: 'all', label: 'All Agencies' },
-        ...visibleAgencies(state.agencies).map((entry) => ({
+        ...agencies.map((entry) => ({
             value: String(entry.id),
-            label: entry.agencyName,
+            label: entry.name,
         })),
     ];
 
@@ -618,7 +454,8 @@ export default function SystemJobPosts() {
                 <KpiGrid>
                     <KpiCard
                         label="Job posts"
-                        value={stats.total}
+                        value={kpis ? kpis.total - kpis.archived : 0}
+                        loading={!kpis}
                         caption="Active, expired and closed"
                         icon={BriefcaseBusiness}
                         tone="blue"
@@ -626,27 +463,30 @@ export default function SystemJobPosts() {
                     />
                     <KpiCard
                         label="Active"
-                        value={stats.active}
+                        value={kpis?.active ?? 0}
+                        loading={!kpis}
                         caption="Accepting applications"
                         icon={CircleCheck}
                         tone="emerald"
                         data-testid="kpi-job-posts-active"
                     />
                     <KpiCard
-                        label="Closing soon"
-                        value={stats.closingSoon}
-                        caption="Closing within 7 days"
-                        icon={Clock}
-                        tone="amber"
-                        data-testid="kpi-job-posts-closing-soon"
-                    />
-                    <KpiCard
                         label="Expired"
-                        value={stats.expired}
+                        value={kpis?.expired ?? 0}
+                        loading={!kpis}
                         caption="Past the closing date"
                         icon={CalendarX2}
-                        tone="red"
+                        tone="amber"
                         data-testid="kpi-job-posts-expired"
+                    />
+                    <KpiCard
+                        label="Closed"
+                        value={kpis?.closed ?? 0}
+                        loading={!kpis}
+                        caption="No longer taking applications"
+                        icon={CircleX}
+                        tone="red"
+                        data-testid="kpi-job-posts-closed"
                     />
                 </KpiGrid>
 
@@ -656,7 +496,7 @@ export default function SystemJobPosts() {
                             <FilterChip
                                 label="Search"
                                 value={q.trim()}
-                                onRemove={() => setQ('')}
+                                onRemove={() => table.setFilter('q', null)}
                                 testId="chip-search"
                             />
                         )}
@@ -664,15 +504,17 @@ export default function SystemJobPosts() {
                             <FilterChip
                                 label="Status"
                                 value={DISPLAY_STATUS_LABELS[status]}
-                                onRemove={() => setStatus('all')}
+                                onRemove={() =>
+                                    table.setFilter('status', 'all')
+                                }
                                 testId="chip-status"
                             />
                         )}
-                        {agency !== 'all' && agencyFilterName !== null && (
+                        {agency !== null && agencyFilterName !== null && (
                             <FilterChip
                                 label="Agency"
                                 value={agencyFilterName}
-                                onRemove={() => setAgency('all')}
+                                onRemove={() => table.setFilter('agency', null)}
                                 testId="chip-agency"
                             />
                         )}
@@ -680,7 +522,9 @@ export default function SystemJobPosts() {
                             <FilterChip
                                 label="Pathway"
                                 value={pathwayLabel(pathway)}
-                                onRemove={() => setPathway('all')}
+                                onRemove={() =>
+                                    table.setFilter('pathway', null)
+                                }
                                 testId="chip-pathway"
                             />
                         )}
@@ -695,19 +539,21 @@ export default function SystemJobPosts() {
                     </div>
                 )}
 
-                <DataTable<JobPostRecord>
+                <DataTable<SystemJobPostRow>
                     columns={columns}
-                    data={pageRows}
+                    data={posts.data}
+                    loading={table.loading}
                     getRowId={(post) => String(post.id)}
                     getRowTestId={(post) => `row-job-post-${post.id}`}
-                    getRowAccent={(post) =>
-                        ACCENT[jobPostDisplayStatus(post, today)]
-                    }
-                    // shortcut: demo job posts have no job order number, so this searches by title; switch to the number once Job posts reads the database.
+                    getRowAccent={(post) => ACCENT[post.display_status]}
+                    // shortcut: superadmin Applications still runs on demo data, so this search finds nothing real until it is connected.
                     onRowClick={(post) =>
                         router.get(
-                            system.applications({ query: { q: post.jobTitle } })
-                                .url,
+                            system.applications({
+                                query: {
+                                    q: post.job_order_number ?? post.job_title,
+                                },
+                            }).url,
                         )
                     }
                     renderRowActions={rowMenu}
@@ -721,8 +567,10 @@ export default function SystemJobPosts() {
                                 <DataTableSearch
                                     id="filter-job-post-search"
                                     value={q}
-                                    onChange={setQ}
-                                    placeholder="Search job posts by title or location…"
+                                    onChange={(value) =>
+                                        table.setFilter('q', value || null)
+                                    }
+                                    placeholder="Search by title, job order number or agency…"
                                     className="w-full"
                                     data-testid="input-search-job-posts"
                                 />
@@ -734,7 +582,9 @@ export default function SystemJobPosts() {
                                 <DataTableSelect<StatusFilter>
                                     id="filter-job-post-status"
                                     value={status}
-                                    onValueChange={setStatus}
+                                    onValueChange={(value) =>
+                                        table.setFilter('status', value)
+                                    }
                                     options={STATUS_OPTIONS}
                                     ariaLabel="Filter by status"
                                     data-testid="select-job-post-status"
@@ -746,8 +596,17 @@ export default function SystemJobPosts() {
                             >
                                 <DataTableSelect<string>
                                     id="filter-job-post-agency"
-                                    value={agency}
-                                    onValueChange={setAgency}
+                                    value={
+                                        agency === null ? 'all' : String(agency)
+                                    }
+                                    onValueChange={(value) =>
+                                        table.setFilter(
+                                            'agency',
+                                            value === 'all'
+                                                ? null
+                                                : Number(value),
+                                        )
+                                    }
                                     options={agencyOptions}
                                     ariaLabel="Filter by Agency"
                                     data-testid="select-job-post-agency"
@@ -760,7 +619,12 @@ export default function SystemJobPosts() {
                                 <DataTableSelect<PathwayFilter>
                                     id="filter-job-post-pathway"
                                     value={pathway}
-                                    onValueChange={setPathway}
+                                    onValueChange={(value) =>
+                                        table.setFilter(
+                                            'pathway',
+                                            value === 'all' ? null : value,
+                                        )
+                                    }
                                     options={PATHWAY_OPTIONS}
                                     ariaLabel="Filter by pathway"
                                     data-testid="select-job-post-pathway"
@@ -773,7 +637,9 @@ export default function SystemJobPosts() {
                                 <DataTableSelect<SortKey>
                                     id="filter-job-post-sort"
                                     value={sort}
-                                    onValueChange={setSort}
+                                    onValueChange={(value) =>
+                                        table.setFilter('sort', value)
+                                    }
                                     options={SORT_OPTIONS}
                                     ariaLabel="Sort job posts"
                                     data-testid="select-job-post-sort"
@@ -786,9 +652,9 @@ export default function SystemJobPosts() {
                         </DataTableToolbar>
                     }
                     pagination={{
-                        page,
-                        totalPages,
-                        onPageChange: setPage,
+                        page: table.page,
+                        totalPages: posts.meta?.last_page ?? 1,
+                        onPageChange: (next) => table.setPage(next),
                         alwaysShow: true,
                         label: 'Job posts pagination',
                         testIdPrefix: 'job-posts-pagination',
@@ -828,6 +694,7 @@ export default function SystemJobPosts() {
                     destructive={copy.destructive}
                     pause={copy.pause}
                     data-testid={copy.testId}
+                    busy={saving}
                     onConfirm={confirmPending}
                 />
             )}

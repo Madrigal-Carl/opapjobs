@@ -46,7 +46,7 @@ class SystemJobPostService
     /**
      * shortcut: sends every active agency's categories and employers at once, load them per agency once agencies number in the hundreds.
      *
-     * @return array{agencies: list<array{id: int, name: string, pathway: string}>, formData: array<int, array<string, mixed>>}
+     * @return array{agencies: list<array{id: int, name: string, pathway: string, headquarters_city: ?string}>, formData: array<int, array<string, mixed>>}
      */
     public function createFormData(): array
     {
@@ -55,6 +55,7 @@ class SystemJobPostService
         return [
             'agencies' => array_values($agencies->map(fn (Agency $agency): array => [
                 'id' => $agency->id, 'name' => $agency->agency_name, 'pathway' => $agency->pathway->value,
+                'headquarters_city' => $agency->headquarters_city,
             ])->all()),
             'formData' => $agencies->mapWithKeys(fn (Agency $agency): array => [$agency->id => $this->jobPosts->formDataForAgency($agency)])->all(),
         ];
@@ -68,7 +69,10 @@ class SystemJobPostService
         return [
             ...$this->jobPosts->formDataForAgency($post->agency),
             'jobPost' => $this->posts->formValues($post),
-            'agencyLocked' => ['id' => $post->agency->id, 'name' => $post->agency->agency_name, 'pathway' => $post->agency->pathway->value],
+            'agencyLocked' => [
+                'id' => $post->agency->id, 'name' => $post->agency->agency_name, 'pathway' => $post->agency->pathway->value,
+                'headquarters_city' => $post->agency->headquarters_city,
+            ],
         ];
     }
 

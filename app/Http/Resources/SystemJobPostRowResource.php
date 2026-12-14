@@ -24,6 +24,8 @@ class SystemJobPostRowResource extends JsonResource
             'closing_date' => $this->closing_date?->toDateString(),
             'created_at' => $this->created_at?->toISOString(),
             'display_status' => $this->display_status->value,
+            'status' => $this->status->value,
+            'applications_count' => (int) $this->applications_count,
             'agency' => $this->agency === null ? null : [
                 'id' => $this->agency->id, 'name' => $this->agency->agency_name, 'pathway' => $this->agency->pathway->value,
             ],

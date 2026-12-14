@@ -22,7 +22,7 @@ test('superadmin sees job posts from every agency', function () {
             ->where('filters.sort', 'newest')
             ->has('posts.data.0', fn (Assert $row) => $row
                 ->hasAll(['id', 'job_title', 'work_location', 'job_order_number', 'recruitment_type', 'salary_currency',
-                    'monthly_salary_min', 'monthly_salary_max', 'closing_date', 'created_at', 'display_status', 'agency'])
+                    'monthly_salary_min', 'monthly_salary_max', 'closing_date', 'created_at', 'display_status', 'status', 'applications_count', 'agency'])
                 ->etc())
             ->has('agencies', 2));
 });
