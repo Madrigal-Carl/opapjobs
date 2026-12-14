@@ -156,8 +156,8 @@ export function PathwayBadge({
             className={cn(
                 'h-auto rounded-[5px] px-2 py-[3px] text-xs font-semibold',
                 pathway === 'landbased'
-                    ? 'border-transparent bg-[#EEF1F3] text-[#3E5466]'
-                    : 'border-transparent bg-[#D9EEEB] text-[#1F6F66]',
+                    ? 'border-transparent bg-[#E3F2E6] text-[#2A6B3A]'
+                    : 'border-transparent bg-[#E2EDFA] text-[#1D5A94]',
                 className,
             )}
         >
