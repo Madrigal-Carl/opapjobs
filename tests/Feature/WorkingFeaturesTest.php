@@ -62,8 +62,6 @@ $pages = [
     'console accounts' => ['dashboard.system.accounts', 'superadmin', 'dashboard/system/accounts'],
     'console job posts' => ['dashboard.system.job-posts', 'superadmin', 'dashboard/system/job-posts/index'],
     'console new job post' => ['dashboard.system.job-posts.create', 'superadmin', 'dashboard/system/job-posts/create'],
-    'console job post' => ['dashboard.system.job-posts.show', 'superadmin', 'dashboard/system/job-posts/show', ['jobPost' => 'any']],
-    'console edit job post' => ['dashboard.system.job-posts.edit', 'superadmin', 'dashboard/system/job-posts/create', ['jobPost' => 'any']],
     'console applications' => ['dashboard.system.applications', 'superadmin', 'dashboard/system/applications'],
     'console applicants' => ['dashboard.system.applicants', 'superadmin', 'dashboard/system/applicants/index'],
     'console applicant' => ['dashboard.system.applicants.show', 'superadmin', 'dashboard/system/applicants/show', ['applicant' => 'any']],
@@ -87,6 +85,8 @@ $notPlainPages = [
     'agencies.logo', // a file download: covered by SystemAgencyIndexTest
     'dashboard.system.agencies.show', // needs a record: covered by SystemAgencyShowTest
     'dashboard.system.agencies.edit', // needs a record: covered by SystemAgencyShowTest
+    'dashboard.system.job-posts.show', // needs a record: covered by SystemJobPostShowTest
+    'dashboard.system.job-posts.edit', // needs a record: covered by SystemJobPostShowTest
     'dashboard.applications.show', // needs a record: the application flow below
     'dashboard.applications.documents', // a file download: ApplicationShowTest
     'profile.avatar', // an image: ApplicantProfileTest
@@ -155,8 +155,6 @@ test('the console detail pages receive the id from the url', function (string $r
         ->get(route($route, [$parameter => 'record-7']))
         ->assertInertia(fn (Assert $page) => $page->where($prop, 'record-7'));
 })->with([
-    'job post' => ['dashboard.system.job-posts.show', 'jobPost', 'jobPostId'],
-    'job post edit' => ['dashboard.system.job-posts.edit', 'jobPost', 'jobPostId'],
     'applicant' => ['dashboard.system.applicants.show', 'applicant', 'applicantId'],
 ]);
 

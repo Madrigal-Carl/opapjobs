@@ -3,10 +3,14 @@
 namespace App\Repositories\JobPost;
 
 use App\Models\Agency;
+use App\Models\Application;
+use App\Models\AuditLog;
 use App\Models\JobPost;
+use App\Models\JobPostLanguage;
 use App\Repositories\Site\Concerns\SearchesPublicText;
 use App\Support\SystemJobPostIndexFilters;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /** Job posts across every agency, for the superadmin console. */
@@ -52,6 +56,71 @@ class SystemJobPostRepository
     {
         return array_values(Agency::query()->orderBy('agency_name')->get(['id', 'agency_name'])
             ->map(fn (Agency $agency): array => ['id' => $agency->id, 'name' => $agency->agency_name])->all());
+    }
+
+    public function find(int $id, bool $lock = false): JobPost
+    {
+        $query = JobPost::query()->with(['agency' => fn ($agency) => $agency->withTrashed()]);
+
+        return ($lock ? $query->lockForUpdate() : $query)->findOrFail($id);
+    }
+
+    /** @return Collection<int, Agency> */
+    public function activeAgencies(): Collection
+    {
+        return Agency::query()->whereNull('suspended_at')->orderBy('agency_name')->get();
+    }
+
+    public function findActiveAgency(int $id): Agency
+    {
+        return Agency::query()->whereNull('suspended_at')->findOrFail($id);
+    }
+
+    /** @return array<string, mixed> */
+    public function details(int $id): array
+    {
+        $post = $this->find($id)->load(['languages', 'poster']);
+
+        return [
+            ...$post->only([
+                'id', 'job_title', 'work_location', 'job_order_number', 'salary_currency', 'monthly_salary_min',
+                'monthly_salary_max', 'vacant_positions', 'job_description', 'other_requirements', 'application_instructions',
+                'contact_person_name', 'contact_email', 'contact_phone', 'min_experience_years', 'max_experience_years',
+                'is_urgent', 'job_subcategory_id',
+            ]),
+            'recruitment_type' => $post->recruitment_type->value,
+            'contract_type' => $post->contract_type->value,
+            'education_level' => $post->education_level->value,
+            'gender_requirement' => $post->gender_requirement->value,
+            'status' => $post->status->value,
+            'display_status' => $post->display_status->value,
+            'closing_date' => $post->closing_date?->toDateString(),
+            'created_at' => $post->created_at?->toISOString(),
+            'updated_at' => $post->updated_at?->toISOString(),
+            'languages' => $post->languages->map(fn (JobPostLanguage $language): array => [
+                'language' => $language->language->value, 'proficiency' => $language->proficiency->value,
+            ])->all(),
+            'poster' => $post->poster === null ? null : ['id' => $post->poster->id, 'name' => $post->poster->name],
+            'agency' => [
+                'id' => $post->agency->id, 'name' => $post->agency->agency_name, 'pathway' => $post->agency->pathway->value,
+                'headquarters_city' => $post->agency->headquarters_city, 'suspended' => $post->agency->suspended_at !== null,
+            ],
+            'stage_counts' => Application::query()->where('job_post_id', $post->id)
+                ->selectRaw('stage, count(*) as total')->groupBy('stage')->pluck('total', 'stage')
+                ->map(fn ($total): int => (int) $total)->all(),
+            'recent_applications' => Application::query()->where('job_post_id', $post->id)->with('applicant:id,name')
+                ->latest('submitted_at')->latest('id')->limit(5)->get()
+                ->map(fn (Application $application): array => [
+                    'id' => $application->id, 'applicant_name' => $application->applicant?->name,
+                    'stage' => $application->stage->value, 'submitted_at' => $application->submitted_at->toISOString(),
+                ])->all(),
+            'audit' => AuditLog::query()->where('subject_type', JobPost::class)->where('subject_id', $post->id)
+                ->with('actor:id,name')->latest('created_at')->latest('id')->limit(10)->get()
+                ->map(fn (AuditLog $entry): array => [
+                    'id' => $entry->id, 'action' => $entry->action, 'actor_name' => $entry->actor?->name,
+                    'created_at' => $entry->created_at->toISOString(),
+                ])->all(),
+        ];
     }
 
     /** @return Builder<JobPost> */

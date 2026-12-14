@@ -3,9 +3,15 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\JobPost\ListSystemJobPostsAction;
+use App\Actions\JobPost\SaveSystemJobPostAction;
+use App\Actions\JobPost\ShowSystemJobPostAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Dashboard\StoreSystemJobPostRequest;
 use App\Http\Requests\Dashboard\SystemJobPostIndexRequest;
+use App\Http\Requests\Dashboard\UpdateJobPostRequest;
 use App\Http\Resources\SystemJobPostRowResource;
+use App\Support\Toast;
+use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,5 +36,37 @@ class SystemJobPostController extends Controller
             'agencies' => $list->agencyOptions(),
             'kpis' => Inertia::defer(fn (): array => $list->kpis()),
         ]);
+    }
+
+    public function create(ShowSystemJobPostAction $action): Response
+    {
+        return Inertia::render('dashboard/system/job-posts/create', $action->createForm());
+    }
+
+    public function store(StoreSystemJobPostRequest $request, SaveSystemJobPostAction $action): RedirectResponse
+    {
+        $post = $action->create($request->user(), (int) $request->validated('agency_id'), $request->toDto());
+        Toast::success(__('Job post published.'));
+
+        return to_route('dashboard.system.job-posts.show', $post->id);
+    }
+
+    public function show(int $jobPost, ShowSystemJobPostAction $action): Response
+    {
+        return Inertia::render('dashboard/system/job-posts/show', ['post' => $action->execute($jobPost)]);
+    }
+
+    /** Edit reuses the Add job post page, filled in with the saved post. */
+    public function edit(int $jobPost, ShowSystemJobPostAction $action): Response
+    {
+        return Inertia::render('dashboard/system/job-posts/create', $action->editForm($jobPost));
+    }
+
+    public function update(UpdateJobPostRequest $request, int $jobPost, SaveSystemJobPostAction $action): RedirectResponse
+    {
+        $action->update($request->user(), $jobPost, $request->toDto());
+        Toast::success(__('Job post updated.'));
+
+        return to_route('dashboard.system.job-posts.show', $jobPost);
     }
 }

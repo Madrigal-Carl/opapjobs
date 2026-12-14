@@ -169,26 +169,6 @@ class ViewController extends Controller
         return Inertia::render('dashboard/system/accounts');
     }
 
-    public function systemJobPostsCreate(): Response
-    {
-        return Inertia::render('dashboard/system/job-posts/create');
-    }
-
-    /** Editing reuses the Add job post page, filled in with the job post's values. */
-    public function systemJobPostsEdit(string $jobPost): Response
-    {
-        return Inertia::render('dashboard/system/job-posts/create', [
-            'jobPostId' => $jobPost,
-        ]);
-    }
-
-    public function systemJobPostsShow(string $jobPost): Response
-    {
-        return Inertia::render('dashboard/system/job-posts/show', [
-            'jobPostId' => $jobPost,
-        ]);
-    }
-
     public function systemApplications(): Response
     {
         return Inertia::render('dashboard/system/applications');

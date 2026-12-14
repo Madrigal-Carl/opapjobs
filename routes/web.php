@@ -217,9 +217,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                     Route::get('accounts', [ViewController::class, 'systemAccounts'])->name('dashboard.system.accounts');
 
-                    Route::get('job-posts/new', [ViewController::class, 'systemJobPostsCreate'])->name('dashboard.system.job-posts.create');
-                    Route::get('job-posts/{jobPost}/edit', [ViewController::class, 'systemJobPostsEdit'])->name('dashboard.system.job-posts.edit');
-                    Route::get('job-posts/{jobPost}', [ViewController::class, 'systemJobPostsShow'])->name('dashboard.system.job-posts.show');
+                    Route::get('job-posts/new', [SystemJobPostController::class, 'create'])->name('dashboard.system.job-posts.create');
+                    Route::post('job-posts', [SystemJobPostController::class, 'store'])->name('dashboard.system.job-posts.store');
+                    Route::get('job-posts/{jobPost}/edit', [SystemJobPostController::class, 'edit'])->whereNumber('jobPost')->name('dashboard.system.job-posts.edit');
+                    Route::put('job-posts/{jobPost}', [SystemJobPostController::class, 'update'])->whereNumber('jobPost')->name('dashboard.system.job-posts.update');
+                    Route::get('job-posts/{jobPost}', [SystemJobPostController::class, 'show'])->whereNumber('jobPost')->name('dashboard.system.job-posts.show');
                     Route::get('job-posts', [SystemJobPostController::class, 'index'])->name('dashboard.system.job-posts');
 
                     Route::get('applications', [ViewController::class, 'systemApplications'])->name('dashboard.system.applications');
