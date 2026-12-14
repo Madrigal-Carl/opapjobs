@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Actions\JobPost\ChangeSystemJobPostStatusAction;
 use App\Actions\JobPost\ListSystemJobPostsAction;
 use App\Actions\JobPost\SaveSystemJobPostAction;
 use App\Actions\JobPost\ShowSystemJobPostAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Dashboard\ChangeSystemJobPostStatusRequest;
 use App\Http\Requests\Dashboard\StoreSystemJobPostRequest;
 use App\Http\Requests\Dashboard\SystemJobPostIndexRequest;
 use App\Http\Requests\Dashboard\UpdateJobPostRequest;
@@ -68,5 +70,17 @@ class SystemJobPostController extends Controller
         Toast::success(__('Job post updated.'));
 
         return to_route('dashboard.system.job-posts.show', $jobPost);
+    }
+
+    public function status(ChangeSystemJobPostStatusRequest $request, int $jobPost, ChangeSystemJobPostStatusAction $action): RedirectResponse
+    {
+        $change = (string) $request->validated('action');
+        $action->execute($request->user(), $jobPost, $change, $request->validated('closing_date'), $request->ip() ?? '0.0.0.0');
+        Toast::success(match ($change) {
+            'close' => __('Job post closed.'), 'reopen' => __('Job post reopened.'),
+            'archive' => __('Job post archived.'), default => __('Job post restored.'),
+        });
+
+        return back();
     }
 }

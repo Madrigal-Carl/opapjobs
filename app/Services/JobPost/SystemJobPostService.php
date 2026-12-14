@@ -8,10 +8,12 @@ use App\Enums\JobPostStatus;
 use App\Models\Agency;
 use App\Models\JobPost;
 use App\Models\User;
+use App\Repositories\AuditLogRepository;
 use App\Repositories\JobPost\JobPostRepository;
 use App\Repositories\JobPost\SystemJobPostRepository;
 use App\Support\SystemJobPostIndexFilters;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 
 /** Job posts of any agency, managed from the superadmin console with the agency side's own rules. */
 class SystemJobPostService
@@ -20,6 +22,7 @@ class SystemJobPostService
         private SystemJobPostRepository $system,
         private JobPostRepository $posts,
         private JobPostService $jobPosts,
+        private AuditLogRepository $audit,
     ) {}
 
     /** @return LengthAwarePaginator<int, JobPost> */
@@ -84,6 +87,35 @@ class SystemJobPostService
     public function update(User $actor, int $id, UpdateJobPostData $data): JobPost
     {
         return $this->jobPosts->updatePost($actor, $this->editablePost($id, lock: true), $data);
+    }
+
+    /**
+     * Close, reopen, archive or restore, also for a suspended agency's post. Reopening needs a closing date that
+     * hasn't passed; restoring returns the post to pending, so its date decides whether it shows Active or Expired.
+     * Any other action, or one that doesn't fit the current status, is a validation error on `action`.
+     */
+    public function changeStatus(User $actor, int $id, string $action, ?string $closingDate, string $ipAddress): JobPost
+    {
+        $post = $this->system->find($id, lock: true);
+        $status = $post->status;
+
+        [$attributes, $audit] = match (true) {
+            $action === 'close' && $status === JobPostStatus::Pending => [['status' => JobPostStatus::Closed], 'closed'],
+            $action === 'reopen' && ($status === JobPostStatus::Closed || $post->display_status->value === 'expired') => [['status' => JobPostStatus::Pending, 'closing_date' => $closingDate ?? $post->closing_date?->toDateString()], 'opened'],
+            $action === 'archive' && $status !== JobPostStatus::Archived => [['status' => JobPostStatus::Archived], 'archived'],
+            $action === 'restore' && $status === JobPostStatus::Archived => [['status' => JobPostStatus::Pending], 'restored'],
+            default => throw ValidationException::withMessages(['action' => __('That change doesn’t fit this job post’s status.')]),
+        };
+
+        $date = $attributes['closing_date'] ?? null;
+        if ($audit === 'opened' && $date !== null && $date < now(config('app.timezone'))->toDateString()) {
+            throw ValidationException::withMessages(['closing_date' => __('Set a new closing date.')]);
+        }
+
+        $this->posts->update($post, $attributes);
+        $this->audit->recordJobPostChange($post, $actor, $audit, $ipAddress);
+
+        return $post;
     }
 
     private function editablePost(int $id, bool $lock = false): JobPost

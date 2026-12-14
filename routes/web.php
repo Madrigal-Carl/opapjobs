@@ -221,6 +221,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::post('job-posts', [SystemJobPostController::class, 'store'])->name('dashboard.system.job-posts.store');
                     Route::get('job-posts/{jobPost}/edit', [SystemJobPostController::class, 'edit'])->whereNumber('jobPost')->name('dashboard.system.job-posts.edit');
                     Route::put('job-posts/{jobPost}', [SystemJobPostController::class, 'update'])->whereNumber('jobPost')->name('dashboard.system.job-posts.update');
+                    Route::post('job-posts/{jobPost}/status', [SystemJobPostController::class, 'status'])->whereNumber('jobPost')->name('dashboard.system.job-posts.status');
                     Route::get('job-posts/{jobPost}', [SystemJobPostController::class, 'show'])->whereNumber('jobPost')->name('dashboard.system.job-posts.show');
                     Route::get('job-posts', [SystemJobPostController::class, 'index'])->name('dashboard.system.job-posts');
 
