@@ -4,10 +4,8 @@ use App\Models\Agency;
 use App\Models\AuditLog;
 use App\Models\StaffProfile;
 use App\Models\User;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 
 function updateAdmin(): User
@@ -184,7 +182,6 @@ test('agency users cannot update staff accounts', function () {
 });
 
 test('resetting the password puts back the default, signs the person out and asks them to verify again', function () {
-    Notification::fake();
     $admin = updateAdmin();
     $staff = updateStaff($admin, ['password' => 'their-own-password', 'remember_token' => 'old-token']);
     DB::table('sessions')->insert(['id' => 'staff-session', 'user_id' => $staff->id, 'payload' => '', 'last_activity' => time()]);
@@ -202,7 +199,6 @@ test('resetting the password puts back the default, signs the person out and ask
         ->and(DB::table('sessions')->where('user_id', $staff->id)->exists())->toBeFalse()
         ->and(DB::table('password_reset_tokens')->where('email', $staff->email)->exists())->toBeFalse()
         ->and(AuditLog::query()->where('action', 'account.password_reset')->sole()->subject_id)->toBe($staff->id);
-    Notification::assertSentTo($staff, VerifyEmail::class);
 });
 
 test('the password stays the same unless a reset is asked for', function (array $extra) {

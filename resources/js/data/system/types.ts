@@ -55,21 +55,7 @@ export const AVAILABILITY_LABELS: Record<Availability, string> = {
 
 export type DocumentType = 'resume' | 'certificate' | 'passport' | 'other';
 
-export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
-    resume: 'Resume',
-    certificate: 'Certificate',
-    passport: 'Passport',
-    other: 'Other',
-};
-
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
-
-export const SKILL_LEVEL_LABELS: Record<SkillLevel, string> = {
-    beginner: 'Beginner',
-    intermediate: 'Intermediate',
-    advanced: 'Advanced',
-    expert: 'Expert',
-};
 
 /** Every archivable table soft-deletes; `job_posts` archives via `status`. */
 export type Archived = {

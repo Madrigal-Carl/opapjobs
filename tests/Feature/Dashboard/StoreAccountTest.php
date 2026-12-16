@@ -1,10 +1,8 @@
 <?php
 
 use App\Enums\Role;
-use App\Events\StaffAccountCreated;
 use App\Models\Agency;
 use App\Models\User;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 
 function storeAdmin(array $agencyAttributes = []): User
@@ -23,7 +21,6 @@ function storePayload(array $overrides = []): array
 }
 
 test('an admin can add a staff account for their own agency', function () {
-    Event::fake([StaffAccountCreated::class]);
 
     $admin = storeAdmin();
     $otherAgency = Agency::factory()->create();
@@ -46,7 +43,6 @@ test('an admin can add a staff account for their own agency', function () {
         ->and($staff->staffProfile?->phone)->toBe('+63 917 123 4567')
         ->and($staff->staffProfile?->notes)->toBe('Handles placements.');
 
-    Event::assertDispatched(StaffAccountCreated::class, fn (StaffAccountCreated $event): bool => $event->user->is($staff));
 });
 
 test('the email is stored lowercased and trimmed', function () {

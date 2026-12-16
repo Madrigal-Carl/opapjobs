@@ -1,14 +1,12 @@
 <?php
 
 use App\Enums\Pathway;
-use App\Events\StaffAccountCreated;
 use App\Models\Agency;
 use App\Models\Application;
 use App\Models\Employer;
 use App\Models\JobPost;
 use App\Models\User;
 use Illuminate\Routing\Route as RoutingRoute;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
@@ -40,7 +38,6 @@ $pages = [
     'forgot password' => ['password.request', 'guest', 'auth/forgot-password'],
     'reset password' => ['password.reset', 'guest', 'auth/reset-password', ['token' => 'token', 'email' => 'a@example.test']],
     'verify email' => ['verification.notice', 'unverified', 'auth/verify-email'],
-    'change default password' => ['default-password.edit', 'default password', 'auth/change-password'],
     'confirm password' => ['password.confirm', 'applicant', 'auth/confirm-password'],
 
     'agency profile' => ['agencies.show', 'applicant', 'agencies/show', ['slug' => 'no-such-agency']],
@@ -65,7 +62,6 @@ $pages = [
     'console new job post' => ['dashboard.system.job-posts.create', 'superadmin', 'dashboard/system/job-posts/create'],
     'console applications' => ['dashboard.system.applications', 'superadmin', 'dashboard/system/applications'],
     'console applicants' => ['dashboard.system.applicants', 'superadmin', 'dashboard/applicants'],
-    'console applicant' => ['dashboard.system.applicants.show', 'superadmin', 'dashboard/system/applicants/show', ['applicant' => 'any']],
     'console reviews' => ['dashboard.system.reviews', 'superadmin', 'dashboard/system/reviews'],
     'console categories' => ['dashboard.system.categories', 'superadmin', 'dashboard/system/categories'],
     'console fields' => ['dashboard.system.fields', 'superadmin', 'dashboard/system/fields'],
@@ -82,6 +78,7 @@ $notPlainPages = [
     'dashboard.system.job-posts.duplicates', // JSON: SystemJobPostShowTest
     'dashboard.jobs.edit', // needs a record: the job post flow below
     'dashboard.jobs.show', // needs a record: the job post flow below
+    'default-password.verify', 'default-password.confirm', 'default-password.edit', // the sign-in steps: covered by DefaultPasswordTest
     'dashboard.applicants.show', // needs a record: covered by ApplicantProfileTest
     'dashboard.applicants.photo', // needs a record: covered by ApplicantProfileTest
     'agencies.logo', // a file download: covered by SystemAgencyIndexTest
@@ -101,7 +98,6 @@ function workingFeaturesUser(string $who): ?User
     return match ($who) {
         'guest' => null,
         'unverified' => User::factory()->applicant()->unverified()->create(),
-        'default password' => User::factory()->agency()->create(['must_change_password' => true]),
         'applicant' => User::factory()->applicant()->create(),
         'agency' => User::factory()->agency()->forAgency(Agency::factory()->create())->create(),
         'admin' => User::factory()->admin()->forAgency(Agency::factory()->create())->create(),
@@ -152,14 +148,6 @@ test('the super admin console is closed to guests', function (string $route, str
 test('the super admin console is closed to agency staff', function (string $route, string $who, string $component, array $parameters = []) {
     $this->actingAs(workingFeaturesUser('agency'))->get(route($route, $parameters))->assertForbidden();
 })->with($consolePages);
-
-test('the console detail pages receive the id from the url', function (string $route, string $parameter, string $prop) {
-    $this->actingAs(workingFeaturesUser('superadmin'))
-        ->get(route($route, [$parameter => 'record-7']))
-        ->assertInertia(fn (Assert $page) => $page->where($prop, 'record-7'));
-})->with([
-    'applicant' => ['dashboard.system.applicants.show', 'applicant', 'applicantId'],
-]);
 
 test('a job post published from the dashboard reaches the public pages until it is closed or archived', function () {
     $agency = PublicCatalog::agency(Pathway::Landbased, ['agency_name' => 'Northwind Manpower']);
@@ -301,7 +289,6 @@ test('an application moves through hiring and the applicant and the public pages
 });
 
 test('an admin manages a staff account from adding it to removing it', function () {
-    Event::fake([StaffAccountCreated::class]);
     $admin = workingFeaturesUser('admin');
     $payload = ['name' => 'New Staff', 'email' => 'new.staff@example.test', 'phone' => '+63 917 123 4567', 'notes' => null];
 

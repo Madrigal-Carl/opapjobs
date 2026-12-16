@@ -33,7 +33,6 @@ import {
 } from '@/components/modal';
 import { EntitySheet } from '@/components/system/entity-sheet';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
-import { show as applicantShow } from '@/routes/dashboard/system/applicants';
 import { show as jobPostShow } from '@/routes/dashboard/system/job-posts';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
@@ -196,11 +195,6 @@ function subjectLink(
             return {
                 label: `Open ${noun}`,
                 href: jobPostShow({ jobPost: entry.subjectId }).url,
-            };
-        case 'applicant':
-            return {
-                label: `Open ${noun}`,
-                href: applicantShow({ applicant: entry.subjectId }).url,
             };
     }
 

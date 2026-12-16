@@ -25,6 +25,7 @@ class SystemReviewRowResource extends JsonResource
             'hidden_reason' => $this->hidden_reason,
             'reviewer' => $this->applicant === null ? null : [
                 'id' => $this->applicant->id, 'name' => $this->applicant->name, 'email' => $this->applicant->email,
+                'has_profile' => $this->applicant->suspended_at === null && (bool) $this->applicant->getAttribute('shows_profile'),
             ],
             'agency' => $this->agency === null ? null : [
                 'id' => $this->agency->id, 'name' => $this->agency->agency_name, 'city' => $this->agency->headquarters_city,

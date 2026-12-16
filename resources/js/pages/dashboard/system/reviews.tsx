@@ -56,7 +56,7 @@ import { useServerTable } from '@/hooks/use-server-table';
 import { cn } from '@/lib/utils';
 import * as system from '@/routes/dashboard/system';
 import { show as agencyShow } from '@/routes/dashboard/system/agencies';
-import { show as applicantShow } from '@/routes/dashboard/system/applicants';
+import { show as applicantShow } from '@/routes/dashboard/applicants';
 import {
     status as reviewStatus,
     update as reviewUpdate,
@@ -711,7 +711,7 @@ export default function SystemReviews({
             header: 'Reviewer',
             width: EVEN_COLUMN_WIDTH,
             cell: (review) =>
-                review.reviewer ? (
+                review.reviewer?.has_profile ? (
                     <Link
                         href={applicantShow({
                             applicant: review.reviewer.id,
@@ -723,7 +723,7 @@ export default function SystemReviews({
                     </Link>
                 ) : (
                     <span className="block truncate font-bold text-[var(--navy)]">
-                        Unknown applicant
+                        {reviewerName(review)}
                     </span>
                 ),
         },

@@ -1,15 +1,12 @@
 <?php
 
 use App\Enums\Role;
-use App\Events\StaffAccountCreated;
 use App\Models\Agency;
 use App\Models\AuditLog;
 use App\Models\User;
-use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    Event::fake([StaffAccountCreated::class]);
     $this->agency = Agency::factory()->create(['agency_name' => 'Harbor Crewing', 'agency_user_limit' => 5]);
     $this->admin = User::factory()->admin()->forAgency($this->agency)->create(['name' => 'Ana Admin']);
     $this->agency->forceFill(['admin_user_id' => $this->admin->id])->save();
@@ -65,7 +62,6 @@ test('the superadmin adds staff to the chosen agency', function () {
     expect($user->agency_id)->toBe($this->agency->id)
         ->and($user->getRoleNames()->all())->toBe([Role::Agency->value])
         ->and($this->agency->fresh()->admin_user_id)->toBe($this->admin->id);
-    Event::assertDispatched(StaffAccountCreated::class);
 });
 
 test('a new admin takes over and the old admin becomes staff', function () {

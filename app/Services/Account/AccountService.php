@@ -6,7 +6,6 @@ use App\Data\Account\StoreAccountData;
 use App\Data\Account\UpdateAccountData;
 use App\Enums\DataScope;
 use App\Enums\Role;
-use App\Events\StaffAccountCreated;
 use App\Exceptions\Account\AccountLimitReachedException;
 use App\Exceptions\Account\AgencyAdminProtectedException;
 use App\Exceptions\Account\AgencyRequiredException;
@@ -87,8 +86,6 @@ class AccountService
         if ($ownAgencyId === null && $data->role === Role::Admin) {
             $this->agencies->changeAdmin($actor, $agency->id, $user->id, $data->ipAddress);
         }
-
-        StaffAccountCreated::dispatch($user);
 
         return $user;
     }
@@ -233,7 +230,6 @@ class AccountService
         $this->accounts->deleteSessionsFor($user->id);
         Password::broker()->deleteToken($user);
         $this->auditLogs->log($actor, 'account.password_reset', $user, [], $ipAddress);
-        dispatch(fn () => $user->sendEmailVerificationNotification())->afterCommit();
     }
 
     /** An agency always keeps its one admin: they can be replaced, not suspended or archived. */

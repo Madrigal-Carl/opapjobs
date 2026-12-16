@@ -73,13 +73,24 @@ Route::middleware(['auth', 'verified', 'redirect.staff'])->group(function () {
     Route::get('applications', [ViewController::class, 'applications'])->name('applications');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('dashboard', [RedirectController::class, 'dashboard'])->name('dashboard');
-
-    // Staff on the default password are held here until they choose their own.
+// Staff on the default password are held here until they choose their own.
+Route::middleware('auth')->group(function () {
+    Route::get('verify-sign-in', [DefaultPasswordController::class, 'verify'])->name('default-password.verify');
+    Route::post('verify-sign-in', [DefaultPasswordController::class, 'send'])
+        ->middleware('throttle:3,1')->name('default-password.send');
     Route::get('change-password', [DefaultPasswordController::class, 'edit'])->name('default-password.edit');
     Route::put('change-password', [DefaultPasswordController::class, 'update'])
         ->middleware('throttle:6,1')->name('default-password.update');
+});
+
+// The emailed link works on any device, so it needs no sign-in; the signature is checked in the controller.
+Route::middleware('throttle:20,1')->whereNumber('user')->group(function () {
+    Route::get('verify-sign-in/{user}/{token}', [DefaultPasswordController::class, 'confirm'])->name('default-password.confirm');
+    Route::post('verify-sign-in/{user}/{token}', [DefaultPasswordController::class, 'approve'])->name('default-password.approve');
+});
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('dashboard', [RedirectController::class, 'dashboard'])->name('dashboard');
 
     Route::middleware('dashboard.access')
         ->prefix('dashboard')
@@ -241,7 +252,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                     Route::get('applications', [SystemApplicationController::class, 'index'])->name('dashboard.system.applications');
 
-                    Route::get('applicants/{applicant}', [ViewController::class, 'systemApplicantsShow'])->name('dashboard.system.applicants.show');
                     Route::get('applicants', [ApplicantController::class, 'index'])->name('dashboard.system.applicants');
 
                     Route::get('reviews', [SystemReviewController::class, 'index'])->name('dashboard.system.reviews');

@@ -69,7 +69,7 @@ const STEPS = [
                 'Admin’s name and email',
                 'Number of staff seats',
             ],
-            footer: 'The admin gets an email invite after step 3.',
+            footer: 'The admin verifies their email when they first sign in.',
         },
     },
     {
@@ -90,21 +90,21 @@ const STEPS = [
     {
         title: 'Access',
         description: 'The Agency admin and how many staff can sign in.',
-        summary: 'Agency admin invite, staff seats, status',
+        summary: 'Agency admin, staff seats, status',
         tip: {
             title: 'What happens next',
             items: [
                 'Agency is created',
-                'Admin gets an invite email',
-                'Admin sets a password',
+                'Admin signs in with the default password',
+                'Admin verifies their email and chooses a password',
                 'Admin adds staff up to the seat limit',
             ],
-            footer: 'Resend the invite from Agency detail if it’s missed.',
+            footer: 'The admin can ask for a new email when they sign in.',
         },
     },
 ];
 
-/** Edit keeps the same steps; step 3 drops the admin invite, so its text changes. */
+/** Edit keeps the same steps; step 3 drops the admin, so its text changes. */
 const EDIT_STEPS = [
     {
         ...STEPS[0],
@@ -407,11 +407,14 @@ export default function SystemAgencyCreate({
     agency,
     seatsUsed = 0,
     pathwayLocked = false,
+    defaultPassword = '',
 }: {
     /** Present on the edit route: the same steps, filled in with this record. */
     agency?: SystemAgency;
     seatsUsed?: number;
     pathwayLocked?: boolean;
+    /** What the new admin signs in with the first time; sent when adding. */
+    defaultPassword?: string;
 }) {
     const editing = agency !== undefined;
     const form = useFormChanges<AgencyDraft>(
@@ -562,7 +565,7 @@ export default function SystemAgencyCreate({
                     toast.success(
                         editing
                             ? `Changes to “${values.agencyName.trim()}” saved.`
-                            : `“${values.agencyName.trim()}” added. ${values.adminName.trim()} has been emailed a link to set a password.`,
+                            : `“${values.agencyName.trim()}” added. ${values.adminName.trim()} can sign in with the default password once you share it.`,
                     ),
                 onError: (serverErrors) => {
                     const mapped: DraftErrors = {};
@@ -1241,7 +1244,7 @@ export default function SystemAgencyCreate({
                                             <Field
                                                 id="agency-admin-email"
                                                 label="Admin email"
-                                                hint="Gets the invite to set a password."
+                                                hint="They verify this email the first time they sign in."
                                                 error={errors.adminEmail}
                                             >
                                                 <input
@@ -1262,6 +1265,19 @@ export default function SystemAgencyCreate({
                                                             : undefined
                                                     }
                                                     data-testid="input-agency-admin-email"
+                                                />
+                                            </Field>
+                                            <Field
+                                                id="agency-admin-password"
+                                                label="Default password"
+                                                hint="Give this to the admin. They choose their own after verifying."
+                                            >
+                                                <input
+                                                    id="agency-admin-password"
+                                                    className={inputClass}
+                                                    value={defaultPassword}
+                                                    readOnly
+                                                    data-testid="input-agency-admin-password"
                                                 />
                                             </Field>
                                         </div>
@@ -1690,7 +1706,7 @@ export default function SystemAgencyCreate({
                                 ? `Next: ${STEPS[step].title}`
                                 : editing
                                   ? 'Updates the Agency page'
-                                  : 'Sends the admin invite'}
+                                  : 'Creates the Agency and its admin'}
                         </span>
                         <Button
                             variant="primary"

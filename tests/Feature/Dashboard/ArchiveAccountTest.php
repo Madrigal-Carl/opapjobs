@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\Permission;
-use App\Events\StaffAccountCreated;
 use App\Models\Agency;
 use App\Models\Application;
 use App\Models\AuditLog;
@@ -10,7 +9,6 @@ use App\Models\StaffProfile;
 use App\Models\User;
 use App\Repositories\AuditLogRepository;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role as PermissionRole;
 
@@ -58,7 +56,6 @@ test('admins can archive active or suspended staff without deleting their record
 })->with(['active' => false, 'suspended' => true]);
 
 test('archiving a staff account makes its seat available for a replacement', function () {
-    Event::fake([StaffAccountCreated::class]);
     $agency = Agency::factory()->create(['agency_user_limit' => 2]);
     $admin = User::factory()->admin()->forAgency($agency)->create();
     $staff = User::factory()->agency()->forAgency($agency)->create();

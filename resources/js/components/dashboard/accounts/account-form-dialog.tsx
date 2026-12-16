@@ -434,7 +434,8 @@ export function AccountFormDialog({
 
                     {!account && !full && (
                         <FormNote icon={Mail}>
-                            We’ll email them a link to verify their address.
+                            They’ll get an email to verify the first time they
+                            sign in.
                         </FormNote>
                     )}
                 </fieldset>

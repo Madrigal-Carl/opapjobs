@@ -108,3 +108,17 @@ test('shows ten reviews per page', function () {
 test('agency staff cannot open the reviews console', function () {
     $this->actingAs(User::factory()->admin()->create())->get(route('dashboard.system.reviews'))->assertForbidden();
 });
+
+test('a reviewer links to their profile only when staff can open it', function (array $user, bool $visible, bool $linked) {
+    $applicant = User::factory()->applicant()->create($user);
+    $applicant->applicantProfile()->create(['is_visible_to_agencies' => $visible]);
+    consoleReview(Agency::factory()->create(), ['applicant_user_id' => $applicant->id]);
+
+    $this->actingAs($this->superadmin)->get(route('dashboard.system.reviews'))
+        ->assertInertia(fn (Assert $page) => $page->where('reviews.data.0.reviewer.has_profile', $linked));
+    $this->get(route('dashboard.applicants.show', $applicant))->assertStatus($linked ? 200 : 404);
+})->with([
+    'visible' => [[], true, true],
+    'hidden' => [[], false, false],
+    'suspended' => [['suspended_at' => '2026-01-01'], true, false],
+]);

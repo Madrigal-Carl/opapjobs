@@ -2,17 +2,19 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Account\SignInVerificationService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Someone on the default password can only verify their email, choose their own
- * password or sign out. The default is shared, so nothing else may open, including
- * two-factor setup.
+ * Someone on the default password can only verify their email, then choose their own
+ * password, or sign out. Nothing else opens, including two-factor setup.
  */
 class EnsurePasswordChanged
 {
+    public function __construct(private SignInVerificationService $verification) {}
+
     /**
      * Handle an incoming request.
      *
@@ -22,7 +24,14 @@ class EnsurePasswordChanged
     {
         $user = $request->user();
 
-        if (! $user?->must_change_password || $request->routeIs('verification.*', 'default-password.*', 'logout')) {
+        if (! $user?->must_change_password || $request->routeIs('logout', 'default-password.confirm', 'default-password.approve')) {
+            return $next($request);
+        }
+
+        $verified = $this->verification->isVerified($user, $request->session());
+        $allowed = $verified ? ['default-password.edit', 'default-password.update'] : ['default-password.verify', 'default-password.send'];
+
+        if ($request->routeIs(...$allowed)) {
             return $next($request);
         }
 
@@ -30,6 +39,6 @@ class EnsurePasswordChanged
             abort(403);
         }
 
-        return redirect()->route($user->hasVerifiedEmail() ? 'default-password.edit' : 'verification.notice');
+        return redirect()->route($allowed[0]);
     }
 }

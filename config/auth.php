@@ -111,7 +111,7 @@ return [
     |
     */
 
-    'staff_default_password' => env('STAFF_DEFAULT_PASSWORD', 'opapjobs@123'),
+    'staff_default_password' => env('STAFF_DEFAULT_PASSWORD') ?: 'opapjobs@123',
 
     /*
     |--------------------------------------------------------------------------

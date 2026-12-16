@@ -22,6 +22,8 @@ const fullBleedAuthPages = [
     'auth/forgot-password',
     'auth/verify-email',
     'auth/change-password',
+    'auth/verify-sign-in',
+    'auth/confirm-sign-in',
 ];
 
 holdPageWhileLocked();

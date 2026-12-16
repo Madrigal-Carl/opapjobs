@@ -26,8 +26,6 @@ class ResetUserPassword implements ResetsUserPasswords
         ])->validate();
 
         if ($user->must_change_password) {
-            // The emailed link proves the address is theirs.
-            $user->forceFill(['email_verified_at' => $user->email_verified_at ?? now()]);
             $this->replaceDefaultPassword->execute($user, $input['password']);
 
             return;
