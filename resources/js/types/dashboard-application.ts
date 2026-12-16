@@ -36,6 +36,11 @@ export type DashboardApplicationRow = {
     can_reject: boolean;
 };
 
+/** A superadmin row: the staff row plus the Agency. */
+export type SystemApplicationRow = DashboardApplicationRow & {
+    agency: { id: number; name: string } | null;
+};
+
 export type DashboardApplicationFilters = {
     q: string | null;
     stage: ApplicationStageValue | null;

@@ -11,7 +11,7 @@ use App\Models\JobPostLanguage;
 use App\Models\User;
 
 /**
- * The agency-side Job detail page: the post, its applicants and what happened to it.
+ * The staff and superadmin Job detail page: the post, its applicants and what happened to it.
  */
 class ShowJobPostAction
 {
@@ -19,7 +19,7 @@ class ShowJobPostAction
     public function execute(User $user, int $id): array
     {
         $post = JobPost::query()->visibleTo($user)
-            ->with(['agency:id,pathway', 'poster:id,name,email', 'subcategory.category', 'languages'])
+            ->with(['agency:id,pathway,agency_name,suspended_at', 'poster:id,name,email', 'subcategory.category', 'languages'])
             ->findOrFail($id);
 
         $applications = Application::query()
@@ -43,6 +43,10 @@ class ShowJobPostAction
                 ]),
                 'display_status' => $post->display_status->value,
                 'pathway' => $post->agency?->pathway?->value,
+                'agency' => $post->agency === null ? null : [
+                    'id' => $post->agency->id, 'name' => $post->agency->agency_name,
+                    'suspended' => $post->agency->suspended_at !== null,
+                ],
                 'category' => $post->subcategory?->category?->category_name,
                 'subcategory' => $post->subcategory?->subcategory_name,
                 'closing_date' => $post->closing_date?->toDateString(),
