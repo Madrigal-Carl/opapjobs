@@ -95,8 +95,8 @@ await test('application table uses server rows, pagination, stage labels and def
         reset: () => {},
         setPage: () => {},
     };
-    const { default: Applications } = loadModule(
-        'resources/js/pages/dashboard/applications.tsx',
+    const applicationsList = loadModule(
+        'resources/js/components/dashboard/applications-list.tsx',
         {
             'react/jsx-runtime': jsxRuntime,
             react: {
@@ -122,15 +122,22 @@ await test('application table uses server rows, pagination, stage labels and def
                     return serverTable;
                 },
             },
-            '@/routes/dashboard': {
-                applications: () => ({ url: '/dashboard/applications' }),
-            },
             '@/routes/dashboard/applications': {
                 show: (id) => ({ url: `/dashboard/applications/${id}` }),
             },
             '@/types/dashboard-application': loadModule(
                 'resources/js/types/dashboard-application.ts',
             ),
+        },
+    );
+    const { default: Applications } = loadModule(
+        'resources/js/pages/dashboard/applications.tsx',
+        {
+            'react/jsx-runtime': jsxRuntime,
+            '@/components/dashboard/applications-list': applicationsList,
+            '@/routes/dashboard': {
+                applications: () => ({ url: '/dashboard/applications' }),
+            },
         },
     );
     const row = {
@@ -151,8 +158,10 @@ await test('application table uses server rows, pagination, stage labels and def
         filters,
         canManageApplications: true,
     };
-    const render = (kpis) =>
-        Applications({ ...props, kpis }).props.children[1].props.children;
+    const render = (kpis) => {
+        const list = Applications({ ...props, kpis });
+        return list.type(list.props).props.children[1].props.children;
+    };
     const [, kpiGrid, tableElement] = render();
     const table = tableElement.props;
 
