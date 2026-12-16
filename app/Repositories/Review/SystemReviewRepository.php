@@ -119,7 +119,6 @@ class SystemReviewRepository
         if ($filters->q !== null) {
             $pattern = $this->likePattern($filters->q);
             $query->where(function (Builder $search) use ($pattern): void {
-                $this->orWhereContains($search, 'agency_reviews.review_text', $pattern);
                 $search->orWhereHas('applicant', fn (Builder $user) => $user->where(function (Builder $user) use ($pattern): void {
                     $this->orWhereContains($user, 'users.name', $pattern);
                     $this->orWhereContains($user, 'users.email', $pattern);

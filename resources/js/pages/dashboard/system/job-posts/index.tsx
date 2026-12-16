@@ -358,7 +358,7 @@ export default function SystemJobPosts({
             width: '14%',
             cell: (post) =>
                 post.job_order_number ? (
-                    <span className="whitespace-nowrap">
+                    <span className="font-bold whitespace-nowrap">
                         {post.job_order_number}
                     </span>
                 ) : (

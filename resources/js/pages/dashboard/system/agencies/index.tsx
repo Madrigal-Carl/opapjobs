@@ -324,18 +324,13 @@ export default function SystemAgencies({
                         name={agency.name}
                         className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#102A43] [&_svg]:size-5"
                     />
-                    <div className="min-w-0">
-                        <Link
-                            href={agencyShow(agency.id)}
-                            data-testid={`link-agency-${agency.id}`}
-                            className="block truncate text-[15px] font-medium text-[#102A43]! transition-colors hover:text-[#1F6F66]! focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
-                        >
-                            {agency.name}
-                        </Link>
-                        <span className="block truncate text-xs text-[#5D7180]">
-                            {agency.city} · /{agency.slug}
-                        </span>
-                    </div>
+                    <Link
+                        href={agencyShow(agency.id)}
+                        data-testid={`link-agency-${agency.id}`}
+                        className="block min-w-0 truncate text-[15px] font-bold text-[#102A43]! transition-colors hover:text-[#1F6F66]! focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+                    >
+                        {agency.name}
+                    </Link>
                 </div>
             ),
         },
@@ -350,7 +345,7 @@ export default function SystemAgencies({
             header: 'DMW licence',
             width: '15%',
             cell: (agency) => (
-                <span className="text-sm whitespace-nowrap text-[#17334B] tabular-nums">
+                <span className="text-sm font-bold whitespace-nowrap text-[#17334B] tabular-nums">
                     {agency.licence}
                 </span>
             ),
