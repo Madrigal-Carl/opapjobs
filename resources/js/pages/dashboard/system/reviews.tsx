@@ -702,62 +702,67 @@ export default function SystemReviews({
         );
     }
 
+    // Five data columns share what the 6% row-actions column leaves.
+    const EVEN_COLUMN_WIDTH = `${94 / 5}%`;
+
     const columns: Column<SystemReviewRow>[] = [
         {
             key: 'reviewer',
             header: 'Reviewer',
-            cell: (review) => (
-                <div className="min-w-0">
-                    {review.reviewer ? (
-                        <Link
-                            href={applicantShow({
-                                applicant: review.reviewer.id,
-                            })}
-                            data-testid={`link-applicant-${review.id}`}
-                            className="block truncate font-medium text-[var(--navy)] transition-colors hover:text-[var(--teal-ink)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
-                        >
-                            {review.reviewer.name}
-                        </Link>
-                    ) : (
-                        <span className="block truncate font-medium text-[var(--navy)]">
-                            Unknown applicant
-                        </span>
-                    )}
-                    <span className="block truncate text-xs text-[var(--slate)]">
-                        {review.reviewer?.email ?? 'No account on file'}
+            width: EVEN_COLUMN_WIDTH,
+            cell: (review) =>
+                review.reviewer ? (
+                    <Link
+                        href={applicantShow({
+                            applicant: review.reviewer.id,
+                        })}
+                        data-testid={`link-applicant-${review.id}`}
+                        className="block truncate font-bold text-[var(--navy)] transition-colors hover:text-[var(--teal-ink)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+                    >
+                        {review.reviewer.name}
+                    </Link>
+                ) : (
+                    <span className="block truncate font-bold text-[var(--navy)]">
+                        Unknown applicant
                     </span>
-                </div>
-            ),
+                ),
+        },
+        {
+            key: 'email',
+            header: 'Email',
+            width: EVEN_COLUMN_WIDTH,
+            cell: (review) =>
+                review.reviewer?.email ? (
+                    <span className="block truncate font-bold text-[var(--navy)]">
+                        {review.reviewer.email}
+                    </span>
+                ) : (
+                    <span className="text-[var(--slate)]">
+                        No account on file
+                    </span>
+                ),
         },
         {
             key: 'agency',
             header: 'Agency',
-            width: '22%',
-            cell: (review) => (
-                <div className="min-w-0">
-                    {review.agency ? (
-                        <Link
-                            href={agencyShow({ agency: review.agency.id })}
-                            data-testid={`link-agency-${review.id}`}
-                            className="block truncate font-medium text-[var(--navy)] transition-colors hover:text-[var(--teal-ink)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
-                        >
-                            {review.agency.name}
-                        </Link>
-                    ) : (
-                        <span className="block truncate">Unknown agency</span>
-                    )}
-                    {review.agency?.city && (
-                        <span className="block truncate text-xs text-[var(--slate)]">
-                            {review.agency.city}
-                        </span>
-                    )}
-                </div>
-            ),
+            width: EVEN_COLUMN_WIDTH,
+            cell: (review) =>
+                review.agency ? (
+                    <Link
+                        href={agencyShow({ agency: review.agency.id })}
+                        data-testid={`link-agency-${review.id}`}
+                        className="block truncate font-medium text-[var(--navy)] transition-colors hover:text-[var(--teal-ink)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+                    >
+                        {review.agency.name}
+                    </Link>
+                ) : (
+                    <span className="block truncate">Unknown agency</span>
+                ),
         },
         {
             key: 'rating',
             header: 'Rating',
-            width: '150px',
+            width: EVEN_COLUMN_WIDTH,
             cell: (review) => (
                 <span className="flex items-center gap-2 whitespace-nowrap">
                     <StarRating
@@ -772,26 +777,9 @@ export default function SystemReviews({
             ),
         },
         {
-            key: 'review',
-            header: 'Review',
-            cell: (review) =>
-                review.review_text === null ? (
-                    <span className="text-xs text-[var(--slate)] italic">
-                        Rating only — no text
-                    </span>
-                ) : (
-                    <span
-                        className="line-clamp-1 text-[15px] text-[#17334B]"
-                        title={review.review_text}
-                    >
-                        {review.review_text}
-                    </span>
-                ),
-        },
-        {
             key: 'status',
             header: 'Status',
-            width: '120px',
+            width: EVEN_COLUMN_WIDTH,
             cell: (review) => (
                 <StatusPill
                     tone={STATUS_TONE[review.status]}
@@ -886,7 +874,7 @@ export default function SystemReviews({
                                     onChange={(value) =>
                                         table.setFilter('q', value || null)
                                     }
-                                    placeholder="Search reviewer, Agency or review text…"
+                                    placeholder="Search reviewer, email or Agency…"
                                     className="w-full"
                                     data-testid="input-search-reviews"
                                 />

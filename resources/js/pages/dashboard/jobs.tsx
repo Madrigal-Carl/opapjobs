@@ -110,7 +110,11 @@ const jobPostColumns: Column<JobPostRow>[] = [
         header: 'Job order no.',
         width: '13%',
         cell: ({ job_order_number }) =>
-            job_order_number ?? <span className="text-[#5D7180]">—</span>,
+            job_order_number ? (
+                <span className="font-bold">{job_order_number}</span>
+            ) : (
+                <span className="text-[#5D7180]">—</span>
+            ),
     },
     {
         key: 'posted',
@@ -128,7 +132,7 @@ const jobPostColumns: Column<JobPostRow>[] = [
 
             return (
                 <>
-                    <b>{amount}</b>
+                    {amount}
                     {period && (
                         <span className="text-xs text-[#5D7180]">
                             {' '}

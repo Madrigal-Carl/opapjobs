@@ -47,15 +47,15 @@ test('lists reviews newest first, hidden ones included, with the row fields', fu
                 ->where('kpis', ['average' => 4, 'live' => 2, 'five_star_share' => 50, 'hidden' => 1])));
 });
 
-test('search matches the reviewer, the agency and the review text', function (string $term) {
+test('search matches the reviewer name and email and the agency, not the review text', function (string $term, int $expected) {
     $agency = Agency::factory()->create(['agency_name' => 'Kalinaw Staffing']);
-    $reviewer = User::factory()->applicant()->create(['name' => 'Jomar Padilla']);
+    $reviewer = User::factory()->applicant()->create(['name' => 'Jomar Padilla', 'email' => 'jp@example.test']);
     consoleReview($agency, ['applicant_user_id' => $reviewer->id, 'review_text' => 'Quick medical scheduling.']);
     consoleReview(Agency::factory()->create(['agency_name' => 'Other Agency']), ['review_text' => 'Fine.']);
 
     $this->actingAs($this->superadmin)->get(route('dashboard.system.reviews', ['q' => $term]))
-        ->assertInertia(fn (Assert $page) => $page->where('reviews.meta.total', 1));
-})->with(['jomar', 'kalinaw', 'medical']);
+        ->assertInertia(fn (Assert $page) => $page->where('reviews.meta.total', $expected));
+})->with([['jomar', 1], ['jp@example', 1], ['kalinaw', 1], ['medical', 0]]);
 
 test('an underscore in the search is matched literally', function () {
     consoleReview(Agency::factory()->create(), ['review_text' => 'Fine.']);
