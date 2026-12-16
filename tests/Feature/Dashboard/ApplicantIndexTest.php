@@ -170,3 +170,30 @@ test('search treats % and _ as plain characters', function () {
             ->assertInertia(fn (Assert $page) => $page->has('applicants.data', 0));
     }
 });
+
+test('the superadmin gets the same directory, filters and saved list', function () {
+    $this->actingAs(User::factory()->superadmin()->create());
+    $ana = directoryApplicant('Ana Cruz', skills: ['TIG welding']);
+    directoryApplicant('Ben Diaz', ['availability' => Availability::Within1Month]);
+    directoryApplicant('Hidden Person', ['is_visible_to_agencies' => false]);
+    $this->post(route('dashboard.applicants.save', $ana))->assertRedirect();
+
+    $this->get(route('dashboard.system.applicants', ['q' => 'tig', 'availability' => 'immediately', 'sort' => 'saved']))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('dashboard/applicants')
+        ->has('applicants.data', 1)
+        ->where('applicants.data.0.id', $ana->id)
+        ->where('applicants.data.0.is_saved', true)
+        ->where('filters', ['q' => 'tig', 'availability' => 'immediately', 'sort' => 'saved'])
+        ->loadDeferredProps(fn (Assert $reload) => $reload->where('kpis', [
+            'profiles' => 2, 'available_now' => 1, 'landbased' => 2, 'seabased' => 0, 'saved' => 1,
+        ])));
+    $this->get(route('dashboard.applicants.show', $ana))->assertOk();
+});
+
+test('an invalid filter returns each viewer to their own list', function (string $role, string $route) {
+    $user = $role === 'superadmin' ? User::factory()->superadmin()->create() : directoryViewer();
+
+    $this->actingAs($user)->get(route($route, ['sort' => 'bogus']))
+        ->assertRedirect(route($route))->assertSessionHasErrors('sort');
+})->with([['agency', 'dashboard.applicants'], ['superadmin', 'dashboard.system.applicants']]);

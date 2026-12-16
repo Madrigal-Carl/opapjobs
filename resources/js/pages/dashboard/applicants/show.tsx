@@ -1,4 +1,4 @@
-import { Head, setLayoutProps } from '@inertiajs/react';
+import { Head, setLayoutProps, usePage } from '@inertiajs/react';
 import { Bookmark } from 'lucide-react';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
@@ -9,6 +9,7 @@ import { setApplicantSaved } from '@/lib/saved-applicants';
 import { cn } from '@/lib/utils';
 import { ApplicantProfileView } from '@/pages/applicant/profile';
 import { applicants } from '@/routes/dashboard';
+import { applicants as systemApplicants } from '@/routes/dashboard/system';
 import { show } from '@/routes/dashboard/applicants';
 import type { ApplicantProfile } from '@/types/applicant-profile';
 
@@ -31,11 +32,16 @@ export default function DashboardApplicantShow({
     listQuery: { q?: string; availability?: string; sort?: string };
     isSaved: boolean;
 }) {
+    const { auth } = usePage().props;
+    // A superadmin works from the console's list, not the Agency one.
+    const listRoute = auth.permissions.includes('view system overview')
+        ? systemApplicants
+        : applicants;
     const inList = { query: listQuery };
 
     setLayoutProps({
         breadcrumbs: [
-            { title: 'Applicants', href: applicants(inList) },
+            { title: 'Applicants', href: listRoute(inList) },
             { title: profile.name, href: show(applicantId) },
         ],
     });
@@ -46,7 +52,7 @@ export default function DashboardApplicantShow({
             <DashboardPage className="gap-0 px-0 pt-5">
                 <div className="grid gap-4 px-[clamp(16px,2.4vw,32px)]">
                     <RecordNav
-                        backHref={applicants(inList)}
+                        backHref={listRoute(inList)}
                         backLabel="Back to applicants"
                         backTestId="button-back-to-applicants"
                         label={`Applicant #${applicantId}`}

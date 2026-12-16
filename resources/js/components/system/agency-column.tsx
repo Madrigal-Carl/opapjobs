@@ -5,7 +5,7 @@ import { show as agencyShow } from '@/routes/dashboard/system/agencies';
 /** The Agency column the superadmin console adds to the staff tables. */
 export const agencyColumn: Column<{
     id: number;
-    agency: { id: number; name: string } | null;
+    agency?: { id: number; name: string } | null;
 }> = {
     key: 'agency',
     header: 'Agency',

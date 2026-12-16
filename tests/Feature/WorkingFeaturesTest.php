@@ -40,6 +40,7 @@ $pages = [
     'forgot password' => ['password.request', 'guest', 'auth/forgot-password'],
     'reset password' => ['password.reset', 'guest', 'auth/reset-password', ['token' => 'token', 'email' => 'a@example.test']],
     'verify email' => ['verification.notice', 'unverified', 'auth/verify-email'],
+    'change default password' => ['default-password.edit', 'default password', 'auth/change-password'],
     'confirm password' => ['password.confirm', 'applicant', 'auth/confirm-password'],
 
     'agency profile' => ['agencies.show', 'applicant', 'agencies/show', ['slug' => 'no-such-agency']],
@@ -59,11 +60,11 @@ $pages = [
 
     'console agencies' => ['dashboard.system.agencies', 'superadmin', 'dashboard/system/agencies/index'],
     'console new agency' => ['dashboard.system.agencies.create', 'superadmin', 'dashboard/system/agencies/create'],
-    'console accounts' => ['dashboard.system.accounts', 'superadmin', 'dashboard/system/accounts'],
+    'console accounts' => ['dashboard.system.accounts', 'superadmin', 'dashboard/accounts'],
     'console job posts' => ['dashboard.system.job-posts', 'superadmin', 'dashboard/system/job-posts/index'],
     'console new job post' => ['dashboard.system.job-posts.create', 'superadmin', 'dashboard/system/job-posts/create'],
     'console applications' => ['dashboard.system.applications', 'superadmin', 'dashboard/system/applications'],
-    'console applicants' => ['dashboard.system.applicants', 'superadmin', 'dashboard/system/applicants/index'],
+    'console applicants' => ['dashboard.system.applicants', 'superadmin', 'dashboard/applicants'],
     'console applicant' => ['dashboard.system.applicants.show', 'superadmin', 'dashboard/system/applicants/show', ['applicant' => 'any']],
     'console reviews' => ['dashboard.system.reviews', 'superadmin', 'dashboard/system/reviews'],
     'console categories' => ['dashboard.system.categories', 'superadmin', 'dashboard/system/categories'],
@@ -100,6 +101,7 @@ function workingFeaturesUser(string $who): ?User
     return match ($who) {
         'guest' => null,
         'unverified' => User::factory()->applicant()->unverified()->create(),
+        'default password' => User::factory()->agency()->create(['must_change_password' => true]),
         'applicant' => User::factory()->applicant()->create(),
         'agency' => User::factory()->agency()->forAgency(Agency::factory()->create())->create(),
         'admin' => User::factory()->admin()->forAgency(Agency::factory()->create())->create(),

@@ -4,35 +4,53 @@ namespace App\Repositories\Account;
 
 use App\Enums\Role;
 use App\Models\Agency;
+use App\Models\JobPost;
 use App\Models\User;
 use App\Support\AccountIndexFilters;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class AccountRepository
 {
-    /** @return LengthAwarePaginator<int, User> */
-    public function paginateForAgency(int $agencyId, AccountIndexFilters $filters): LengthAwarePaginator
+    /**
+     * One agency's staff, or every agency's admins and staff when no agency is given.
+     *
+     * @return LengthAwarePaginator<int, User>
+     */
+    public function paginate(?int $agencyId, AccountIndexFilters $filters): LengthAwarePaginator
     {
-        $query = User::query()
-            ->with('staffProfile')
-            ->withCount('jobPostsPosted')
-            ->where('agency_id', $agencyId)
-            ->role(Role::Agency->value)
-            ->whereNull('deleted_at');
+        $query = $this->accounts($agencyId)->with('staffProfile')->withCount('jobPostsPosted');
+
+        if ($agencyId === null) {
+            $query->with([
+                'agency:id,agency_name,admin_user_id,deleted_at', 'creator:id,name', 'roles:id,name',
+                'agency.staffUsers' => fn ($staff) => $staff->whereNull('suspended_at')
+                    ->whereIn('users.id', User::query()->role(Role::Agency->value)->select('users.id'))->orderBy('name'),
+                'auditLogs' => fn ($logs) => $logs->latest()->latest('id')->limit(3),
+            ]);
+
+            if ($filters->role !== null) {
+                $query->role($filters->role);
+            }
+        }
 
         if ($filters->q !== null) {
             $term = '%'.mb_strtolower($filters->q).'%';
 
-            $query->where(function ($sub) use ($term): void {
+            $query->where(function (Builder $sub) use ($term, $agencyId): void {
                 $sub->whereRaw('lower(users.name) like ?', [$term])
-                    ->orWhereRaw('lower(users.email) like ?', [$term]);
+                    ->orWhereRaw('lower(users.email) like ?', [$term])
+                    ->when($agencyId === null, fn (Builder $sub) => $sub
+                        ->orWhereHas('agency', fn (Builder $agency) => $agency->whereRaw('lower(agencies.agency_name) like ?', [$term])));
             });
         }
 
         match ($filters->status) {
             'active' => $query->whereNull('suspended_at'),
             'suspended' => $query->whereNotNull('suspended_at'),
+            'archived' => $query->onlyTrashed(),
             default => null,
         };
 
@@ -51,18 +69,15 @@ class AccountRepository
     }
 
     /** @return array{total_staff: int, active: int, suspended: int, jobs_created: int} */
-    public function kpisForAgency(int $agencyId): array
+    public function kpis(?int $agencyId): array
     {
-        $base = fn () => User::query()
-            ->where('agency_id', $agencyId)
-            ->role(Role::Agency->value)
-            ->whereNull('deleted_at');
+        $base = fn (): Builder => $this->accounts($agencyId);
 
         return [
             'total_staff' => $base()->count(),
             'active' => $base()->whereNull('suspended_at')->count(),
             'suspended' => $base()->whereNotNull('suspended_at')->count(),
-            'jobs_created' => (int) $base()->withCount('jobPostsPosted')->get()->sum('job_posts_posted_count'),
+            'jobs_created' => JobPost::query()->whereIn('posted_by_user_id', $base()->select('users.id'))->count(),
         ];
     }
 
@@ -80,18 +95,39 @@ class AccountRepository
         return Agency::query()->whereKey($agencyId)->lockForUpdate()->firstOrFail();
     }
 
+    /** Locks an agency for a change to one of its existing accounts, even when the agency itself is archived. */
+    public function lockAgencyWithTrashed(int $agencyId): Agency
+    {
+        return Agency::withTrashed()->whereKey($agencyId)->lockForUpdate()->firstOrFail();
+    }
+
+    public function agencyIdOf(int $userId): int
+    {
+        return (int) User::withTrashed()->whereKey($userId)->whereNotNull('agency_id')->valueOrFail('agency_id');
+    }
+
+    /**
+     * The agencies a superadmin can add an account to, with their seats and current admin.
+     *
+     * @return Collection<int, Agency>
+     */
+    public function agencyOptions(): Collection
+    {
+        return Agency::query()->with('adminUser:id,name')
+            ->withCount(['staffUsers as seats_used' => fn (Builder $staff) => $staff->whereIn('users.id', User::query()->role(Role::seatHolders())->select('users.id'))])
+            ->orderBy('agency_name')->get(['id', 'agency_name', 'admin_user_id', 'agency_user_limit']);
+    }
+
     public function agencyUserLimit(int $agencyId): int
     {
         return (int) Agency::query()->whereKey($agencyId)->value('agency_user_limit');
     }
 
-    public function findVisibleForUpdate(int $agencyId, int $userId): User
+    public function findVisibleForUpdate(?int $agencyId, int $userId, bool $archived = false): User
     {
-        return User::query()
+        return $this->accounts($agencyId)
             ->with('staffProfile')
-            ->where('agency_id', $agencyId)
-            ->role(Role::Agency->value)
-            ->whereNull('deleted_at')
+            ->when($archived, fn (Builder $query) => $query->onlyTrashed())
             ->lockForUpdate()
             ->findOrFail($userId);
     }
@@ -107,5 +143,13 @@ class AccountRepository
     public function deleteSessionsFor(int $userId): void
     {
         DB::table('sessions')->where('user_id', $userId)->delete();
+    }
+
+    /** @return Builder<User> */
+    private function accounts(?int $agencyId): Builder
+    {
+        return $agencyId === null
+            ? User::query()->whereNotNull('agency_id')->role(Role::seatHolders())
+            : User::query()->where('agency_id', $agencyId)->role(Role::Agency->value);
     }
 }

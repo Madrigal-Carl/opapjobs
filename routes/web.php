@@ -17,6 +17,7 @@ use App\Http\Controllers\Dashboard\SystemJobPostController;
 use App\Http\Controllers\Dashboard\SystemReviewController;
 use App\Http\Controllers\RedirectController;
 use App\Http\Controllers\SavedJobPostController;
+use App\Http\Controllers\Settings\DefaultPasswordController;
 use App\Http\Controllers\ViewController;
 use Illuminate\Support\Facades\Route;
 
@@ -74,6 +75,11 @@ Route::middleware(['auth', 'verified', 'redirect.staff'])->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [RedirectController::class, 'dashboard'])->name('dashboard');
+
+    // Staff on the default password are held here until they choose their own.
+    Route::get('change-password', [DefaultPasswordController::class, 'edit'])->name('default-password.edit');
+    Route::put('change-password', [DefaultPasswordController::class, 'update'])
+        ->middleware('throttle:6,1')->name('default-password.update');
 
     Route::middleware('dashboard.access')
         ->prefix('dashboard')
@@ -194,6 +200,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('can:'.Permission::ManageAccounts->value)
                 ->name('dashboard.accounts.archive');
 
+            Route::patch('accounts/{account}/restore', [AccountController::class, 'restore'])
+                ->whereNumber('account')
+                ->middleware('can:'.Permission::ManageAccounts->value)
+                ->name('dashboard.accounts.restore');
+
             /**
              * Super Admin console. Every screen is gated on the one
              * superadmin-only capability (docs §2.3). Agencies read and write
@@ -217,7 +228,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::post('agencies/{agency}/archive', [SystemAgencyController::class, 'archive'])->whereNumber('agency')->name('dashboard.system.agencies.archive');
                     Route::post('agencies/{agency}/restore', [SystemAgencyController::class, 'restore'])->whereNumber('agency')->name('dashboard.system.agencies.restore');
 
-                    Route::get('accounts', [ViewController::class, 'systemAccounts'])->name('dashboard.system.accounts');
+                    Route::get('accounts', [AccountController::class, 'index'])->name('dashboard.system.accounts');
 
                     Route::get('job-posts/new', [SystemJobPostController::class, 'create'])->name('dashboard.system.job-posts.create');
                     Route::get('job-posts/duplicates', [SystemJobPostController::class, 'duplicates'])->name('dashboard.system.job-posts.duplicates');
@@ -231,7 +242,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::get('applications', [SystemApplicationController::class, 'index'])->name('dashboard.system.applications');
 
                     Route::get('applicants/{applicant}', [ViewController::class, 'systemApplicantsShow'])->name('dashboard.system.applicants.show');
-                    Route::get('applicants', [ViewController::class, 'systemApplicants'])->name('dashboard.system.applicants');
+                    Route::get('applicants', [ApplicantController::class, 'index'])->name('dashboard.system.applicants');
 
                     Route::get('reviews', [SystemReviewController::class, 'index'])->name('dashboard.system.reviews');
                     Route::put('reviews/{review}', [SystemReviewController::class, 'update'])->whereNumber('review')->name('dashboard.system.reviews.update');

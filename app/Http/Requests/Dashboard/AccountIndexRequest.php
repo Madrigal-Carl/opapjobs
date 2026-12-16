@@ -2,14 +2,16 @@
 
 namespace App\Http\Requests\Dashboard;
 
+use App\Enums\Role;
 use App\Support\AccountIndexFilters;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class AccountIndexRequest extends FormRequest
 {
     public function getRedirectUrl(): string
     {
-        return route('dashboard.accounts');
+        return $this->url();
     }
 
     /** @return array<string, mixed> */
@@ -17,7 +19,8 @@ class AccountIndexRequest extends FormRequest
     {
         return [
             'q' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:active,suspended'],
+            'status' => ['nullable', 'in:active,suspended,archived'],
+            'role' => ['nullable', Rule::in(Role::seatHolders())],
             'per_page' => ['nullable', 'integer', 'in:10,25,50'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];

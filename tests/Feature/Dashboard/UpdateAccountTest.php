@@ -4,6 +4,11 @@ use App\Models\Agency;
 use App\Models\AuditLog;
 use App\Models\StaffProfile;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 
 function updateAdmin(): User
 {
@@ -176,4 +181,44 @@ test('agency users cannot update staff accounts', function () {
         ->assertForbidden();
 
     expect($staff->fresh()->name)->not->toBe('Updated Name');
+});
+
+test('resetting the password puts back the default, signs the person out and asks them to verify again', function () {
+    Notification::fake();
+    $admin = updateAdmin();
+    $staff = updateStaff($admin, ['password' => 'their-own-password', 'remember_token' => 'old-token']);
+    DB::table('sessions')->insert(['id' => 'staff-session', 'user_id' => $staff->id, 'payload' => '', 'last_activity' => time()]);
+    Password::broker()->createToken($staff);
+
+    $this->actingAs($admin)->put(route('dashboard.accounts.update', $staff), updatePayload(['reset_password' => true, 'password' => 'chosen-by-client']))
+        ->assertSessionHasNoErrors();
+
+    $staff->refresh();
+
+    expect(Hash::check('opapjobs@123', $staff->password))->toBeTrue()
+        ->and($staff->must_change_password)->toBeTrue()
+        ->and($staff->email_verified_at)->toBeNull()
+        ->and($staff->remember_token)->toBeNull()
+        ->and(DB::table('sessions')->where('user_id', $staff->id)->exists())->toBeFalse()
+        ->and(DB::table('password_reset_tokens')->where('email', $staff->email)->exists())->toBeFalse()
+        ->and(AuditLog::query()->where('action', 'account.password_reset')->sole()->subject_id)->toBe($staff->id);
+    Notification::assertSentTo($staff, VerifyEmail::class);
+});
+
+test('the password stays the same unless a reset is asked for', function (array $extra) {
+    $admin = updateAdmin();
+    $staff = updateStaff($admin);
+
+    $this->actingAs($admin)->put(route('dashboard.accounts.update', $staff), updatePayload($extra))
+        ->assertSessionHasNoErrors();
+
+    expect(Hash::check('password', $staff->fresh()->password))->toBeTrue();
+})->with(['not sent' => [[]], 'false' => [['reset_password' => false]], 'password sent alone' => [['password' => 'chosen-by-client']]]);
+
+test('an admin cannot reset a password in another agency', function () {
+    $staff = updateStaff(updateAdmin());
+
+    $this->actingAs(updateAdmin())->put(route('dashboard.accounts.update', $staff), updatePayload(['reset_password' => true]))->assertNotFound();
+
+    expect(Hash::check('password', $staff->fresh()->password))->toBeTrue();
 });

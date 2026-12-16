@@ -5,6 +5,7 @@ use App\Events\StaffAccountCreated;
 use App\Models\Agency;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 
 function storeAdmin(array $agencyAttributes = []): User
 {
@@ -37,7 +38,9 @@ test('an admin can add a staff account for their own agency', function () {
 
     expect($staff->agency_id)->toBe($admin->agency_id)
         ->and($staff->created_by_user_id)->toBe($admin->id)
-        ->and($staff->email_verified_at)->not->toBeNull()
+        ->and($staff->email_verified_at)->toBeNull()
+        ->and($staff->must_change_password)->toBeTrue()
+        ->and(Hash::check('opapjobs@123', $staff->password))->toBeTrue()
         ->and($staff->hasRole(Role::Agency->value))->toBeTrue()
         ->and($staff->getRoleNames()->all())->toBe([Role::Agency->value])
         ->and($staff->staffProfile?->phone)->toBe('+63 917 123 4567')

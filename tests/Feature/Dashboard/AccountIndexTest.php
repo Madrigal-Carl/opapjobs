@@ -36,7 +36,7 @@ test('the accounts page returns filtered staff rows with meta and seats', functi
             ->has('staff.data', 2)
             ->where('staff.meta.total', 2)
             ->where('staff.meta.per_page', 10)
-            ->where('filters', ['q' => null, 'status' => null, 'per_page' => 10])
+            ->where('filters', ['q' => null, 'status' => null, 'role' => null, 'per_page' => 10])
             ->where('seats', ['used' => 3, 'limit' => 5])
             ->missing('kpis')
             ->loadDeferredProps(fn (Assert $reload) => $reload
@@ -153,7 +153,8 @@ test('the accounts page rejects invalid query parameters', function (string $par
     'oversized page size' => ['per_page', 100],
     'long search' => ['q', str_repeat('x', 101)],
     'array search' => ['q', ['test']],
-    'invalid status' => ['status', 'archived'],
+    'invalid status' => ['status', 'bogus'],
+    'invalid role' => ['role', 'applicant'],
     'zero page' => ['page', 0],
     'fractional page' => ['page', 1.5],
 ]);

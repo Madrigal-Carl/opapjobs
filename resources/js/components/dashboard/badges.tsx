@@ -171,10 +171,12 @@ export function AccountStatusBadge({ status }: { status: AccountStatus }) {
         <Badge
             variant="outline"
             className={cn(
-                'h-auto rounded-[5px] px-2.5 py-[3px] text-xs font-semibold',
-                status === 'Active'
-                    ? 'border-transparent bg-[#E2F3EA] text-[#1F7A4D]'
-                    : 'border-transparent bg-[#FCEDEC] text-[#C4373C]',
+                'h-auto rounded-[5px] border-transparent px-2.5 py-[3px] text-xs font-semibold capitalize',
+                {
+                    active: 'bg-[#E2F3EA] text-[#1F7A4D]',
+                    suspended: 'bg-[#FCEDEC] text-[#C4373C]',
+                    archived: 'bg-[#EEF1F3] text-[#3E5466]',
+                }[status],
             )}
         >
             {status}

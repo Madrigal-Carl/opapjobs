@@ -5,6 +5,7 @@ use App\Exceptions\JobPost\JobPostException;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\CheckUserSuspended;
 use App\Http\Middleware\EnsureCanAccessDashboard;
+use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RedirectStaffToDashboard;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             CheckUserSuspended::class,
+            EnsurePasswordChanged::class,
         ]);
 
         $middleware->alias([
@@ -130,7 +132,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     return null;
                 }
                 $message = $request->routeIs('dashboard.accounts.archive')
-                    ? __('Something went wrong. The staff account was not removed. Please try again.')
+                    ? __('Something went wrong. The staff account was not archived. Please try again.')
                     : __('Something went wrong. The staff account was not saved.');
                 Toast::error($message);
                 if ($request->expectsJson()) {
