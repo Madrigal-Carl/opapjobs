@@ -334,12 +334,9 @@ function StepBadge({
 }
 
 export type JobPostWizardProps = JobPostFormProps & {
-    /** Superadmin console: its own copy and agency picker, and its own save route. */
+    /** Superadmin console: its own agency picker, job posts list and save route. */
     console?: {
-        title: string;
-        subtitle: string;
         backHref: string;
-        backLabel: string;
         beforeSteps: ReactNode;
         /** Where to send the form, with extra fields; `null` stops the save (the page shows why). */
         onPublish: (values: JobForm) => {
@@ -355,9 +352,7 @@ export type JobPostWizardProps = JobPostFormProps & {
 /** The four-step job post form used by Post a job, Edit job and the superadmin's Add job post. */
 export function JobPostWizard(props: JobPostWizardProps) {
     const { agency, categories, options, today, jobPost } = props;
-    const title =
-        props.console?.title ??
-        (jobPost ? 'Update job post' : 'Post a new job');
+    const title = jobPost ? 'Update job post' : 'Post a new job';
     const [publishing, setPublishing] = useState(false);
     const publishingRef = useRef(false);
     const schema = useMemo(
@@ -710,15 +705,14 @@ export function JobPostWizard(props: JobPostWizardProps) {
                                 strokeWidth={2}
                                 aria-hidden="true"
                             />
-                            {props.console?.backLabel ?? 'Back to jobs'}
+                            Back to jobs
                         </Link>
                     }
                     title={title}
                     subtitle={
-                        props.console?.subtitle ??
-                        (jobPost
+                        jobPost
                             ? 'Four short steps. Changes go live once you save.'
-                            : 'Four short steps. You can review everything before it is published.')
+                            : 'Four short steps. You can review everything before it is published.'
                     }
                     actions={
                         props.console ? undefined : (

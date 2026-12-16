@@ -169,11 +169,6 @@ class ViewController extends Controller
         return Inertia::render('dashboard/system/accounts');
     }
 
-    public function systemApplications(): Response
-    {
-        return Inertia::render('dashboard/system/applications');
-    }
-
     public function systemApplicants(): Response
     {
         return Inertia::render('dashboard/system/applicants/index');

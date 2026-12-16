@@ -3,6 +3,7 @@
 namespace App\Repositories\JobPost;
 
 use App\Enums\ApplicationStage;
+use App\Enums\DataScope;
 use App\Enums\JobPostDisplayStatus;
 use App\Enums\JobPostSort;
 use App\Enums\JobPostStatus;
@@ -17,6 +18,7 @@ use App\Models\JobPostQuestion;
 use App\Models\JobPostQuestionOption;
 use App\Models\JobSubcategory;
 use App\Models\User;
+use App\Support\DataScopeResolver;
 use App\Support\JobPostIndexFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -233,12 +235,14 @@ class JobPostRepository
     /** @return LengthAwarePaginator<int, JobPost> */
     public function paginateForUser(User $user, JobPostIndexFilters $filters): LengthAwarePaginator
     {
+        // Only a viewer who sees every Agency has an Agency column to fill and search.
+        $seesAllAgencies = DataScopeResolver::for($user) === DataScope::All;
         $query = JobPost::query()->visibleTo($user)->select([
             'job_posts.id', 'job_posts.job_title', 'job_posts.work_location', 'job_posts.created_at',
             'job_posts.closing_date', 'job_posts.salary_currency', 'job_posts.monthly_salary_min',
             'job_posts.monthly_salary_max', 'job_posts.recruitment_type', 'job_posts.status', 'job_posts.is_urgent',
-            'job_posts.vacant_positions', 'job_posts.job_order_number',
-        ])->withCount([
+            'job_posts.vacant_positions', 'job_posts.job_order_number', 'job_posts.agency_id',
+        ])->when($seesAllAgencies, fn (Builder $query) => $query->with('agency:id,agency_name'))->withCount([
             'applications',
             'applications as hired_count' => fn (Builder $query) => $query->where('stage', ApplicationStage::Endorsed->value),
         ]);
@@ -255,13 +259,15 @@ class JobPostRepository
 
         if ($filters->q !== null) {
             $pattern = '%'.addcslashes($filters->q, '%_\\').'%';
-            $query->where(function (Builder $search) use ($pattern): void {
+            $query->where(function (Builder $search) use ($pattern, $seesAllAgencies): void {
                 $search->where(fn (Builder $titles) => $this->searchColumn($titles, 'job_posts.job_title', $pattern))
                     ->orWhere(fn (Builder $locations) => $this->searchColumn($locations, 'job_posts.work_location', $pattern))
                     ->orWhere(fn (Builder $jobOrders) => $this->searchColumn($jobOrders, 'job_posts.job_order_number', $pattern))
                     ->orWhereHas('employer', fn (Builder $employers) => $this->searchColumn($employers, 'employers.employer_name', $pattern))
                     ->orWhereHas('subcategory', fn (Builder $subcategories) => $this->searchColumn($subcategories, 'job_subcategories.subcategory_name', $pattern))
-                    ->orWhereHas('category', fn (Builder $categories) => $this->searchColumn($categories, 'job_categories.category_name', $pattern));
+                    ->orWhereHas('category', fn (Builder $categories) => $this->searchColumn($categories, 'job_categories.category_name', $pattern))
+                    ->when($seesAllAgencies, fn (Builder $search) => $search
+                        ->orWhereHas('agency', fn (Builder $agencies) => $this->searchColumn($agencies, 'agencies.agency_name', $pattern)));
             });
         }
 

@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { applications } from '@/routes/dashboard';
+import { applications as systemApplications } from '@/routes/dashboard/system';
 import { show as applicantShow } from '@/routes/dashboard/applicants';
 import { show as applicationPage } from '@/routes/dashboard/applications';
 import { show as jobPage } from '@/routes/dashboard/jobs';
@@ -633,6 +634,10 @@ export default function DashboardApplicationShow({
     const [scheduleOpen, setScheduleOpen] = useState(false);
     const [note, setNote] = useState('');
     const { auth } = usePage().props;
+    // A superadmin came from the console's list, not the Agency one.
+    const listRoute = auth.permissions.includes('view system overview')
+        ? systemApplications()
+        : applications();
     useAutoReviewOnOpen(
         application?.id ?? 0,
         application !== undefined && canAutoReview(application, auth),
@@ -640,7 +645,7 @@ export default function DashboardApplicationShow({
 
     setLayoutProps({
         breadcrumbs: [
-            { title: 'Applications', href: applications() },
+            { title: 'Applications', href: listRoute },
             {
                 title: application?.applicant.name ?? 'Application not found',
                 href: '#',
@@ -659,7 +664,7 @@ export default function DashboardApplicationShow({
                             icon={UserRound}
                             title="This application no longer exists"
                             message="It may have been withdrawn or removed from the workspace."
-                            onReset={() => router.get(applications().url)}
+                            onReset={() => router.get(listRoute.url)}
                             resetLabel="Back to applications"
                         />
                     </Card>
@@ -765,7 +770,7 @@ export default function DashboardApplicationShow({
             <Head title={`${applicant.name} · Application`} />
             <DashboardPage className="gap-5 pt-5 wrap-anywhere text-[#17334B]">
                 <RecordNav
-                    backHref={applications()}
+                    backHref={listRoute}
                     backLabel="Back to applications"
                     backTestId="button-back-to-applications"
                     label={`Application #${application.id}`}

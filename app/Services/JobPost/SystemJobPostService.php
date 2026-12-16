@@ -12,8 +12,6 @@ use App\Models\User;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\JobPost\JobPostRepository;
 use App\Repositories\JobPost\SystemJobPostRepository;
-use App\Support\SystemJobPostIndexFilters;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -26,24 +24,6 @@ class SystemJobPostService
         private JobPostService $jobPosts,
         private AuditLogRepository $audit,
     ) {}
-
-    /** @return LengthAwarePaginator<int, JobPost> */
-    public function list(SystemJobPostIndexFilters $filters): LengthAwarePaginator
-    {
-        return $this->system->paginate($filters);
-    }
-
-    /** @return array{total: int, active: int, expired: int, closed: int, archived: int} */
-    public function kpis(): array
-    {
-        return $this->system->kpis();
-    }
-
-    /** @return list<array{id: int, name: string}> */
-    public function agencyOptions(): array
-    {
-        return $this->system->agencyOptions();
-    }
 
     /**
      * shortcut: sends every active agency's categories and employers at once, load them per agency once agencies number in the hundreds.
@@ -88,12 +68,6 @@ class SystemJobPostService
         $agencyId = $data->excludeId === null ? (int) $agencyId : $this->system->find($data->excludeId)->agency_id;
 
         return $this->posts->findDuplicates($actor, $agencyId, $data->employerId, Str::lower(Str::squish($data->title)), $data->subcategoryId, $data->excludeId);
-    }
-
-    /** @return array<string, mixed> */
-    public function details(int $id): array
-    {
-        return $this->system->details($id);
     }
 
     public function create(User $actor, int $agencyId, StoreJobPostData $data): JobPost

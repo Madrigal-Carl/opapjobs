@@ -1,4 +1,4 @@
-import { Head, setLayoutProps } from '@inertiajs/react';
+import { setLayoutProps } from '@inertiajs/react';
 import { Building2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -15,16 +15,14 @@ import type { EditableJobPost, JobPostFormProps } from '@/data/job-form';
 import * as system from '@/routes/dashboard/system';
 import {
     create as jobPostCreate,
-    edit as jobPostEdit,
-    show as jobPostShow,
     store as jobPostStore,
     update as jobPostUpdate,
 } from '@/routes/dashboard/system/job-posts';
 import type { Pathway } from '@/types/agency';
 
 /**
- * Add job post, and Edit job post when the server sends one: the agency's own
- * four-step post-a-job form, plus an agency picker because in this console
+ * Post a job, and Update job post when the server sends one: the agency's own
+ * four-step form, plus an agency picker because in this console
  * nobody is signed in "as" an agency. The server applies the agency side's
  * rules (`SystemJobPostController::store|update`).
  */
@@ -76,12 +74,8 @@ export default function SystemJobPostCreate(props: Props) {
     if (editing) {
         setLayoutProps({
             breadcrumbs: [
-                { title: 'Job posts', href: system.jobPosts() },
-                {
-                    title: props.jobPost.job_title,
-                    href: jobPostShow(props.jobPost.id),
-                },
-                { title: 'Edit', href: jobPostEdit(props.jobPost.id) },
+                { title: 'Jobs', href: system.jobPosts() },
+                { title: 'Update job post', href: '#' },
             ],
         });
     }
@@ -214,7 +208,6 @@ export default function SystemJobPostCreate(props: Props) {
 
     return (
         <>
-            <Head title={editing ? 'Edit job post' : 'Add job post'} />
             <JobPostWizard
                 jobPost={editing ? props.jobPost : undefined}
                 agency={{
@@ -227,16 +220,7 @@ export default function SystemJobPostCreate(props: Props) {
                 options={(form ?? anyForm)?.options ?? NO_OPTIONS}
                 today={(form ?? anyForm)?.today ?? ''}
                 console={{
-                    title: editing ? 'Edit job post' : 'Add job post',
-                    subtitle: editing
-                        ? 'Four short steps. Changes go live once you save.'
-                        : 'Four short steps. You can review everything before it is published.',
-                    backHref: editing
-                        ? jobPostShow(props.jobPost.id).url
-                        : system.jobPosts().url,
-                    backLabel: editing
-                        ? 'Back to job post'
-                        : 'Back to job posts',
+                    backHref: system.jobPosts().url,
                     beforeSteps: agencyCard,
                     onPublish: target,
                     onServerErrors: (errors) => {
@@ -253,11 +237,11 @@ export default function SystemJobPostCreate(props: Props) {
 SystemJobPostCreate.layout = {
     breadcrumbs: [
         {
-            title: 'Job posts',
+            title: 'Jobs',
             href: system.jobPosts(),
         },
         {
-            title: 'Add job post',
+            title: 'New Job',
             href: jobPostCreate(),
         },
     ],

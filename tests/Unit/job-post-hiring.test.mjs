@@ -12,12 +12,13 @@ await test('the jobs column shows endorsed applicants over vacancies instead of 
     const imports = {
         'react/jsx-runtime': jsxRuntime,
         'lucide-react': { Users: () => null },
-        '@/routes/dashboard': { jobs: () => '/dashboard/jobs' },
     };
     compileFunction(
         ts.transpileModule(
-            readFileSync('resources/js/pages/dashboard/jobs.tsx', 'utf8') +
-                '\nexport { jobPostColumns };',
+            readFileSync(
+                'resources/js/components/dashboard/job-posts-list.tsx',
+                'utf8',
+            ),
             {
                 compilerOptions: {
                     module: ts.ModuleKind.CommonJS,
@@ -27,9 +28,9 @@ await test('the jobs column shows endorsed applicants over vacancies instead of 
         ).outputText,
         ['require', 'exports'],
     )((name) => imports[name] ?? {}, exports);
-    const column = exports.jobPostColumns.find(
-        (column) => column.key === 'applicants',
-    );
+    const column = exports
+        .jobPostColumns((id) => `/dashboard/jobs/${id}`)
+        .find((column) => column.key === 'applicants');
 
     for (const hired of [0, 2, 5]) {
         const html = renderToStaticMarkup(

@@ -11,6 +11,7 @@ import PublicLayout from '@/layouts/public-layout';
 import { holdPageWhileLocked } from '@/lib/hold-page-while-locked';
 import SettingsLayout from '@/layouts/settings/layout';
 import { jobs } from '@/routes/dashboard';
+import { jobPosts } from '@/routes/dashboard/system';
 
 /** Every page shares one browser-tab title; per-page `<Head title>` values are ignored. */
 const PAGE_TITLE = 'OPAP Jobs Abroad';
@@ -30,7 +31,9 @@ void createInertiaApp({
         visitOptions: (href, options) => {
             // A late deferred KPI response must not undo a newer Jobs filter URL.
             const isJobPostKpiReload =
-                new URL(href, window.location.href).pathname === jobs().url &&
+                [jobs().url, jobPosts().url].includes(
+                    new URL(href, window.location.href).pathname,
+                ) &&
                 options.only?.length === 1 &&
                 options.only[0] === 'kpis';
 

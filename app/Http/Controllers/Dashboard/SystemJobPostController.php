@@ -3,42 +3,50 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\JobPost\ChangeSystemJobPostStatusAction;
-use App\Actions\JobPost\ListSystemJobPostsAction;
+use App\Actions\JobPost\ListJobPostsAction;
 use App\Actions\JobPost\SaveSystemJobPostAction;
+use App\Actions\JobPost\ShowJobPostAction;
 use App\Actions\JobPost\ShowSystemJobPostAction;
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\ChangeSystemJobPostStatusRequest;
+use App\Http\Requests\Dashboard\JobPostIndexRequest;
 use App\Http\Requests\Dashboard\StoreSystemJobPostRequest;
 use App\Http\Requests\Dashboard\SystemJobPostDuplicateRequest;
-use App\Http\Requests\Dashboard\SystemJobPostIndexRequest;
 use App\Http\Requests\Dashboard\UpdateJobPostRequest;
 use App\Http\Resources\SystemJobPostRowResource;
 use App\Support\Toast;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** The superadmin console's Job posts screens. */
+/** The superadmin console's Job posts screens: the staff pages across every Agency. */
 class SystemJobPostController extends Controller
 {
-    public function index(SystemJobPostIndexRequest $request, ListSystemJobPostsAction $list): Response
+    public function index(JobPostIndexRequest $request, ListJobPostsAction $list): Response
     {
         $filters = $request->filters();
-        $posts = $list->execute($filters);
+        $user = $request->user();
 
         return Inertia::render('dashboard/system/job-posts/index', [
-            'posts' => [
-                'data' => SystemJobPostRowResource::collection($posts->getCollection())->resolve($request),
-                'meta' => [
-                    'current_page' => $posts->currentPage(), 'last_page' => $posts->lastPage(),
-                    'per_page' => $posts->perPage(), 'total' => $posts->total(),
-                    'from' => $posts->firstItem(), 'to' => $posts->lastItem(),
-                ],
-            ],
+            'jobPosts' => function () use ($user, $filters, $request, $list): array {
+                $results = $list->execute($user, $filters)['posts'];
+                assert($results !== null);
+
+                return [
+                    'data' => SystemJobPostRowResource::collection($results->getCollection())->resolve($request),
+                    'meta' => [
+                        'current_page' => $results->currentPage(), 'last_page' => $results->lastPage(),
+                        'per_page' => $results->perPage(), 'total' => $results->total(),
+                        'from' => $results->firstItem(), 'to' => $results->lastItem(),
+                    ],
+                ];
+            },
             'filters' => $filters->toArray(),
-            'agencies' => $list->agencyOptions(),
-            'kpis' => Inertia::defer(fn (): array => $list->kpis()),
+            'kpis' => Inertia::defer(fn (): ?array => $list->execute($user, $filters, includePosts: false, includeKpis: true)['kpis']),
+            'canManageJobs' => $user->can(Permission::ManageJob->value),
         ]);
     }
 
@@ -60,9 +68,14 @@ class SystemJobPostController extends Controller
         return response()->json(['duplicates' => $action->duplicates($request->user(), $request->agencyId(), $request->toDto())]);
     }
 
-    public function show(int $jobPost, ShowSystemJobPostAction $action): Response
+    public function show(Request $request, int $jobPost, ShowJobPostAction $action, ShowSystemJobPostAction $previewAction): Response
     {
-        return Inertia::render('dashboard/system/job-posts/show', ['post' => $action->execute($jobPost)]);
+        return Inertia::render('dashboard/system/job-posts/show', [
+            ...$action->execute($request->user(), $jobPost),
+            'canManage' => $request->user()->can(Permission::ManageJob->value),
+            // The Edit form's data, sent only when Preview is opened.
+            'preview' => Inertia::optional(fn () => $previewAction->editForm($jobPost)),
+        ]);
     }
 
     /** Edit reuses the Add job post page, filled in with the saved post. */

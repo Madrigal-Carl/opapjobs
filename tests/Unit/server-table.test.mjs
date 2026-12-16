@@ -149,6 +149,9 @@ await test('a delayed Jobs KPI response preserves the newer filtered URL and his
             },
         },
         '@/routes/dashboard': { jobs: () => ({ url: '/dashboard/jobs' }) },
+        '@/routes/dashboard/system': {
+            jobPosts: () => ({ url: '/dashboard/system/job-posts' }),
+        },
         '@/lib/hold-page-while-locked': { holdPageWhileLocked: () => {} },
     });
     config.set('visitOptions', appOptions.defaults?.visitOptions);
@@ -227,6 +230,12 @@ await test('a delayed Jobs KPI response preserves the newer filtered URL and his
             only: ['jobPosts', 'filters'],
         }),
         {},
+    );
+    assert.deepEqual(
+        appOptions.defaults.visitOptions('/dashboard/system/job-posts', {
+            only: ['kpis'],
+        }),
+        { preserveUrl: true },
     );
     assert.deepEqual(
         appOptions.defaults.visitOptions('/dashboard/applicants', {

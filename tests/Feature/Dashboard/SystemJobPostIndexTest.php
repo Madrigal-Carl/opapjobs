@@ -1,7 +1,7 @@
 <?php
 
-use App\Enums\Pathway;
 use App\Models\Agency;
+use App\Models\Application;
 use App\Models\JobPost;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -17,30 +17,31 @@ test('superadmin sees job posts from every agency', function () {
     $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard/system/job-posts/index')
-            ->where('posts.meta.total', 2)
-            ->where('filters.status', 'all')
-            ->where('filters.sort', 'newest')
-            ->has('posts.data.0', fn (Assert $row) => $row
-                ->hasAll(['id', 'job_title', 'work_location', 'job_order_number', 'recruitment_type', 'salary_currency',
-                    'monthly_salary_min', 'monthly_salary_max', 'closing_date', 'created_at', 'display_status', 'status', 'applications_count', 'agency'])
+            ->where('jobPosts.meta.total', 2)
+            ->where('filters', ['q' => null, 'status' => null, 'recruitment_type' => null, 'sort' => 'newest', 'per_page' => 10])
+            ->where('canManageJobs', true)
+            ->where('jobPosts.data', fn ($rows) => $rows->pluck('agency.name', 'job_title')->sortKeys()->all() === ['Nurse' => 'Bravo', 'Welder' => 'Alpha'])
+            ->has('jobPosts.data.0', fn (Assert $row) => $row
+                ->hasAll(['applicants_count', 'hired_count', 'vacant_positions', 'display_status', 'agency.id'])
                 ->etc())
-            ->has('agencies', 2));
+            ->missing('agencies'));
 });
 
-test('status all includes archived and each status filters by display status', function (string $status, string $title) {
+test('archived posts show only under the archived filter and each status filters by display status', function (string $status, string $title) {
     JobPost::factory()->neverExpires()->create(['job_title' => 'Active post']);
     JobPost::factory()->expiredByDate()->create(['job_title' => 'Expired post']);
     JobPost::factory()->closed()->create(['job_title' => 'Closed post']);
     JobPost::factory()->archived()->create(['job_title' => 'Archived post']);
 
     $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts'))
-        ->assertInertia(fn (Assert $page) => $page->where('posts.meta.total', 4));
+        ->assertInertia(fn (Assert $page) => $page->where('jobPosts.meta.total', 3)
+            ->where('jobPosts.data', fn ($rows) => ! $rows->contains('job_title', 'Archived post')));
 
     $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts', ['status' => $status]))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('posts.meta.total', 1)
-            ->where('posts.data.0.job_title', $title)
-            ->where('posts.data.0.display_status', $status));
+            ->where('jobPosts.meta.total', 1)
+            ->where('jobPosts.data.0.job_title', $title)
+            ->where('jobPosts.data.0.display_status', $status));
 })->with([
     ['active', 'Active post'],
     ['expired', 'Expired post'],
@@ -57,51 +58,28 @@ test('search matches title, job order number and agency name', function (string 
 
     $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts', ['q' => $q]))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('posts.meta.total', 1)
-            ->where('posts.data.0.job_title', 'Ship Electrician'));
+            ->where('jobPosts.meta.total', 1)
+            ->where('jobPosts.data.0.job_title', 'Ship Electrician'));
 })->with(['electrician', '777001', 'harbor']);
 
 test('search treats % and _ literally', function () {
     JobPost::factory()->create(['job_title' => 'Cook']);
 
     $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts', ['q' => '_']))
-        ->assertInertia(fn (Assert $page) => $page->where('posts.meta.total', 0));
+        ->assertInertia(fn (Assert $page) => $page->where('jobPosts.meta.total', 0));
     $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts', ['q' => '%']))
-        ->assertInertia(fn (Assert $page) => $page->where('posts.meta.total', 0));
+        ->assertInertia(fn (Assert $page) => $page->where('jobPosts.meta.total', 0));
 });
 
-test('agency and pathway filters', function () {
-    $land = Agency::factory()->create(['pathway' => Pathway::Landbased]);
-    $sea = Agency::factory()->create(['pathway' => Pathway::Seabased]);
-    JobPost::factory()->create(['job_title' => 'Land job', 'agency_id' => $land->id]);
-    JobPost::factory()->create(['job_title' => 'Sea job', 'agency_id' => $sea->id]);
-
-    $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts', ['agency' => $sea->id]))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('posts.meta.total', 1)
-            ->where('posts.data.0.job_title', 'Sea job')
-            ->where('filters.agency', $sea->id));
-
-    $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts', ['pathway' => 'landbased']))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('posts.meta.total', 1)
-            ->where('posts.data.0.job_title', 'Land job'));
-});
-
-test('sorts newest first by default and by title', function () {
+test('sorts newest first by default', function () {
     JobPost::factory()->create(['job_title' => 'Bravo', 'created_at' => now()->subDays(2)]);
     JobPost::factory()->create(['job_title' => 'Charlie', 'created_at' => now()->subDay()]);
     JobPost::factory()->create(['job_title' => 'Alpha', 'created_at' => now()->subDays(3)]);
 
     $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('posts.data.0.job_title', 'Charlie')
-            ->where('posts.data.2.job_title', 'Alpha'));
-
-    $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts', ['sort' => 'title']))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('posts.data.0.job_title', 'Alpha')
-            ->where('posts.data.2.job_title', 'Charlie'));
+            ->where('jobPosts.data.0.job_title', 'Charlie')
+            ->where('jobPosts.data.2.job_title', 'Alpha'));
 });
 
 test('paginates 10 per page', function () {
@@ -110,28 +88,28 @@ test('paginates 10 per page', function () {
 
     $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts', ['page' => 2]))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('posts.meta.per_page', 10)
-            ->where('posts.meta.last_page', 2)
-            ->has('posts.data', 1));
+            ->where('jobPosts.meta.per_page', 10)
+            ->where('jobPosts.meta.last_page', 2)
+            ->has('jobPosts.data', 1));
 });
 
-test('invalid filters fall back to the defaults', function () {
-    JobPost::factory()->create();
-
-    $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts', ['status' => 'bogus', 'sort' => 'bogus', 'pathway' => 'air']))
-        ->assertRedirect(route('dashboard.system.job-posts'));
+test('invalid filters are rejected', function () {
+    $this->actingAs($this->superadmin)->from(route('dashboard.system.job-posts'))
+        ->get(route('dashboard.system.job-posts', ['status' => 'bogus', 'sort' => 'bogus']))
+        ->assertRedirect(route('dashboard.system.job-posts'))->assertSessionHasErrors(['status', 'sort']);
 });
 
-test('kpis count job posts by display status', function () {
-    JobPost::factory()->neverExpires()->count(2)->create();
-    JobPost::factory()->closed()->create();
-    JobPost::factory()->archived()->create();
+test('kpis cover job posts and applications of every agency', function () {
+    JobPost::factory()->neverExpires()->count(2)->create(['recruitment_type' => 'joborder'])
+        ->each(fn (JobPost $post) => Application::factory()->endorsed()->create(['job_post_id' => $post->id]));
+    JobPost::factory()->closed()->create(['recruitment_type' => 'manpooling']);
+    JobPost::factory()->archived()->create(['recruitment_type' => 'joborder']);
 
     $this->actingAs($this->superadmin)->get(route('dashboard.system.job-posts'))
         ->assertInertia(fn (Assert $page) => $page
             ->missing('kpis')
             ->loadDeferredProps(fn (Assert $reload) => $reload
-                ->where('kpis', ['total' => 4, 'active' => 2, 'expired' => 0, 'closed' => 1, 'archived' => 1])));
+                ->where('kpis', ['active_jobs' => 2, 'total_applicants' => 2, 'with_job_order' => 2, 'successful_placements' => 2])));
 });
 
 test('admin and agency staff cannot open it', function (string $role) {
