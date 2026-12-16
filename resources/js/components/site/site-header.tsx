@@ -1,6 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
-    BriefcaseBusiness,
     Building2,
     ChevronDown,
     ChevronRight,
@@ -42,7 +41,6 @@ const resourceLinks = [
 ];
 
 const jobLinks = [
-    { label: 'Browse Jobs', icon: BriefcaseBusiness, href: jobsIndex.url() },
     {
         label: 'Landbased Jobs',
         icon: Building2,
@@ -346,14 +344,7 @@ export function SiteHeader() {
                             onClick={closeMobile}
                             data-testid="link-mobile-home"
                         >
-                            Home <ChevronRight size={18} />
-                        </a>
-                        <a
-                            href={agenciesIndex.url()}
-                            onClick={closeMobile}
-                            data-testid="link-mobile-agencies"
-                        >
-                            Agencies <ChevronRight size={18} />
+                            Home
                         </a>
                         <button
                             type="button"
@@ -380,6 +371,13 @@ export function SiteHeader() {
                                 ))}
                             </div>
                         )}
+                        <a
+                            href={agenciesIndex.url()}
+                            onClick={closeMobile}
+                            data-testid="link-mobile-agencies"
+                        >
+                            Agencies
+                        </a>
                         <button
                             type="button"
                             onClick={() =>
@@ -416,7 +414,7 @@ export function SiteHeader() {
                             onClick={closeMobile}
                             data-testid="link-mobile-contact"
                         >
-                            Contact Us <ChevronRight size={18} />
+                            Contact Us
                         </a>
                     </div>
                     {!user && (
