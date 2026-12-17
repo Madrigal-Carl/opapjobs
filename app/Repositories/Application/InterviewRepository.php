@@ -9,6 +9,7 @@ use App\Models\ApplicationInterview;
 use App\Models\User;
 use App\Support\InterviewIndexFilters;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,12 @@ class InterviewRepository
             'status' => $status, 'cancellation_reason' => $cancellationReason,
             'status_changed_by_user_id' => $user->id, 'status_changed_at' => now(),
         ]);
+    }
+
+    /** @return Collection<int, ApplicationInterview> */
+    public function scheduledFor(Application $application): Collection
+    {
+        return $application->interviews()->where('status', InterviewStatus::Scheduled->value)->lockForUpdate()->get();
     }
 
     /** Moves the application's still-scheduled interviews to the given status; returns how many changed. */

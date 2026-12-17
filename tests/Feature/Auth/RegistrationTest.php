@@ -35,3 +35,25 @@ test('new users can register', function () {
 
     Notification::assertSentTo($user, QueuedVerifyEmail::class);
 });
+
+test('sign-ups from one connection are limited each hour and failed ones do not count', function () {
+    Notification::fake();
+    $signUp = function (string $email) {
+        auth()->logout();
+
+        return $this->post(route('register.store'), [
+            'name' => 'Test User', 'email' => $email, 'password' => 'password', 'password_confirmation' => 'password',
+        ]);
+    };
+
+    $signUp('not-an-email')->assertSessionHasErrors('email');
+    foreach (range(1, 20) as $number) {
+        $signUp("applicant{$number}@example.com")->assertSessionHasNoErrors();
+    }
+
+    $signUp('applicant21@example.com')->assertSessionHasErrors(['email' => 'Too many accounts were created from this connection. Please try again in an hour.']);
+    expect(User::where('email', 'applicant21@example.com')->exists())->toBeFalse();
+
+    $this->travel(61)->minutes();
+    $signUp('applicant21@example.com')->assertSessionHasNoErrors();
+});

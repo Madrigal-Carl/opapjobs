@@ -81,7 +81,30 @@ class ApplicationService
             throw IllegalApplicationTransitionException::interviewRequired();
         }
 
+        if ($next === ApplicationStage::Endorsed) {
+            $this->settleInterviews($application, $user, $ipAddress);
+        }
+
         return $this->transition($application, $user, $next, $note, $ipAddress);
+    }
+
+    /** Endorsing ends the interview step: a slot that has passed was attended, one still ahead is cancelled. */
+    private function settleInterviews(Application $application, User $user, string $ipAddress): void
+    {
+        foreach ($this->interviews->scheduledFor($application) as $interview) {
+            $isUpcoming = $interview->scheduled_at->isFuture();
+
+            $this->interviews->setStatus(
+                $interview, $user,
+                $isUpcoming ? InterviewStatus::Cancelled : InterviewStatus::Attended,
+                $isUpcoming ? 'You have been endorsed to the employer, so this interview is no longer needed.' : null,
+            );
+            $this->audit->recordInterviewChange($interview, $user, 'status_changed', $ipAddress);
+
+            if ($isUpcoming) {
+                InterviewUpdated::dispatch($interview, InterviewStatus::Cancelled);
+            }
+        }
     }
 
     /**

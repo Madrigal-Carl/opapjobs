@@ -108,7 +108,7 @@ test('required PDFs are saved with their requirement names and are available onl
         ->assertOk()->assertDownload('nbi.pdf');
 
     $otherPost = PublicCatalog::post(PublicCatalog::agency());
-    $otherApplication = Application::factory()->for($otherPost, 'jobPost')->create(['applicant_user_id' => $user->id, 'submitted_at' => now()->addMinute()]);
+    $otherApplication = Application::factory()->for($otherPost, 'jobPost')->create(['applicant_user_id' => $user->id, 'resume_document_id' => $resume->id, 'submitted_at' => now()->addMinute()]);
     $this->actingAs($otherPost->poster)->get(route('dashboard.applications.show', $otherApplication))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->has('application.documents', 1)->where('application.documents.0.id', $resume->id));
     $this->get(route('dashboard.applications.documents', ['application' => $otherApplication->id, 'document' => $document->id]))->assertNotFound();

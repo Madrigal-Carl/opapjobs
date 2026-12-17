@@ -67,7 +67,7 @@ const STEPS = [
                 'DMW licence number',
                 'Agency email and phone',
                 'Admin’s name and email',
-                'Number of staff seats',
+                'Number of seats, including the admin',
             ],
             footer: 'The admin gets an email to choose a password after step 3.',
         },
@@ -1274,7 +1274,7 @@ export default function SystemAgencyCreate({
                                         <span className={hintClass}>
                                             Pick the tier that fits the Agency’s
                                             size, or set your own number. The
-                                            admin’s own seat isn’t counted.
+                                            admin uses one of these seats.
                                         </span>
                                         <div
                                             role="radiogroup"
@@ -1381,8 +1381,8 @@ export default function SystemAgencyCreate({
                                                 </b>{' '}
                                                 ·{' '}
                                                 {values.agencyUserLimit || '0'}{' '}
-                                                staff seats + 1 admin. You can
-                                                change the plan later from
+                                                seats, including the admin. You
+                                                can change the plan later from
                                                 Agency detail.
                                             </span>
                                         </span>

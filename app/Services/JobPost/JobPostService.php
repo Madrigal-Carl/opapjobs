@@ -15,6 +15,7 @@ use App\Enums\LanguageProficiency;
 use App\Enums\QuestionAnswerType;
 use App\Enums\RecruitmentType;
 use App\Exceptions\JobPost\AgencyUnavailableException;
+use App\Exceptions\JobPost\ClosingDatePassedException;
 use App\Exceptions\JobPost\EmployerNotInAgencyException;
 use App\Exceptions\JobPost\PathwayMismatchException;
 use App\Models\Agency;
@@ -106,6 +107,12 @@ class JobPostService
     public function changeStatus(User $user, int $id, string $ipAddress, bool $archive): JobPostStatus
     {
         $post = $this->editablePost($user, $id);
+
+        if (! $archive && $post->status === JobPostStatus::Closed && $post->closing_date !== null
+            && $post->closing_date->toDateString() < now(config('app.timezone'))->toDateString()) {
+            throw new ClosingDatePassedException;
+        }
+
         $this->posts->update($post, ['status' => $archive ? JobPostStatus::Archived : ($post->status === JobPostStatus::Closed ? JobPostStatus::Pending : JobPostStatus::Closed)]);
         $action = match ($post->status) {
             JobPostStatus::Archived => 'archived', JobPostStatus::Closed => 'closed', JobPostStatus::Pending => 'opened',

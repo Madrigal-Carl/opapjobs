@@ -152,9 +152,7 @@ class ApplicationDetailResource extends JsonResource
     /** @return list<array{id: int, name: string, document_type: string, uploaded_at: ?string, size: string, url: ?string, primary: bool}> */
     private function documents(): array
     {
-        return array_values($this->applicant->documents
-            ->filter(fn (ApplicantDocument $document): bool => $document->uploaded_at->lessThanOrEqualTo($this->submitted_at))
-            ->merge($this->supportingDocuments)
+        return array_values($this->supportingDocuments
             // Kept even after the applicant removes it from their profile.
             ->merge(array_filter([$this->resumeDocument]))
             ->map(fn (ApplicantDocument $document): array => [

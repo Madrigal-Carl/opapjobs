@@ -12,10 +12,27 @@ import {
 } from '@/components/modal';
 import { PasswordField } from '@/components/ui/password-field';
 
-export default function DeleteUser() {
+export default function DeleteUser({
+    blockedReason,
+}: {
+    /** Shown in place of the button when this account can't be deleted. */
+    blockedReason: string | null;
+}) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const [open, setOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
+
+    if (blockedReason) {
+        return (
+            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
+                <Heading
+                    variant="small"
+                    title="Delete account"
+                    description={blockedReason}
+                />
+            </section>
+        );
+    }
 
     return (
         <section className="rounded-lg border border-red-200 bg-red-50/60 p-6">
