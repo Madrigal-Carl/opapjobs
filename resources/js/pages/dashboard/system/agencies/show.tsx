@@ -1349,7 +1349,7 @@ export default function SystemAgencyShow({
                             <div className="flex flex-col gap-2.5">
                                 <ModalPerson
                                     name={admin?.name ?? 'No admin yet'}
-                                    subtitle="Current admin · moves onto a staff seat"
+                                    subtitle="Current admin · becomes staff and keeps their seat"
                                 />
                                 <div className="flex justify-center text-[#5D7180]">
                                     <ArrowLeftRight

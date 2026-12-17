@@ -16,9 +16,11 @@ type PageProps = {
 export default function Profile({
     mustVerifyEmail,
     status,
+    deleteBlockedReason,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
+    deleteBlockedReason: string | null;
 }) {
     const { auth } = usePage<PageProps>().props;
 
@@ -104,7 +106,7 @@ export default function Profile({
                 </Form>
             </section>
 
-            <DeleteUser />
+            <DeleteUser blockedReason={deleteBlockedReason} />
         </>
     );
 }

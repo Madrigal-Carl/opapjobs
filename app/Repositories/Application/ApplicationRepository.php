@@ -45,15 +45,14 @@ class ApplicationRepository
         return Application::query()->visibleTo($user)->lockForUpdate()->findOrFail($id);
     }
 
+    /** Only files sent with the application; the applicant's other profile files stay private. */
     public function findVisibleDocument(Application $application, int $documentId): ?ApplicantDocument
     {
         if ($application->resume_document_id === $documentId) {
             return $application->resumeDocument;
         }
 
-        return $application->supportingDocuments->firstWhere('id', $documentId) ?? $application->applicant->documents
-            ->first(fn (ApplicantDocument $document): bool => $document->id === $documentId
-                && $document->uploaded_at->lessThanOrEqualTo($application->submitted_at));
+        return $application->supportingDocuments->firstWhere('id', $documentId);
     }
 
     /** @return array<int|string, mixed> */
@@ -61,7 +60,6 @@ class ApplicationRepository
     {
         return [
             'applicant.applicantProfile',
-            'applicant.documents' => fn ($query) => $query->whereDoesntHave('supportingApplications')->orderByDesc('is_primary')->orderBy('uploaded_at')->orderBy('id'),
             'supportingDocuments',
             'resumeDocument',
             'jobPost.employer',

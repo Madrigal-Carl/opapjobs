@@ -75,7 +75,7 @@ Route::middleware(['auth', 'verified', 'redirect.staff'])->group(function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [RedirectController::class, 'dashboard'])->name('dashboard');
 
-    Route::middleware('dashboard.access')
+    Route::middleware(['dashboard.access', 'agency.changes'])
         ->prefix('dashboard')
         ->group(function () {
             Route::get('overview', [OverviewController::class, 'index'])->name('dashboard.overview');

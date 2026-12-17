@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Agency;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('profile page is displayed', function () {
     $user = User::factory()->admin()->create();
@@ -100,4 +102,29 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('an agency admin cannot delete their own account', function () {
+    $user = User::factory()->admin()->forAgency(Agency::factory()->create())->create();
+    $user->agency->forceFill(['admin_user_id' => $user->id])->save();
+    $reason = 'You’re your agency’s admin. Ask OPAP support to choose another admin first.';
+
+    $this->actingAs($user)->get(route('profile.edit'))
+        ->assertInertia(fn (Assert $page) => $page->where('deleteBlockedReason', $reason));
+    $this->delete(route('profile.destroy'), ['password' => 'password'])->assertSessionHasErrors(['password' => $reason]);
+
+    $this->assertNotSoftDeleted($user);
+    $this->assertAuthenticatedAs($user);
+});
+
+test('the only active superadmin cannot delete their account until there is another', function () {
+    $user = User::factory()->superadmin()->create();
+    $other = User::factory()->superadmin()->suspended()->create();
+
+    $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])->assertSessionHasErrors('password');
+    $this->assertNotSoftDeleted($user);
+
+    $other->forceFill(['suspended_at' => null])->save();
+    $this->delete(route('profile.destroy'), ['password' => 'password'])->assertSessionHasNoErrors();
+    $this->assertSoftDeleted($user);
 });

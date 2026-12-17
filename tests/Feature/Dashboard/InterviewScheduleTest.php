@@ -4,12 +4,14 @@ use App\Enums\ApplicationStage;
 use App\Enums\InterviewStatus;
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Events\InterviewUpdated;
 use App\Models\Agency;
 use App\Models\Application;
 use App\Models\ApplicationInterview;
 use App\Models\AuditLog;
 use App\Models\JobPost;
 use App\Models\User;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role as RoleModel;
 
@@ -206,3 +208,18 @@ test('the application detail page lists its interviews newest first', function (
         ->where('application.interviews.1.id', $old->id)
         ->where('application.interviews.1.can_update', false));
 });
+
+test('endorsing closes the scheduled interview by whether its time has passed', function (string $when, InterviewStatus $status, bool $emailed) {
+    Event::fake([InterviewUpdated::class]);
+    $application = Application::factory()->for($this->post)->forInterview()->create();
+    $interview = ApplicationInterview::factory()->for($application)->create(['scheduled_at' => now()->modify($when)]);
+
+    $this->actingAs($this->poster)->patch(route('dashboard.applications.proceed', $application))->assertRedirect();
+
+    expect($application->fresh()->stage)->toBe(ApplicationStage::Endorsed)
+        ->and($interview->fresh()->status)->toBe($status);
+    Event::assertDispatchedTimes(InterviewUpdated::class, $emailed ? 1 : 0);
+})->with([
+    'already held' => ['-1 day', InterviewStatus::Attended, false],
+    'still ahead' => ['+1 day', InterviewStatus::Cancelled, true],
+]);

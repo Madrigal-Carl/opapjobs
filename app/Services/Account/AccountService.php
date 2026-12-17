@@ -198,6 +198,16 @@ class AccountService
         return $user;
     }
 
+    /** Why this person can't delete their own account, or null when they can. */
+    public function ownDeletionBlockedReason(User $user): ?string
+    {
+        return match (true) {
+            $this->accounts->isAgencyAdmin($user->id) => 'You’re your agency’s admin. Ask OPAP support to choose another admin first.',
+            DataScopeResolver::for($user) === DataScope::All && ! $this->accounts->anotherSuperadminExists($user->id) => 'You’re the only superadmin. Add another one first.',
+            default => null,
+        };
+    }
+
     /** The agency whose accounts the actor manages, or null for a superadmin, who manages every agency's. */
     private function agencyIdFor(User $actor): ?int
     {

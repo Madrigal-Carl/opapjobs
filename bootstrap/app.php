@@ -1,9 +1,11 @@
 <?php
 
 use App\Exceptions\Account\AccountException;
+use App\Exceptions\JobPost\AgencyUnavailableException;
 use App\Exceptions\JobPost\JobPostException;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\CheckUserSuspended;
+use App\Http\Middleware\EnsureAgencyCanMakeChanges;
 use App\Http\Middleware\EnsureCanAccessDashboard;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -35,6 +37,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->append(AddSecurityHeaders::class);
 
+        // Changing a password signs the account out everywhere else.
+        $middleware->authenticateSessions();
+
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -43,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
+            'agency.changes' => EnsureAgencyCanMakeChanges::class,
             'dashboard.access' => EnsureCanAccessDashboard::class,
             'redirect.staff' => RedirectStaffToDashboard::class,
             'role' => RoleMiddleware::class,
@@ -90,7 +96,15 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (JobPostException $exception, Request $request) use ($isJobForm) {
             if (! $isJobForm($request)) {
-                return null;
+                if (! $exception instanceof AgencyUnavailableException || $request->expectsJson()) {
+                    return null;
+                }
+                // Opening a pending application sends this one by itself, so it stays silent.
+                if (! $request->routeIs('dashboard.applications.review')) {
+                    Toast::error($exception->getMessage());
+                }
+
+                return back()->withErrors(['error' => $exception->getMessage()]);
             }
             Toast::error($exception->getMessage());
             if ($exception->status === 403) {

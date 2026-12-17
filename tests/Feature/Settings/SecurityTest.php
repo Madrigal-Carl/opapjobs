@@ -95,3 +95,27 @@ test('correct password must be provided to update password', function () {
         ->assertSessionHasErrors('current_password')
         ->assertRedirect(route('security.edit'));
 });
+
+test('a password changed elsewhere signs this device out', function () {
+    $user = User::factory()->admin()->create();
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    $this->get(route('profile.edit'))->assertOk();
+
+    User::findOrFail($user->id)->update(['password' => 'changed-on-another-device']);
+    auth()->forgetGuards();
+
+    $this->get(route('profile.edit'))->assertRedirect(route('login'));
+    $this->assertGuest();
+});
+
+test('the device that changes the password stays signed in', function () {
+    $user = User::factory()->admin()->create();
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+
+    $this->put(route('user-password.update'), [
+        'current_password' => 'password', 'password' => 'new-password', 'password_confirmation' => 'new-password',
+    ])->assertSessionHasNoErrors();
+    auth()->forgetGuards();
+
+    $this->get(route('profile.edit'))->assertOk();
+});

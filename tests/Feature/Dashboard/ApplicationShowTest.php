@@ -159,49 +159,43 @@ test('application details include stored job requirements and document context w
         ->missing('application.skills'));
 });
 
-test('documents are limited to files uploaded before submission and only link files that exist', function () {
+test('agencies only see the files sent with the application', function () {
     Storage::fake('local');
     Storage::disk('local')->put('resumes/cv.pdf', 'resume contents');
     [$poster, $post, $applicant] = applicationDetailContext();
-    $submittedAt = '2026-10-01 09:30:00';
-    $application = Application::factory()->for($post)->for($applicant, 'applicant')->create(['submitted_at' => $submittedAt]);
-    $existing = ApplicantDocument::create([
-        'applicant_user_id' => $applicant->id, 'document_type' => 'certificate',
-        'original_file_name' => 'Passport copy.pdf', 'storage_path' => 'resumes/cv.pdf',
+    $file = fn (string $name, string $path = 'resumes/cv.pdf') => ApplicantDocument::create([
+        'applicant_user_id' => $applicant->id, 'document_type' => 'other',
+        'original_file_name' => $name, 'storage_path' => $path,
         'mime_type' => 'application/pdf', 'file_size_bytes' => 2048,
         'is_primary' => false, 'uploaded_at' => '2026-09-30 08:00:00',
     ]);
-    ApplicantDocument::create([
-        'applicant_user_id' => $applicant->id, 'document_type' => 'other',
-        'original_file_name' => 'Missing.pdf', 'storage_path' => 'resumes/missing.pdf',
-        'mime_type' => 'application/pdf', 'file_size_bytes' => 1024,
-        'is_primary' => false, 'uploaded_at' => '2026-09-30 09:00:00',
+    $resume = $file('Resume.pdf');
+    $certificate = $file('Certificate.pdf');
+    $missing = $file('Missing.pdf', 'resumes/missing.pdf');
+    $unsent = $file('Passport.pdf');
+    $application = Application::factory()->for($post)->for($applicant, 'applicant')
+        ->create(['submitted_at' => '2026-10-01 09:30:00', 'resume_document_id' => $resume->id]);
+    $application->supportingDocuments()->attach([
+        $certificate->id => ['requirement_name' => 'Trade certificate'], $missing->id => ['requirement_name' => 'Permit'],
     ]);
-    $late = ApplicantDocument::create([
-        'applicant_user_id' => $applicant->id, 'document_type' => 'other',
-        'original_file_name' => 'Late.pdf', 'storage_path' => 'resumes/cv.pdf',
-        'mime_type' => 'application/pdf', 'file_size_bytes' => 1024,
-        'is_primary' => false, 'uploaded_at' => '2026-10-02 09:00:00',
-    ]);
-    $deleted = ApplicantDocument::create([
-        'applicant_user_id' => $applicant->id, 'document_type' => 'other',
-        'original_file_name' => 'Deleted.pdf', 'storage_path' => 'resumes/cv.pdf',
-        'mime_type' => 'application/pdf', 'file_size_bytes' => 1024,
-        'is_primary' => false, 'uploaded_at' => '2026-09-30 10:00:00',
-    ]);
-    $deleted->delete();
+    // Removed from the profile later, but it was sent.
+    $certificate->delete();
 
     $this->actingAs($poster)->get(route('dashboard.applications.show', $application))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->has('application.documents', 2)
-        ->where('application.documents.0.id', $existing->id)
-        ->where('application.documents.0.size', '2 KB')
-        ->where('application.documents.0.url', route('dashboard.applications.documents', ['application' => $application->id, 'document' => $existing->id], absolute: false))
-        ->where('application.documents.1.url', null));
+        ->where('application.documents', function ($documents) use ($application, $resume, $certificate, $missing): bool {
+            $link = fn (ApplicantDocument $document): string => route('dashboard.applications.documents', ['application' => $application->id, 'document' => $document->id], absolute: false);
 
-    $this->get(route('dashboard.applications.documents', ['application' => $application->id, 'document' => $existing->id]))
-        ->assertOk()->assertDownload('Passport copy.pdf');
-    $this->get(route('dashboard.applications.documents', ['application' => $application->id, 'document' => $late->id]))
+            return collect($documents)->pluck('url', 'id')->sortKeys()->all() === [
+                $resume->id => $link($resume), $certificate->id => $link($certificate), $missing->id => null,
+            ];
+        }));
+
+    foreach ([$resume, $certificate] as $sent) {
+        $this->get(route('dashboard.applications.documents', ['application' => $application->id, 'document' => $sent->id]))
+            ->assertOk()->assertDownload($sent->original_file_name);
+    }
+    $this->get(route('dashboard.applications.documents', ['application' => $application->id, 'document' => $unsent->id]))
         ->assertNotFound();
 });
 

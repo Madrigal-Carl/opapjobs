@@ -84,6 +84,19 @@ test('close and open round trip records the actor and a success toast', function
     }
 });
 
+test('a closed post cannot be reopened after its closing date', function () {
+    $user = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
+    $post = JobPost::factory()->forPoster($user)->create(['status' => 'closed', 'closing_date' => now(config('app.timezone'))->subDay()->toDateString()]);
+
+    $this->actingAs($user)->patch(route('dashboard.jobs.status', $post))->assertSessionHasErrors('closing_date')
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'The closing date has passed. Edit the job post to set a new one, then reopen it.']);
+    expect($post->fresh()->status->value)->toBe('closed');
+
+    $post->update(['closing_date' => now(config('app.timezone'))->toDateString()]);
+    $this->patch(route('dashboard.jobs.status', $post))->assertSessionHasNoErrors();
+    expect($post->fresh()->display_status->value)->toBe('active');
+});
+
 test('archiving preserves the post and rejects further edits and status changes', function () {
     $user = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
     $post = JobPost::factory()->forPoster($user)->create();

@@ -140,6 +140,16 @@ class AccountRepository
             ->exists();
     }
 
+    public function isAgencyAdmin(int $userId): bool
+    {
+        return Agency::withTrashed()->where('admin_user_id', $userId)->exists();
+    }
+
+    public function anotherSuperadminExists(int $exceptUserId): bool
+    {
+        return User::query()->role(Role::Superadmin->value)->whereNull('suspended_at')->whereKeyNot($exceptUserId)->exists();
+    }
+
     public function deleteSessionsFor(int $userId): void
     {
         DB::table('sessions')->where('user_id', $userId)->delete();
