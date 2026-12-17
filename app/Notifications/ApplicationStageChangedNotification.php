@@ -21,6 +21,10 @@ class ApplicationStageChangedNotification extends Notification
         if ($stage === ApplicationStage::Pending) {
             throw new InvalidArgumentException('Pending is announced by ApplicationSubmittedNotification.');
         }
+
+        if ($stage === ApplicationStage::Withdrawn) {
+            throw new InvalidArgumentException('Applicants are not emailed about their own withdrawal.');
+        }
     }
 
     /**
@@ -95,7 +99,7 @@ class ApplicationStageChangedNotification extends Notification
                     __('We encourage you to keep applying for other jobs that match your experience.'),
                 ],
             ],
-            ApplicationStage::Pending => throw new InvalidArgumentException('Pending is announced by ApplicationSubmittedNotification.'),
+            ApplicationStage::Pending, ApplicationStage::Withdrawn => throw new InvalidArgumentException("The {$this->stage->value} stage has no email."),
         };
     }
 

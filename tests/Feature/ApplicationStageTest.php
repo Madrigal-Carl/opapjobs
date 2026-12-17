@@ -20,7 +20,7 @@ test('applications and their history persist each step of the new pipeline', fun
     $application = Application::factory()->create();
     $previous = null;
 
-    foreach (['pending', 'reviewed', 'shortlisted', 'for_interview', 'endorsed', 'not_selected'] as $value) {
+    foreach (['pending', 'reviewed', 'shortlisted', 'for_interview', 'endorsed', 'not_selected', 'withdrawn'] as $value) {
         $stage = ApplicationStage::from($value);
         $application->update(['stage' => $stage]);
         $history = ApplicationStageHistory::create([
@@ -43,7 +43,8 @@ test('each stage reports the next step and whether it is terminal', function () 
         ->and(ApplicationStage::Shortlisted->next())->toBe(ApplicationStage::ForInterview)
         ->and(ApplicationStage::ForInterview->next())->toBe(ApplicationStage::Endorsed)
         ->and(ApplicationStage::Endorsed->next())->toBeNull()
-        ->and(ApplicationStage::NotSelected->next())->toBeNull();
+        ->and(ApplicationStage::NotSelected->next())->toBeNull()
+        ->and(ApplicationStage::Withdrawn->next())->toBeNull();
 
     expect(ApplicationStage::Endorsed->isTerminal())->toBeTrue()
         ->and(ApplicationStage::NotSelected->isTerminal())->toBeTrue()

@@ -45,6 +45,13 @@ class ApplicationRepository
         return Application::query()->visibleTo($user)->lockForUpdate()->findOrFail($id);
     }
 
+    /** The applicant's own application for a job post; there is at most one. */
+    public function findOwnForUpdate(User $applicant, int $jobId): Application
+    {
+        return Application::query()->where('applicant_user_id', $applicant->id)->where('job_post_id', $jobId)
+            ->lockForUpdate()->firstOrFail();
+    }
+
     /** Only files sent with the application; the applicant's other profile files stay private. */
     public function findVisibleDocument(Application $application, int $documentId): ?ApplicantDocument
     {

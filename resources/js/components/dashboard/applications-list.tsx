@@ -65,6 +65,7 @@ const STAGE_OPTIONS = [
     { value: 'for_interview', label: 'For Interview' },
     { value: 'endorsed', label: 'Endorsed' },
     { value: 'not_selected', label: 'Not Selected' },
+    { value: 'withdrawn', label: 'Withdrawn' },
 ];
 
 /** Row accent bars, matched to the stage badges. */
@@ -75,6 +76,7 @@ const ACCENT_BY_STAGE: Record<ApplicationStageValue, DataTableAccent> = {
     for_interview: 'navy',
     endorsed: 'teal',
     not_selected: 'red',
+    withdrawn: 'neutral',
 };
 
 const appliedDate = new Intl.DateTimeFormat('en-US', {

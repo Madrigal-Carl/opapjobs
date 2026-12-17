@@ -127,6 +127,7 @@ const stageClasses: Record<ApplicationStage, string> = {
     'For Interview': 'border-transparent bg-[#E6EBF0] text-[#183B56]',
     Endorsed: 'border-transparent bg-[#2B8580] text-white',
     'Not Selected': 'border-transparent bg-[#FCEDEC] text-[#C4373C]',
+    Withdrawn: 'border-[#DBE3E5] bg-white text-[#3E5466]',
 };
 
 export function StageBadge({ stage }: { stage: ApplicationStage }) {

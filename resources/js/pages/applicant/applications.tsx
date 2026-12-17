@@ -1,6 +1,15 @@
-import { Head, Link } from '@inertiajs/react';
-import { Bookmark, BookmarkX, Check, MapPin, Wallet } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import {
+    Bookmark,
+    BookmarkX,
+    Check,
+    MapPin,
+    Undo2,
+    Wallet,
+} from 'lucide-react';
+import { useState } from 'react';
 import { ApplicantScope } from '@/components/applicant/applicant-scope';
+import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { useApplications } from '@/contexts/applications-context';
 import { closingUrgencyLabel } from '@/data/job-attributes';
@@ -9,6 +18,7 @@ import {
     index as jobsIndex,
     show as jobShow,
     apply as jobApply,
+    withdraw as jobWithdraw,
 } from '@/routes/jobs';
 import type { ApplicationTab } from '@/types/application-draft';
 import {
@@ -41,7 +51,7 @@ const TABS: { id: MyJobsTab; label: string; empty: string }[] = [
 
 /**
  * The forward path an application takes through the agency, in order.
- * `not_selected` leaves the path, so it is shown as a notice instead.
+ * `not_selected` and `withdrawn` leave the path, so they show a notice instead.
  */
 const STAGE_TRACK: {
     stage: ApplicationStageValue;
@@ -92,11 +102,7 @@ function MyJobsBody(rows: MyJobsProps) {
         saved: rows.saved.length,
     };
 
-    const inProgress = rows.applied.filter(
-        (job) =>
-            job.applicationStage !== 'not_selected' &&
-            job.applicationStage !== 'endorsed',
-    ).length;
+    const inProgress = rows.applied.filter(isInProgress).length;
 
     const current = rows[tab];
     const tabCopy = TABS.find((item) => item.id === tab);
@@ -252,6 +258,13 @@ function MyJobsBody(rows: MyJobsProps) {
     );
 }
 
+/** Still moving through the agency's steps, so it can also be withdrawn. */
+function isInProgress(job: ApplicantJobPost): boolean {
+    return !['endorsed', 'not_selected', 'withdrawn'].includes(
+        job.applicationStage ?? '',
+    );
+}
+
 function formatDate(iso: string | null): string {
     return iso
         ? new Date(iso).toLocaleDateString('en-US', {
@@ -276,6 +289,7 @@ function JobCard({ job, tab }: { job: ApplicantJobPost; tab: MyJobsTab }) {
         : closingUrgencyLabel(job.closingDate ?? undefined);
     const isSaved = tab === 'saved';
     const isNotSelected = job.applicationStage === 'not_selected';
+    const isWithdrawn = job.applicationStage === 'withdrawn';
     const date = isSaved
         ? `Saved ${formatDate(job.savedAt)}`
         : `Applied ${formatDate(job.appliedAt)}`;
@@ -334,7 +348,7 @@ function JobCard({ job, tab }: { job: ApplicantJobPost; tab: MyJobsTab }) {
                     <span className="myjobs-pill is-muted">Saved</span>
                 ) : (
                     <span
-                        className={`myjobs-pill ${isNotSelected ? 'is-muted' : job.applicationStage === 'for_interview' || job.applicationStage === 'endorsed' ? 'is-strong' : ''}`}
+                        className={`myjobs-pill ${isNotSelected || isWithdrawn ? 'is-muted' : job.applicationStage === 'for_interview' || job.applicationStage === 'endorsed' ? 'is-strong' : ''}`}
                         data-testid={`status-application-${job.id}`}
                     >
                         {stageLabel(job.applicationStage)}
@@ -343,7 +357,12 @@ function JobCard({ job, tab }: { job: ApplicantJobPost; tab: MyJobsTab }) {
             </div>
 
             {!isSaved &&
-                (isNotSelected ? (
+                (isWithdrawn ? (
+                    <p className="myjobs-notice">
+                        You withdrew this application. The agency can no longer
+                        move it forward.
+                    </p>
+                ) : isNotSelected ? (
                     <p className="myjobs-notice">
                         The agency went ahead with another applicant for this
                         role. Your profile stays on file for their next opening.
@@ -363,6 +382,9 @@ function JobCard({ job, tab }: { job: ApplicantJobPost; tab: MyJobsTab }) {
                             View job post
                         </Link>
                     </Button>
+                    {!isSaved && isInProgress(job) && (
+                        <WithdrawButton job={job} />
+                    )}
                     {isSaved && (
                         <Button
                             type="button"
@@ -389,6 +411,56 @@ function JobCard({ job, tab }: { job: ApplicantJobPost; tab: MyJobsTab }) {
                 </div>
             </div>
         </article>
+    );
+}
+
+function WithdrawButton({ job }: { job: ApplicantJobPost }) {
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+
+    return (
+        <>
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-sm!"
+                onClick={() => setOpen(true)}
+                aria-label={`Withdraw your application for ${job.title}`}
+                data-testid={`button-withdraw-${job.id}`}
+            >
+                <Undo2 size={15} aria-hidden="true" /> Withdraw
+            </Button>
+            <ConfirmDialog
+                open={open}
+                onOpenChange={setOpen}
+                title="Withdraw this application?"
+                description={`${job.title} with ${job.agency}`}
+                consequences={[
+                    'The agency stops considering you for this job.',
+                    'Any interview already booked is cancelled.',
+                    'You can’t undo this or apply to this job again.',
+                ]}
+                confirmLabel="Withdraw"
+                cancelLabel="Keep application"
+                destructive
+                icon={Undo2}
+                busy={busy}
+                onConfirm={() =>
+                    router.patch(
+                        jobWithdraw.url(Number(job.id)),
+                        {},
+                        {
+                            preserveScroll: true,
+                            onStart: () => setBusy(true),
+                            onSuccess: () => setOpen(false),
+                            onFinish: () => setBusy(false),
+                        },
+                    )
+                }
+                data-testid={`dialog-withdraw-${job.id}`}
+            />
+        </>
     );
 }
 

@@ -500,6 +500,7 @@ export function getApplicationStageCounts(): Record<ApplicationStage, number> {
         'For Interview': 0,
         Endorsed: 0,
         'Not Selected': 0,
+        Withdrawn: 0,
     };
 
     for (const application of applications) {

@@ -196,6 +196,19 @@ class ApplicationService
         return $this->transition($application, $user, ApplicationStage::NotSelected, $note, $ipAddress);
     }
 
+    /** The applicant ends their own application. It stays on record, so they cannot apply to the job again. */
+    public function withdraw(User $applicant, int $jobId, string $ipAddress): void
+    {
+        $application = $this->applications->findOwnForUpdate($applicant, $jobId);
+
+        if ($application->stage->isTerminal()) {
+            throw IllegalApplicationTransitionException::terminal($application->stage);
+        }
+
+        $this->interviews->closeScheduled($application, $applicant, InterviewStatus::Cancelled);
+        $this->transition($application, $applicant, ApplicationStage::Withdrawn, null, $ipAddress);
+    }
+
     public function document(User $user, int $id, int $documentId): ApplicantDocument
     {
         $application = $this->applications->findVisibleOrFail($user, $id);
@@ -244,7 +257,11 @@ class ApplicationService
             'created_at' => now(),
         ]);
         $this->audit->recordApplicationStageChange($application, $user, $from, $to, $ipAddress);
-        ApplicationStageChanged::dispatch($application, $to);
+
+        // The applicant withdrew themselves, so there is nothing to email them.
+        if ($to !== ApplicationStage::Withdrawn) {
+            ApplicationStageChanged::dispatch($application, $to);
+        }
 
         return $to;
     }

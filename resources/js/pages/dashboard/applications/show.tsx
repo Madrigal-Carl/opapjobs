@@ -99,6 +99,7 @@ const STAGE_PILL: Record<ApplicationStageValue, [string, string, string]> = {
     for_interview: ['#E6EBF0', '#183B56', '#183B56'],
     endorsed: ['#2B8580', '#FFFFFF', '#FFFFFF'],
     not_selected: ['#FCEDEC', '#C4373C', '#C4373C'],
+    withdrawn: ['#EEF1F3', '#3E5466', '#9AA8B3'],
 };
 const STAGE_INK: Record<ApplicationStageValue, string> = {
     pending: '#8A5308',
@@ -107,6 +108,7 @@ const STAGE_INK: Record<ApplicationStageValue, string> = {
     for_interview: '#183B56',
     endorsed: '#1F6F66',
     not_selected: '#C4373C',
+    withdrawn: '#3E5466',
 };
 const shortDate = new Intl.DateTimeFormat('en-US', {
     month: 'short',
@@ -219,7 +221,7 @@ function StageTrack({
 }: {
     application: DashboardApplicationDetail;
 }) {
-    const rejected = application.stage === 'not_selected';
+    const closed = isClosedStage(application.stage);
     const reached = reachedStageIndex(application);
     const dates = stageDates(application);
     const ended = application.stage === 'endorsed';
@@ -232,10 +234,10 @@ function StageTrack({
             {PIPELINE_STAGES.map((stage, index) => {
                 const current = index === reached && !ended;
                 const done = index < reached || (ended && index === reached);
-                const failed = rejected && index === reached;
+                const failed = closed && index === reached;
                 const date = dates[stage];
                 const label = failed
-                    ? APPLICATION_STAGE_LABELS.not_selected
+                    ? APPLICATION_STAGE_LABELS[application.stage]
                     : APPLICATION_STAGE_LABELS[stage];
                 const state = (
                     <span className="sr-only">
@@ -322,7 +324,7 @@ function StageTrack({
                                 {shortDate.format(
                                     new Date(
                                         failed
-                                            ? (dates.not_selected ?? date)
+                                            ? (dates[application.stage] ?? date)
                                             : date,
                                     ),
                                 )}
@@ -457,23 +459,26 @@ function canAutoReview(
     );
 }
 
+/** Not Selected and Withdrawn end an application without finishing the pipeline. */
+function isClosedStage(stage: ApplicationStageValue): boolean {
+    return stage === 'not_selected' || stage === 'withdrawn';
+}
+
 /**
- * Index of the last pipeline stage the application reached. Not selected
+ * Index of the last pipeline stage the application reached. Closed
  * applications resolve to the stage they were closed from.
  */
 function reachedStageIndex(application: DashboardApplicationDetail): number {
-    if (application.stage !== 'not_selected') {
+    if (!isClosedStage(application.stage)) {
         return PIPELINE_STAGES.indexOf(application.stage);
     }
-    const rejection = [...application.history]
+    const closing = [...application.history]
         .reverse()
-        .find((entry) => entry.stage === 'not_selected');
+        .find((entry) => entry.stage === application.stage);
 
     return Math.max(
         0,
-        rejection?.from_stage
-            ? PIPELINE_STAGES.indexOf(rejection.from_stage)
-            : 0,
+        closing?.from_stage ? PIPELINE_STAGES.indexOf(closing.from_stage) : 0,
     );
 }
 
@@ -1446,7 +1451,7 @@ function HistoryRow({
                         'mt-1 size-3 rounded-full',
                         !newest
                             ? 'bg-[#9AA8B3]'
-                            : entry.stage === 'not_selected'
+                            : isClosedStage(entry.stage)
                               ? 'bg-[#C4373C] shadow-[0_0_0_3px_#FCEDEC]'
                               : 'bg-[#379F9A] shadow-[0_0_0_3px_#D9EEEB]',
                     )}

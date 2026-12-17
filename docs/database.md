@@ -493,7 +493,7 @@ A job post form may submit **0 to 20** questions; retaining answered questions c
 
 `UNIQUE (job_post_id, applicant_user_id)`. Indexes `(job_post_id, stage)`, `(applicant_user_id, stage)`, `submitted_at`.
 
-Rules: only applicants create rows, only on a job post whose **display status is `active`**. Staff read/update only applications of job posts they may see (agency user: their own job posts; admin: their Agency's). An applicant reads only their own rows; status is read-only for them.
+Rules: only applicants create rows, only on a job post whose **display status is `active`**. Staff read/update only applications of job posts they may see (agency user: their own job posts; admin: their Agency's). An applicant reads only their own rows; the one status change they can make is withdrawing (`withdrawn`), before the application is endorsed or not selected. A withdrawn application is kept, so they cannot apply to that job post again.
 
 ### 10.2 `application_answers`
 
@@ -507,13 +507,13 @@ Rules: only applicants create rows, only on a job post whose **display status is
 
 ### 10.3 `application_stage_history` — append-only audit trail
 
-| Column                                      | Notes                                              |
-| ------------------------------------------- | -------------------------------------------------- |
-| `id` PK, `application_id` FK cascade        |                                                    |
-| `from_stage` string null, `to_stage` string | `ApplicationStage`                                 |
-| `changed_by_user_id` FK → `users.id` null   | staff member; `NULL` for the initial `applied` row |
-| `note` text null                            |                                                    |
-| `created_at`                                |                                                    |
+| Column                                      | Notes                                                    |
+| ------------------------------------------- | -------------------------------------------------------- |
+| `id` PK, `application_id` FK cascade        |                                                          |
+| `from_stage` string null, `to_stage` string | `ApplicationStage`                                       |
+| `changed_by_user_id` FK → `users.id` null   | staff member, or the applicant who submitted or withdrew |
+| `note` text null                            |                                                          |
+| `created_at`                                |                                                          |
 
 The overview series (applications / reviewed / interview / hired per day) is aggregated from this table.
 

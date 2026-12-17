@@ -143,6 +143,7 @@ const STAGE_PILL: Record<ApplicationStage, string> = {
     'For Interview': 'bg-[#E6EBF0] text-[#183B56]',
     Endorsed: 'bg-[#2B8580] text-white',
     'Not Selected': 'bg-[#FCEDEC] text-[#C4373C]',
+    Withdrawn: 'border border-[#DBE3E5] bg-white text-[#3E5466]',
 };
 
 const ACTIVITY_LABELS: Record<string, string> = {

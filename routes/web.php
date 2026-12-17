@@ -53,6 +53,8 @@ Route::middleware(['auth', 'verified', 'redirect.staff'])->group(function () {
 
     Route::post('job/{job}/apply', [ApplicantApplicationController::class, 'store'])
         ->whereNumber('job')->middleware('throttle:10,1')->name('jobs.submit');
+    Route::patch('job/{job}/withdraw', [ApplicantApplicationController::class, 'withdraw'])
+        ->whereNumber('job')->middleware('throttle:10,1')->name('jobs.withdraw');
 
     Route::get('profile', [ViewController::class, 'profile'])->name('profile');
     Route::put('profile', [ApplicantProfileController::class, 'update'])->middleware('throttle:30,1')->name('profile.save');
