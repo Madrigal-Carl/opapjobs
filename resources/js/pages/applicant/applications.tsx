@@ -322,12 +322,16 @@ function JobCard({ job, tab }: { job: ApplicantJobPost; tab: MyJobsTab }) {
                         )}
                     </div>
                     <h3>
-                        <Link
-                            href={jobShow.url(job.id)}
-                            data-testid={`link-application-${job.id}`}
-                        >
-                            {job.title}
-                        </Link>
+                        {job.isViewable ? (
+                            <Link
+                                href={jobShow.url(job.id)}
+                                data-testid={`link-application-${job.id}`}
+                            >
+                                {job.title}
+                            </Link>
+                        ) : (
+                            job.title
+                        )}
                     </h3>
                     <p className="myjobs-agency">{job.agency}</p>
                     <p className="myjobs-meta">
@@ -374,14 +378,16 @@ function JobCard({ job, tab }: { job: ApplicantJobPost; tab: MyJobsTab }) {
             <div className="myjobs-card-foot">
                 <p className="myjobs-date">{date}</p>
                 <div className="myjobs-actions">
-                    <Button asChild variant="secondary" size="sm">
-                        <Link
-                            href={jobShow.url(job.id)}
-                            data-testid={`link-application-view-${job.id}`}
-                        >
-                            View job post
-                        </Link>
-                    </Button>
+                    {job.isViewable && (
+                        <Button asChild variant="secondary" size="sm">
+                            <Link
+                                href={jobShow.url(job.id)}
+                                data-testid={`link-application-view-${job.id}`}
+                            >
+                                View job post
+                            </Link>
+                        </Button>
+                    )}
                     {!isSaved && isInProgress(job) && (
                         <WithdrawButton job={job} />
                     )}
