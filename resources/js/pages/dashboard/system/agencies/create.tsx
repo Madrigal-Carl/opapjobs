@@ -69,7 +69,7 @@ const STEPS = [
                 'Admin’s name and email',
                 'Number of staff seats',
             ],
-            footer: 'The admin verifies their email when they first sign in.',
+            footer: 'The admin gets an email to choose a password after step 3.',
         },
     },
     {
@@ -95,11 +95,11 @@ const STEPS = [
             title: 'What happens next',
             items: [
                 'Agency is created',
-                'Admin signs in with the default password',
-                'Admin verifies their email and chooses a password',
+                'Admin gets an email link',
+                'Admin chooses a password and signs in',
                 'Admin adds staff up to the seat limit',
             ],
-            footer: 'The admin can ask for a new email when they sign in.',
+            footer: 'If the link expires, the admin can use Forgot password.',
         },
     },
 ];
@@ -407,14 +407,11 @@ export default function SystemAgencyCreate({
     agency,
     seatsUsed = 0,
     pathwayLocked = false,
-    defaultPassword = '',
 }: {
     /** Present on the edit route: the same steps, filled in with this record. */
     agency?: SystemAgency;
     seatsUsed?: number;
     pathwayLocked?: boolean;
-    /** What the new admin signs in with the first time; sent when adding. */
-    defaultPassword?: string;
 }) {
     const editing = agency !== undefined;
     const form = useFormChanges<AgencyDraft>(
@@ -565,7 +562,7 @@ export default function SystemAgencyCreate({
                     toast.success(
                         editing
                             ? `Changes to “${values.agencyName.trim()}” saved.`
-                            : `“${values.agencyName.trim()}” added. ${values.adminName.trim()} can sign in with the default password once you share it.`,
+                            : `“${values.agencyName.trim()}” added. ${values.adminName.trim()} has been emailed a link to choose a password.`,
                     ),
                 onError: (serverErrors) => {
                     const mapped: DraftErrors = {};
@@ -1244,7 +1241,7 @@ export default function SystemAgencyCreate({
                                             <Field
                                                 id="agency-admin-email"
                                                 label="Admin email"
-                                                hint="They verify this email the first time they sign in."
+                                                hint="We’ll send a link here to choose a password."
                                                 error={errors.adminEmail}
                                             >
                                                 <input
@@ -1265,19 +1262,6 @@ export default function SystemAgencyCreate({
                                                             : undefined
                                                     }
                                                     data-testid="input-agency-admin-email"
-                                                />
-                                            </Field>
-                                            <Field
-                                                id="agency-admin-password"
-                                                label="Default password"
-                                                hint="Give this to the admin. They choose their own after verifying."
-                                            >
-                                                <input
-                                                    id="agency-admin-password"
-                                                    className={inputClass}
-                                                    value={defaultPassword}
-                                                    readOnly
-                                                    data-testid="input-agency-admin-password"
                                                 />
                                             </Field>
                                         </div>
@@ -1706,7 +1690,7 @@ export default function SystemAgencyCreate({
                                 ? `Next: ${STEPS[step].title}`
                                 : editing
                                   ? 'Updates the Agency page'
-                                  : 'Creates the Agency and its admin'}
+                                  : 'Emails the admin a link'}
                         </span>
                         <Button
                             variant="primary"

@@ -78,7 +78,6 @@ $notPlainPages = [
     'dashboard.system.job-posts.duplicates', // JSON: SystemJobPostShowTest
     'dashboard.jobs.edit', // needs a record: the job post flow below
     'dashboard.jobs.show', // needs a record: the job post flow below
-    'default-password.verify', 'default-password.confirm', 'default-password.edit', // the sign-in steps: covered by DefaultPasswordTest
     'dashboard.applicants.show', // needs a record: covered by ApplicantProfileTest
     'dashboard.applicants.photo', // needs a record: covered by ApplicantProfileTest
     'agencies.logo', // a file download: covered by SystemAgencyIndexTest

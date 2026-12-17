@@ -2,7 +2,6 @@
 
 namespace App\Actions\Fortify;
 
-use App\Actions\Account\ReplaceDefaultPasswordAction;
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
@@ -11,8 +10,6 @@ use Laravel\Fortify\Contracts\ResetsUserPasswords;
 class ResetUserPassword implements ResetsUserPasswords
 {
     use PasswordValidationRules;
-
-    public function __construct(private ReplaceDefaultPasswordAction $replaceDefaultPassword) {}
 
     /**
      * Validate and reset the user's forgotten password.
@@ -25,14 +22,10 @@ class ResetUserPassword implements ResetsUserPasswords
             'password' => $this->passwordRules(),
         ])->validate();
 
-        if ($user->must_change_password) {
-            $this->replaceDefaultPassword->execute($user, $input['password']);
-
-            return;
-        }
-
         $user->forceFill([
             'password' => $input['password'],
+            // The link came by email, so the address is theirs.
+            'email_verified_at' => $user->email_verified_at ?? now(),
         ])->save();
     }
 }

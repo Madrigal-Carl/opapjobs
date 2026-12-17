@@ -78,7 +78,6 @@ export function AccountFormDialog({
     account,
     agencies,
     seats: ownSeats,
-    defaultPassword,
     onClose,
 }: {
     /** The account to edit, or null to add one. */
@@ -87,13 +86,10 @@ export function AccountFormDialog({
     agencies: AccountAgency[] | null;
     /** The admin's own agency's seats. */
     seats: AccountSeats | null;
-    /** What new and reset accounts sign in with the first time. */
-    defaultPassword: string | null;
     onClose: () => void;
 }) {
     const picksAgency = agencies !== null && account === null;
     const [processing, setProcessing] = useState(false);
-    const [resetPassword, setResetPassword] = useState(false);
     const {
         register,
         handleSubmit,
@@ -114,6 +110,10 @@ export function AccountFormDialog({
     const agency = agencies?.find(({ id }) => String(id) === values.agency_id);
     const seats = picksAgency ? agency?.seats : ownSeats;
     const full = account === null && seatsAreFull(seats);
+
+    const emailChanged =
+        account !== null &&
+        values.email.trim().toLowerCase() !== account.email.toLowerCase();
 
     const submit = handleSubmit((form) => {
         const options = {
@@ -136,11 +136,7 @@ export function AccountFormDialog({
         const payload = toStaffAccountPayload(form);
 
         if (account) {
-            router.put(
-                updateAccount(account.id).url,
-                { ...payload, reset_password: resetPassword },
-                options,
-            );
+            router.put(updateAccount(account.id).url, payload, options);
             return;
         }
 
@@ -362,55 +358,6 @@ export function AccountFormDialog({
                         </div>
                     </ModalSection>
 
-                    <ModalSection title="Sign-in">
-                        <ModalField
-                            label={account ? 'Password' : 'Default password'}
-                            htmlFor="account-password"
-                            hint={
-                                account && !resetPassword
-                                    ? 'Hidden for safety. Reset it if they can’t sign in.'
-                                    : 'They sign in with this, verify their email, then choose their own.'
-                            }
-                        >
-                            <div className="flex flex-wrap gap-3 sm:flex-nowrap">
-                                <Input
-                                    id="account-password"
-                                    readOnly
-                                    value={
-                                        account && !resetPassword
-                                            ? '********'
-                                            : (defaultPassword ?? '')
-                                    }
-                                    className={cn(
-                                        modalInputClasses,
-                                        'bg-white! text-[#102A43]!',
-                                    )}
-                                    data-testid="input-account-password"
-                                />
-                                {account && (
-                                    <ModalCancel
-                                        onClick={() =>
-                                            setResetPassword(!resetPassword)
-                                        }
-                                        className="h-12 shrink-0"
-                                        data-testid="button-reset-password"
-                                    >
-                                        {resetPassword
-                                            ? 'Keep old password'
-                                            : 'Reset password'}
-                                    </ModalCancel>
-                                )}
-                            </div>
-                        </ModalField>
-                    </ModalSection>
-
-                    {resetPassword && (
-                        <FormNote icon={TriangleAlert} warning>
-                            When you save, they’ll be signed out and their old
-                            password stops working.
-                        </FormNote>
-                    )}
-
                     {agencies === null && (
                         <ModalSection title="Notes">
                             <ModalField
@@ -432,10 +379,16 @@ export function AccountFormDialog({
                         </ModalSection>
                     )}
 
+                    {emailChanged && (
+                        <FormNote icon={TriangleAlert} warning>
+                            When you save, they’ll be signed out. We’ll email
+                            the new address a link to choose a new password.
+                        </FormNote>
+                    )}
+
                     {!account && !full && (
                         <FormNote icon={Mail}>
-                            They’ll get an email to verify the first time they
-                            sign in.
+                            We’ll email them a link to choose their password.
                         </FormNote>
                     )}
                 </fieldset>

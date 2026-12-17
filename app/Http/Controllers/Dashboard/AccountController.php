@@ -72,7 +72,6 @@ class AccountController extends Controller
             'kpis' => Inertia::defer(fn (): ?array => $this->list->execute($user, $filters, includeStaff: false, includeKpis: true, includeSeats: false)['kpis']),
             'seats' => $results['seats'],
             'canManageAccounts' => $canManageAccounts,
-            'defaultPassword' => $canManageAccounts ? config('auth.staff_default_password') : null,
             // Only a superadmin picks an agency; null tells the page it is an agency's own list.
             'agencies' => fn (): ?array => $scope === DataScope::All ? $agencies->execute() : null,
         ]);

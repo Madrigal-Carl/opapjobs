@@ -3213,6 +3213,7 @@
 .applicant-page .site-header,
 .job-detail-page .site-header,
 .agency-profile-page .site-header,
+.auth-page .site-header,
 .contact-page .site-header {
     position: sticky;
     top: 0;
@@ -3221,6 +3222,7 @@
 
 .applicant-page .site-header-scrolled,
 .job-detail-page .site-header-scrolled,
+.auth-page .site-header-scrolled,
 .agency-profile-page .site-header-scrolled {
     position: sticky;
 }

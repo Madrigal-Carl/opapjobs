@@ -103,18 +103,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Staff Default Password
-    |--------------------------------------------------------------------------
-    |
-    | What new and reset staff accounts sign in with the first time. It only
-    | lets them verify their email and choose their own password.
-    |
-    */
-
-    'staff_default_password' => env('STAFF_DEFAULT_PASSWORD') ?: 'opapjobs@123',
-
-    /*
-    |--------------------------------------------------------------------------
     | Password Confirmation Timeout
     |--------------------------------------------------------------------------
     |

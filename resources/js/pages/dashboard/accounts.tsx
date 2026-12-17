@@ -202,7 +202,6 @@ export default function DashboardAccounts({
     seats,
     canManageAccounts,
     agencies = null,
-    defaultPassword = null,
 }: {
     staff: Paginated<AccountRow>;
     filters: typeof DEFAULT_FILTERS;
@@ -216,7 +215,6 @@ export default function DashboardAccounts({
     seats: AccountSeats | null;
     canManageAccounts: boolean;
     agencies?: AccountAgency[] | null;
-    defaultPassword?: string | null;
 }) {
     const currentPage = staff.meta?.current_page ?? 1;
     const isSystem = agencies !== null;
@@ -481,7 +479,6 @@ export default function DashboardAccounts({
                     account={form.account}
                     agencies={agencies}
                     seats={seats}
-                    defaultPassword={defaultPassword}
                     onClose={() => setForm(null)}
                 />
             )}

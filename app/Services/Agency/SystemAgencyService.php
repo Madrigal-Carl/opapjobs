@@ -3,6 +3,7 @@
 namespace App\Services\Agency;
 
 use App\Enums\Role;
+use App\Events\StaffAccountCreated;
 use App\Models\Agency;
 use App\Models\AgencyReview;
 use App\Models\AuditLog;
@@ -77,6 +78,7 @@ class SystemAgencyService
         $agency->forceFill(['admin_user_id' => $admin->id, 'logo_path' => $logo ? $this->storeLogo($agency, $logo) : null])->save();
 
         $this->auditLogs->recordAgencyChange($actor, 'created', $agency, ['changed' => array_keys(array_filter($attributes, fn ($value) => $value !== null))], $ipAddress);
+        StaffAccountCreated::dispatch($admin);
 
         return $agency;
     }

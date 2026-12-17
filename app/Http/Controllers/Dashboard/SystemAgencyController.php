@@ -44,9 +44,7 @@ class SystemAgencyController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('dashboard/system/agencies/create', [
-            'defaultPassword' => config('auth.staff_default_password'),
-        ]);
+        return Inertia::render('dashboard/system/agencies/create');
     }
 
     public function store(StoreSystemAgencyRequest $request, CreateSystemAgencyAction $action): RedirectResponse

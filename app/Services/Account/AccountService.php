@@ -6,6 +6,7 @@ use App\Data\Account\StoreAccountData;
 use App\Data\Account\UpdateAccountData;
 use App\Enums\DataScope;
 use App\Enums\Role;
+use App\Events\StaffAccountCreated;
 use App\Exceptions\Account\AccountLimitReachedException;
 use App\Exceptions\Account\AgencyAdminProtectedException;
 use App\Exceptions\Account\AgencyRequiredException;
@@ -20,6 +21,7 @@ use App\Support\DataScopeResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 
 class AccountService
 {
@@ -52,7 +54,8 @@ class AccountService
 
     /**
      * Adds a staff account to the admin's own agency. A superadmin picks the agency and the
-     * role; a new admin takes over from the agency's current one, who becomes staff.
+     * role; a new admin takes over from the agency's current one, who becomes staff. The
+     * random password is never shown: the person chooses theirs from the emailed link.
      */
     public function create(User $actor, StoreAccountData $data): User
     {
@@ -68,12 +71,10 @@ class AccountService
         $user = User::query()->create([
             'name' => trim($data->name),
             'email' => mb_strtolower(trim($data->email)),
-            'password' => config('auth.staff_default_password'),
+            'password' => Str::random(32),
             'agency_id' => $agency->id,
             'created_by_user_id' => $actor->id,
         ]);
-
-        $user->forceFill(['must_change_password' => true])->save();
 
         $user->syncRoles([Role::Agency->value]);
         $user->staffProfile()->create([
@@ -86,6 +87,8 @@ class AccountService
         if ($ownAgencyId === null && $data->role === Role::Admin) {
             $this->agencies->changeAdmin($actor, $agency->id, $user->id, $data->ipAddress);
         }
+
+        StaffAccountCreated::dispatch($user);
 
         return $user;
     }
@@ -108,12 +111,22 @@ class AccountService
 
         $email = mb_strtolower(trim($data->email));
         if ($user->email !== $email) {
-            $attributes['email'] = $email;
+            // Whoever had the old address may have set the password, so the new owner starts over.
+            Password::broker()->deleteToken($user);
+            $this->accounts->deleteSessionsFor($user->id);
+            $attributes += [
+                'email' => $email, 'email_verified_at' => null, 'password' => Str::random(32), 'remember_token' => null,
+                'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null,
+            ];
             $changed[] = 'email';
         }
 
         if ($attributes !== []) {
             $user->forceFill($attributes)->save();
+        }
+
+        if (isset($attributes['email'])) {
+            StaffAccountCreated::dispatch($user);
         }
 
         $profile = $user->staffProfile;
@@ -131,10 +144,6 @@ class AccountService
 
         if ($changed !== []) {
             $this->auditLogs->log($actor, 'account.updated', $user, $changed, $data->ipAddress);
-        }
-
-        if ($data->resetPassword) {
-            $this->resetPassword($actor, $user, $data->ipAddress);
         }
 
         return $user->load('staffProfile');
@@ -213,23 +222,6 @@ class AccountService
         if ($agency->agency_user_limit > 0 && $this->accounts->seatCountForAgency($agency->id) >= $agency->agency_user_limit) {
             throw new AccountLimitReachedException($field);
         }
-    }
-
-    /**
-     * Puts the account back on the default password, signed out everywhere. The email must be
-     * verified again, because other people know the default password too.
-     */
-    private function resetPassword(User $actor, User $user, string $ipAddress): void
-    {
-        $user->forceFill([
-            'password' => config('auth.staff_default_password'),
-            'must_change_password' => true,
-            'email_verified_at' => null,
-            'remember_token' => null,
-        ])->save();
-        $this->accounts->deleteSessionsFor($user->id);
-        Password::broker()->deleteToken($user);
-        $this->auditLogs->log($actor, 'account.password_reset', $user, [], $ipAddress);
     }
 
     /** An agency always keeps its one admin: they can be replaced, not suspended or archived. */

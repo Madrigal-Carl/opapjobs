@@ -10,6 +10,5 @@ readonly class UpdateAccountData
         public ?string $phone,
         public ?string $notes,
         public string $ipAddress,
-        public bool $resetPassword = false,
     ) {}
 }

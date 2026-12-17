@@ -6,12 +6,6 @@ use App\Data\Account\UpdateAccountData;
 
 class UpdateAccountRequest extends AccountFormRequest
 {
-    /** @return array<string, mixed> */
-    public function rules(): array
-    {
-        return [...parent::rules(), 'reset_password' => ['sometimes', 'boolean']];
-    }
-
     public function toDto(): UpdateAccountData
     {
         $data = $this->validated();
@@ -22,7 +16,6 @@ class UpdateAccountRequest extends AccountFormRequest
             phone: $data['phone'] ?? null,
             notes: $data['notes'] ?? null,
             ipAddress: $this->ip() ?? '0.0.0.0',
-            resetPassword: $this->boolean('reset_password'),
         );
     }
 }
