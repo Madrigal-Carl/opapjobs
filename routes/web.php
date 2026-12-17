@@ -2,6 +2,7 @@
 
 use App\Enums\Permission;
 use App\Http\Controllers\AgencyLogoController;
+use App\Http\Controllers\AgencyReviewController;
 use App\Http\Controllers\ApplicantApplicationController;
 use App\Http\Controllers\ApplicantProfileController;
 use App\Http\Controllers\Dashboard\AccountController;
@@ -70,6 +71,9 @@ Route::middleware(['auth', 'verified', 'redirect.staff'])->group(function () {
         ->whereNumber('job')->middleware('throttle:60,1')->name('jobs.unsave');
 
     Route::get('applications', [ViewController::class, 'applications'])->name('applications');
+
+    Route::put('agency/{slug}/review', [AgencyReviewController::class, 'update'])
+        ->where('slug', '[a-z0-9-]+')->middleware('throttle:10,1')->name('agencies.review');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

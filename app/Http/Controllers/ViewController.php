@@ -62,7 +62,7 @@ class ViewController extends Controller
 
     public function agency(PublicAgencyShowRequest $request, string $slug, ShowPublicAgencyAction $action): Response
     {
-        $profile = $action->execute($slug, $request->reviewsPage());
+        $profile = $action->execute($slug, $request->reviewsPage(), $request->user()->id);
 
         if ($profile === null) {
             return Inertia::render('agencies/show', ['agency' => null]);
@@ -78,6 +78,7 @@ class ViewController extends Controller
                 'data' => PublicAgencyReviewResource::collection($reviews->getCollection())->resolve($request),
                 'page' => $reviews->currentPage(), 'totalPages' => $reviews->lastPage(), 'total' => $reviews->total(),
             ],
+            'ownReview' => $profile['ownReview'],
         ]);
     }
 

@@ -20,13 +20,14 @@ class ShowPublicAgencyAction
      *     agency: Agency,
      *     jobs: Collection<int, JobPost>,
      *     ratingSummary: array{average: float|null, total: int, distribution: array<int, int>},
-     *     reviews: LengthAwarePaginator<int, AgencyReview>
+     *     reviews: LengthAwarePaginator<int, AgencyReview>,
+     *     ownReview: array{canReview: bool, hidden: bool, rating: int|null, comment: string|null}
      * }
      */
-    public function execute(string $slug, int $reviewsPage): ?array
+    public function execute(string $slug, int $reviewsPage, int $viewerId): ?array
     {
-        return DB::transaction(function () use ($slug, $reviewsPage): ?array {
-            $profile = $this->agencies->profile($slug, $reviewsPage);
+        return DB::transaction(function () use ($slug, $reviewsPage, $viewerId): ?array {
+            $profile = $this->agencies->profile($slug, $reviewsPage, $viewerId);
 
             return $profile === null ? null : [...$profile, 'jobs' => $this->posts->forAgency($profile['agency']->id)];
         });
