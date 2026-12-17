@@ -134,6 +134,8 @@ export type JobFilterId = 'landbased' | 'seabased' | 'urgent' | 'recent';
 export type ApplicantJobPost = PublicJobPostCard & {
     displayStatus: 'active' | 'expired' | 'closed' | 'archived';
     isAcceptingApplications: boolean;
+    /** False once the job post is archived or its agency hidden: its page no longer opens. */
+    isViewable: boolean;
     /** Set on the Applied and Archived tabs. */
     applicationStage: string | null;
     appliedAt: string | null;

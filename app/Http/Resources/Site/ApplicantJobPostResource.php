@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Site;
 
 use App\Enums\JobPostDisplayStatus;
+use App\Enums\JobPostStatus;
 use App\Models\JobPost;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -21,11 +22,14 @@ class ApplicantJobPostResource extends PublicJobPostCardResource
         $stage = $this->getAttribute('application_stage');
         $appliedAt = $this->getAttribute('application_submitted_at');
         $savedAt = $this->getAttribute('saved_at');
+        // The same rule the job profile uses to open a post the applicant applied to.
+        $isViewable = $this->status !== JobPostStatus::Archived && $this->agency->statusLabel() === 'active';
 
         return [
             ...parent::toArray($request),
             'displayStatus' => $this->display_status->value,
-            'isAcceptingApplications' => $this->display_status === JobPostDisplayStatus::Active,
+            'isAcceptingApplications' => $isViewable && $this->display_status === JobPostDisplayStatus::Active,
+            'isViewable' => $isViewable,
             'applicationStage' => is_string($stage) ? $stage : null,
             'appliedAt' => $appliedAt === null ? null : CarbonImmutable::parse($appliedAt)->toISOString(),
             'savedAt' => $savedAt === null ? null : CarbonImmutable::parse($savedAt)->toISOString(),

@@ -116,9 +116,9 @@ class PublicJobPostRepository
     }
 
     /**
-     * Job posts the applicant applied to, newest application first. Closed
-     * and expired ones stay (it is their history); archived job posts and
-     * hidden agencies drop out, as they do on the job profile.
+     * Job posts the applicant applied to, newest application first. All of
+     * them stay, as it is their history, even when the job post is archived or
+     * its agency hidden and the job profile no longer opens.
      *
      * @return Collection<int, JobPost>
      */
@@ -128,7 +128,7 @@ class PublicJobPostRepository
             ->join('applications', 'applications.job_post_id', '=', 'job_posts.id')
             ->where('applications.applicant_user_id', $applicantUserId);
 
-        return $this->cards($this->visibleToApplicant($query), [
+        return $this->cards($query, [
             'applications.stage as application_stage', 'applications.submitted_at as application_submitted_at',
         ])->reorder()->orderByDesc('applications.submitted_at')->orderByDesc('job_posts.id')->get();
     }
@@ -204,7 +204,7 @@ class PublicJobPostRepository
     {
         return $query->select([...self::CARD_COLUMNS, ...$extraColumns])
             ->with([
-                'agency:id,slug,agency_name,pathway',
+                'agency:id,slug,agency_name,pathway,suspended_at,deleted_at',
                 'subcategory:id,job_category_id,subcategory_name', 'subcategory.category:id,category_name',
                 'employer:id,employer_name',
             ])

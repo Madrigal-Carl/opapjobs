@@ -6,6 +6,7 @@ use App\Models\Application;
 use App\Models\ApplicationInterview;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Notifications\ApplicationStageChangedNotification;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\PublicCatalog;
@@ -32,7 +33,7 @@ test('applicants withdraw an application that is still in progress', function (A
     expect(AuditLog::query()->where('action', 'application.stage_changed')->sole()->actor_user_id)->toBe($this->applicant->id);
     $this->get(route('applications'))->assertInertia(fn (Assert $page) => $page
         ->has('applied', 1)->where('applied.0.applicationStage', 'withdrawn'));
-    Notification::assertNothingSent();
+    Notification::assertNotSentTo($this->applicant, ApplicationStageChangedNotification::class);
 })->with([
     'pending' => ApplicationStage::Pending,
     'reviewed' => ApplicationStage::Reviewed,

@@ -58,8 +58,8 @@ test('my jobs lists every application and the saved job posts from the database'
     Application::factory()->for($newer, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'submitted_at' => now()->subDay()]);
     // There is no Archived tab yet, so an archived application stays under Applied.
     Application::factory()->for($archived, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'applicant_archived_at' => now(), 'submitted_at' => now()->subDays(5)]);
-    Application::factory()->for($hiddenJob, 'jobPost')->create(['applicant_user_id' => $this->applicant->id]);
-    Application::factory()->for($suspendedJob, 'jobPost')->create(['applicant_user_id' => $this->applicant->id]);
+    Application::factory()->for($hiddenJob, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'submitted_at' => now()->subDays(6)]);
+    Application::factory()->for($suspendedJob, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'submitted_at' => now()->subDays(7)]);
     Application::factory()->for($saved, 'jobPost')->create();
     savePost($this->applicant, $saved->id);
 
@@ -67,11 +67,17 @@ test('my jobs lists every application and the saved job posts from the database'
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('applicant/applications')
-            ->where('applied', fn ($rows) => collect($rows)->pluck('title')->all() === ['Newer Application', 'Older Application', 'Archived Application'])
+            ->where('applied', fn ($rows) => collect($rows)->pluck('title')->all() === [
+                'Newer Application', 'Older Application', 'Archived Application', 'Archived Job Post', 'Suspended Agency Job',
+            ])
             ->where('applied.0.isAcceptingApplications', false)
             ->where('applied.0.displayStatus', 'closed')
+            ->where('applied.0.isViewable', true)
             ->where('applied.1.applicationStage', 'shortlisted')
             ->where('applied.1.agency', 'Kalinaw Overseas Staffing')
+            // Their job pages no longer open, so they are closed and not linked.
+            ->where('applied.3.isViewable', false)->where('applied.3.isAcceptingApplications', false)
+            ->where('applied.4.isViewable', false)->where('applied.4.isAcceptingApplications', false)
             ->has('saved', 1)
             ->where('saved.0.title', 'Saved Job')
             ->where('saved.0.applicationStage', null)
