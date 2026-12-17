@@ -11,6 +11,7 @@ use App\Support\PublicAgencyRules;
 use App\Support\PublicDisplay;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The Top Hirer rule and the agency side of the public pages.
@@ -105,10 +106,11 @@ class PublicAgencyService
      * @return null|array{
      *     agency: Agency,
      *     ratingSummary: array{average: float|null, total: int, distribution: array<int, int>},
-     *     reviews: LengthAwarePaginator<int, AgencyReview>
+     *     reviews: LengthAwarePaginator<int, AgencyReview>,
+     *     ownReview: array{canReview: bool, hidden: bool, rating: int|null, comment: string|null}
      * }
      */
-    public function profile(string $slug, int $reviewsPage): ?array
+    public function profile(string $slug, int $reviewsPage, int $viewerId): ?array
     {
         $agency = $this->agencies->findPublicBySlug($slug);
         if ($agency === null) {
@@ -126,6 +128,37 @@ class PublicAgencyService
             'agency' => $agency,
             'ratingSummary' => ['average' => $total === 0 ? null : round($weighted / $total, 1), 'total' => $total, 'distribution' => $distribution],
             'reviews' => $this->agencies->paginateReviews($agency->id, PublicAgencyRules::REVIEWS_PER_PAGE, $reviewsPage),
+            'ownReview' => $this->ownReview($agency->id, $viewerId),
+        ];
+    }
+
+    /** Writes or changes the applicant's one review of an agency they have applied to. */
+    public function saveReview(int $applicantId, string $slug, int $rating, string $comment): void
+    {
+        $agency = $this->agencies->findPublicBySlug($slug) ?? abort(404);
+
+        if (! $this->agencies->hasApplied($agency->id, $applicantId)) {
+            throw ValidationException::withMessages(['comment' => __('You can review this agency after you apply to one of its jobs.')]);
+        }
+
+        // A moderator hid it, so a rewrite must not bring it back.
+        if ($this->agencies->reviewBy($agency->id, $applicantId)?->hidden_at !== null) {
+            throw ValidationException::withMessages(['comment' => __('Our team has hidden your review, so it can’t be changed.')]);
+        }
+
+        $this->agencies->saveReview($agency->id, $applicantId, $rating, $comment);
+    }
+
+    /** @return array{canReview: bool, hidden: bool, rating: int|null, comment: string|null} */
+    private function ownReview(int $agencyId, int $applicantId): array
+    {
+        $review = $this->agencies->reviewBy($agencyId, $applicantId);
+
+        return [
+            'canReview' => $this->agencies->hasApplied($agencyId, $applicantId),
+            'hidden' => $review?->hidden_at !== null,
+            'rating' => $review?->rating,
+            'comment' => $review?->review_text,
         ];
     }
 

@@ -143,6 +143,16 @@ test('archive then restore', function () {
         ->and(lastReviewAudit()->action)->toBe('review.restored');
 });
 
+test('an archived review cannot come back beside a newer one from the same applicant', function () {
+    $this->review->delete();
+    AgencyReview::query()->create(['agency_id' => $this->agency->id, 'applicant_user_id' => $this->reviewer->id, 'rating' => 5]);
+
+    $this->actingAs($this->superadmin)->post(route('dashboard.system.reviews.status', $this->review->id), ['action' => 'restore'])
+        ->assertSessionHasErrors(['action' => 'This applicant has written a newer review. Archive that one first.']);
+
+    expect(moderatedReview($this->review->id)->trashed())->toBeTrue();
+});
+
 test('a change that does not fit the review state is refused', function () {
     $this->actingAs($this->superadmin)->post(route('dashboard.system.reviews.status', $this->review->id), ['action' => 'unhide'])
         ->assertSessionHasErrors('action');
