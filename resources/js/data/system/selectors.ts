@@ -1,10 +1,5 @@
 import type { SystemState } from './store';
-import type {
-    AgencyRecord,
-    JobPostRecord,
-    JobPostStatus,
-    UserRecord,
-} from './types';
+import type { AgencyRecord, JobPostRecord, JobPostStatus } from './types';
 import type { JobPostDisplayStatus } from '@/types/job-post';
 import type { Pathway } from '@/types/agency';
 
@@ -77,37 +72,6 @@ export function agencyJobPosts(
     );
 }
 
-/** Seats used toward `agency_user_limit`: the Agency's admin and its staff each use one. */
-export function agencySeatsUsed(state: SystemState, agencyId: number): number {
-    return state.accounts.filter(
-        (account) =>
-            account.agencyId === agencyId &&
-            (account.role === 'agency' || account.role === 'admin') &&
-            account.suspendedAt === null &&
-            account.deletedAt === null,
-    ).length;
-}
-
-export function seatsRemaining(
-    state: SystemState,
-    agency: AgencyRecord,
-): number {
-    return Math.max(
-        0,
-        agency.agencyUserLimit - agencySeatsUsed(state, agency.id),
-    );
-}
-
-/** The single `admin` account for an Agency (§2.2: exactly one). */
-export function agencyAdmin(
-    state: SystemState,
-    agencyId: number,
-): UserRecord | undefined {
-    return state.accounts.find(
-        (account) => account.agencyId === agencyId && account.role === 'admin',
-    );
-}
-
 export type AgencyDisplayStatus = 'active' | 'suspended' | 'archived';
 
 /**
@@ -132,11 +96,6 @@ export const AGENCY_STATUS_LABELS: Record<AgencyDisplayStatus, string> = {
     suspended: 'Suspended',
     archived: 'Archived',
 };
-
-/** Agencies that still appear in lists: everything except archived. */
-export function visibleAgencies(agencies: AgencyRecord[]): AgencyRecord[] {
-    return agencies.filter((agency) => agency.deletedAt === null);
-}
 
 /**
  * Pathway of the category a subcategory belongs to, so a move can be
@@ -241,20 +200,6 @@ export function isDuplicateLicense(
         (agency) =>
             agency.id !== exceptId &&
             agency.dmwLicenseNumber.trim().toLowerCase() === needle,
-    );
-}
-
-export function isDuplicateEmail(
-    state: SystemState,
-    email: string,
-    exceptId?: number,
-) {
-    const needle = email.trim().toLowerCase();
-
-    return state.accounts.some(
-        (account) =>
-            account.id !== exceptId &&
-            account.email.trim().toLowerCase() === needle,
     );
 }
 

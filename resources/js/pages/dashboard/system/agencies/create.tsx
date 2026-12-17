@@ -69,7 +69,7 @@ const STEPS = [
                 'Admin’s name and email',
                 'Number of staff seats',
             ],
-            footer: 'The admin gets an email invite after step 3.',
+            footer: 'The admin gets an email to choose a password after step 3.',
         },
     },
     {
@@ -90,21 +90,21 @@ const STEPS = [
     {
         title: 'Access',
         description: 'The Agency admin and how many staff can sign in.',
-        summary: 'Agency admin invite, staff seats, status',
+        summary: 'Agency admin, staff seats, status',
         tip: {
             title: 'What happens next',
             items: [
                 'Agency is created',
-                'Admin gets an invite email',
-                'Admin sets a password',
+                'Admin gets an email link',
+                'Admin chooses a password and signs in',
                 'Admin adds staff up to the seat limit',
             ],
-            footer: 'Resend the invite from Agency detail if it’s missed.',
+            footer: 'If the link expires, the admin can use Forgot password.',
         },
     },
 ];
 
-/** Edit keeps the same steps; step 3 drops the admin invite, so its text changes. */
+/** Edit keeps the same steps; step 3 drops the admin, so its text changes. */
 const EDIT_STEPS = [
     {
         ...STEPS[0],
@@ -562,7 +562,7 @@ export default function SystemAgencyCreate({
                     toast.success(
                         editing
                             ? `Changes to “${values.agencyName.trim()}” saved.`
-                            : `“${values.agencyName.trim()}” added. ${values.adminName.trim()} has been emailed a link to set a password.`,
+                            : `“${values.agencyName.trim()}” added. ${values.adminName.trim()} has been emailed a link to choose a password.`,
                     ),
                 onError: (serverErrors) => {
                     const mapped: DraftErrors = {};
@@ -1241,7 +1241,7 @@ export default function SystemAgencyCreate({
                                             <Field
                                                 id="agency-admin-email"
                                                 label="Admin email"
-                                                hint="Gets the invite to set a password."
+                                                hint="We’ll send a link here to choose a password."
                                                 error={errors.adminEmail}
                                             >
                                                 <input
@@ -1690,7 +1690,7 @@ export default function SystemAgencyCreate({
                                 ? `Next: ${STEPS[step].title}`
                                 : editing
                                   ? 'Updates the Agency page'
-                                  : 'Sends the admin invite'}
+                                  : 'Emails the admin a link'}
                         </span>
                         <Button
                             variant="primary"

@@ -10,8 +10,8 @@ class ChangeAccountStatusAction
 {
     public function __construct(private AccountService $service) {}
 
-    public function execute(User $actor, int $userId, string $status, string $ipAddress): User
+    public function execute(User $actor, int $userId, string $status, string $ipAddress, ?int $newAdminId = null): User
     {
-        return DB::transaction(fn (): User => $this->service->changeStatus($actor, $userId, $status, $ipAddress));
+        return DB::transaction(fn (): User => $this->service->changeStatus($actor, $userId, $status, $ipAddress, $newAdminId));
     }
 }

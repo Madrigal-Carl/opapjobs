@@ -46,6 +46,10 @@ function accountsPage(canManageAccounts = true) {
         '@/components/system/confirm-dialog': {
             ConfirmDialog: 'confirm-dialog',
         },
+        '@/components/dashboard/accounts/account-seats-card': {
+            seatsAreFull: () => false,
+        },
+        '@/types/account': { ACCOUNT_ROLE_LABELS: {} },
         '@/hooks/use-server-table': {
             useServerTable: () => ({ values: {}, reset() {}, setPage() {} }),
         },
@@ -86,18 +90,19 @@ function accountsPage(canManageAccounts = true) {
             canManageAccounts,
         });
     };
-    const removeItem = () => {
+    const archiveItem = () => {
         const table = find(
             render(),
             (element) => element.type === 'data-table',
         );
         const menu = table.props.renderRowActions(row).props.children[1];
+        if (!menu) return null;
         const rowMenu = find(menu.type(menu.props), (element) =>
             Array.isArray(element.props?.actions),
         );
         return (
             rowMenu?.props.actions.find(
-                (action) => action.testId === 'button-remove-staff-2',
+                (action) => action.testId === 'button-archive-staff-2',
             ) ?? null
         );
     };
@@ -106,19 +111,19 @@ function accountsPage(canManageAccounts = true) {
             render(),
             (element) =>
                 element.type === 'confirm-dialog' &&
-                element.props['data-testid'] === 'dialog-remove-staff',
+                element.props['data-testid'] === 'dialog-archive-staff',
         );
     const confirm = () => {
         const { onConfirm, busy } = dialog().props;
         return { props: { onClick: onConfirm, loading: busy } };
     };
-    return { requests, render, removeItem, dialog, confirm };
+    return { requests, render, archiveItem, dialog, confirm };
 }
 
-await test('Remove asks for confirmation before archiving and closes only after success', () => {
+await test('Archive asks for confirmation before archiving and closes only after success', () => {
     const page = accountsPage();
-    const item = page.removeItem();
-    assert.ok(item, 'The account actions should include Remove');
+    const item = page.archiveItem();
+    assert.ok(item, 'The account actions should include Archive');
     assert.equal(item.destructive, true);
     item.onSelect();
     assert.equal(page.requests.length, 0);
@@ -134,10 +139,10 @@ await test('Remove asks for confirmation before archiving and closes only after 
     assert.equal(page.dialog().props.open, false);
 });
 
-await test('failed removal keeps confirmation open and busy removal cannot be repeated or dismissed', () => {
+await test('a failed archive keeps confirmation open and a busy one cannot be repeated or dismissed', () => {
     const page = accountsPage();
-    const item = page.removeItem();
-    assert.ok(item, 'The account actions should include Remove');
+    const item = page.archiveItem();
+    assert.ok(item, 'The account actions should include Archive');
     item.onSelect();
     page.confirm().props.onClick();
     assert.equal(page.confirm().props.loading, true);
@@ -151,8 +156,8 @@ await test('failed removal keeps confirmation open and busy removal cannot be re
     assert.equal(page.confirm().props.loading, false);
 });
 
-await test('accounts cannot be removed without the management capability', () => {
+await test('accounts cannot be archived without the management capability', () => {
     const page = accountsPage(false);
-    assert.equal(page.removeItem(), null);
+    assert.equal(page.archiveItem(), null);
     assert.equal(page.requests.length, 0);
 });

@@ -13,7 +13,7 @@ export default function AuthLayout({
     children,
 }: AuthLayoutProps) {
     return (
-        <PublicLayout>
+        <PublicLayout className="auth-page">
             <section className="flex min-h-svh items-center justify-center px-5 pt-28 pb-16">
                 <div className="w-full max-w-md">
                     <div className="mb-7 flex flex-col items-center gap-3 text-center">

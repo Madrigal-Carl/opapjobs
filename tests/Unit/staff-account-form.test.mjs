@@ -50,6 +50,18 @@ await test('staff account rules reject what the server rejects with the same wor
     }
 });
 
+await test('an agency must be chosen when the form asks for one', () => {
+    assert.equal(
+        messageFor({ role: 'agency', agency_id: '' }, 'agency_id'),
+        'Choose the agency this account is for.',
+    );
+    assert.equal(
+        messageFor({ role: 'admin', agency_id: '4' }, 'agency_id'),
+        undefined,
+    );
+    assert.ok(messageFor({ role: 'superadmin', agency_id: '4' }, 'role'));
+});
+
 await test('an untouched phone field holding only a dial code is valid and sent as empty', () => {
     assert.equal(messageFor({ phone: '+966' }, 'phone'), undefined);
     assert.equal(messageFor({ phone: '' }, 'phone'), undefined);
@@ -68,13 +80,13 @@ await test('an untouched phone field holding only a dial code is valid and sent 
 await test('editing prefills the form from the account and keeps empty optionals as blank strings', () => {
     assert.deepEqual(
         exports.staffAccountFormFromAccount({
-            id: '7',
-            fullName: 'Maria Santos',
+            id: 7,
+            name: 'Maria Santos',
             email: 'maria@example.test',
             phone: null,
             notes: null,
-            status: 'Active',
-            jobsCreated: 3,
+            status: 'active',
+            jobs_created: 3,
         }),
         {
             name: 'Maria Santos',

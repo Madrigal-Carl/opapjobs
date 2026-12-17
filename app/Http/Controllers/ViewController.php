@@ -164,23 +164,6 @@ class ViewController extends Controller
      * the browser, so these methods only pick the component and pass the
      * route id through — there is no query, service or policy behind them.
      */
-    public function systemAccounts(): Response
-    {
-        return Inertia::render('dashboard/system/accounts');
-    }
-
-    public function systemApplicants(): Response
-    {
-        return Inertia::render('dashboard/system/applicants/index');
-    }
-
-    public function systemApplicantsShow(string $applicant): Response
-    {
-        return Inertia::render('dashboard/system/applicants/show', [
-            'applicantId' => $applicant,
-        ]);
-    }
-
     public function systemCategories(): Response
     {
         return Inertia::render('dashboard/system/categories');

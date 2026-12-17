@@ -4,6 +4,7 @@ use App\Models\Agency;
 use App\Models\AuditLog;
 use App\Models\StaffProfile;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 
 function updateAdmin(): User
 {
@@ -176,4 +177,14 @@ test('agency users cannot update staff accounts', function () {
         ->assertForbidden();
 
     expect($staff->fresh()->name)->not->toBe('Updated Name');
+});
+
+test('an admin cannot set a staff password', function () {
+    $admin = updateAdmin();
+    $staff = updateStaff($admin);
+
+    $this->actingAs($admin)->put(route('dashboard.accounts.update', $staff), updatePayload(['email' => $staff->email, 'password' => 'chosen-by-client']))
+        ->assertSessionHasNoErrors();
+
+    expect(Hash::check('password', $staff->fresh()->password))->toBeTrue();
 });

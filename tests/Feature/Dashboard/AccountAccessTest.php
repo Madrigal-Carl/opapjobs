@@ -31,14 +31,15 @@ test('admins can open the accounts page and receive the management capability', 
         );
 });
 
-test('superadmins with an all scope receive an empty accounts page without management capability', function () {
-    $this->actingAs(User::factory()->superadmin()->create())
+test('an admin without an agency receives an empty accounts page without management capability', function () {
+    $this->actingAs(User::factory()->admin()->create(['agency_id' => null]))
         ->get(route('dashboard.accounts'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard/accounts')
             ->has('staff.data', 0)
             ->where('canManageAccounts', false)
+            ->where('agencies', null)
             ->where('seats', ['used' => 0, 'limit' => 0])
         );
 });

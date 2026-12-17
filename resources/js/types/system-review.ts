@@ -10,7 +10,13 @@ export type SystemReviewRow = {
     hidden_at: string | null;
     hidden_by: { name: string } | null;
     hidden_reason: string | null;
-    reviewer: { id: number; name: string; email: string } | null;
+    reviewer: {
+        id: number;
+        name: string;
+        email: string;
+        /** False when the applicant hides their profile or is suspended. */
+        has_profile: boolean;
+    } | null;
     agency: { id: number; name: string; city: string | null } | null;
     /** The agency's visible, non-archived reviews, for before/after counts. */
     agency_live: { count: number; rating_sum: number };

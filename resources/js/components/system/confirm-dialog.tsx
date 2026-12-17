@@ -31,6 +31,8 @@ type ConfirmDialogProps = {
     width?: number;
     onConfirm: () => void;
     busy?: boolean;
+    /** Blocks confirming while the dialog explains why it can't go ahead. */
+    confirmDisabled?: boolean;
     /** Lets a caller send focus back to the control that opened the dialog. */
     onCloseAutoFocus?: (event: Event) => void;
     'data-testid'?: string;
@@ -58,6 +60,7 @@ export function ConfirmDialog({
     width = 520,
     onConfirm,
     busy = false,
+    confirmDisabled = false,
     onCloseAutoFocus,
     'data-testid': testId,
 }: ConfirmDialogProps) {
@@ -89,6 +92,7 @@ export function ConfirmDialog({
                     <ModalAction
                         danger={destructive}
                         busy={busy}
+                        disabled={confirmDisabled}
                         onClick={onConfirm}
                         data-testid="confirm-dialog-confirm"
                     >

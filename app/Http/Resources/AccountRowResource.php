@@ -23,7 +23,11 @@ class AccountRowResource extends JsonResource
             'email' => $user->email,
             'phone' => $profile?->phone,
             'notes' => $profile?->notes,
-            'status' => $user->suspended_at ? 'suspended' : 'active',
+            'status' => match (true) {
+                $user->trashed() => 'archived',
+                $user->suspended_at !== null => 'suspended',
+                default => 'active',
+            },
             'jobs_created' => (int) ($user->job_posts_posted_count ?? 0),
             'last_login_at' => $user->last_login_at?->toIso8601String(),
             'created_at' => $user->created_at?->toIso8601String(),

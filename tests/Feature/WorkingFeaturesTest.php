@@ -1,14 +1,12 @@
 <?php
 
 use App\Enums\Pathway;
-use App\Events\StaffAccountCreated;
 use App\Models\Agency;
 use App\Models\Application;
 use App\Models\Employer;
 use App\Models\JobPost;
 use App\Models\User;
 use Illuminate\Routing\Route as RoutingRoute;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
@@ -59,12 +57,11 @@ $pages = [
 
     'console agencies' => ['dashboard.system.agencies', 'superadmin', 'dashboard/system/agencies/index'],
     'console new agency' => ['dashboard.system.agencies.create', 'superadmin', 'dashboard/system/agencies/create'],
-    'console accounts' => ['dashboard.system.accounts', 'superadmin', 'dashboard/system/accounts'],
+    'console accounts' => ['dashboard.system.accounts', 'superadmin', 'dashboard/accounts'],
     'console job posts' => ['dashboard.system.job-posts', 'superadmin', 'dashboard/system/job-posts/index'],
     'console new job post' => ['dashboard.system.job-posts.create', 'superadmin', 'dashboard/system/job-posts/create'],
     'console applications' => ['dashboard.system.applications', 'superadmin', 'dashboard/system/applications'],
-    'console applicants' => ['dashboard.system.applicants', 'superadmin', 'dashboard/system/applicants/index'],
-    'console applicant' => ['dashboard.system.applicants.show', 'superadmin', 'dashboard/system/applicants/show', ['applicant' => 'any']],
+    'console applicants' => ['dashboard.system.applicants', 'superadmin', 'dashboard/applicants'],
     'console reviews' => ['dashboard.system.reviews', 'superadmin', 'dashboard/system/reviews'],
     'console categories' => ['dashboard.system.categories', 'superadmin', 'dashboard/system/categories'],
     'console fields' => ['dashboard.system.fields', 'superadmin', 'dashboard/system/fields'],
@@ -150,14 +147,6 @@ test('the super admin console is closed to guests', function (string $route, str
 test('the super admin console is closed to agency staff', function (string $route, string $who, string $component, array $parameters = []) {
     $this->actingAs(workingFeaturesUser('agency'))->get(route($route, $parameters))->assertForbidden();
 })->with($consolePages);
-
-test('the console detail pages receive the id from the url', function (string $route, string $parameter, string $prop) {
-    $this->actingAs(workingFeaturesUser('superadmin'))
-        ->get(route($route, [$parameter => 'record-7']))
-        ->assertInertia(fn (Assert $page) => $page->where($prop, 'record-7'));
-})->with([
-    'applicant' => ['dashboard.system.applicants.show', 'applicant', 'applicantId'],
-]);
 
 test('a job post published from the dashboard reaches the public pages until it is closed or archived', function () {
     $agency = PublicCatalog::agency(Pathway::Landbased, ['agency_name' => 'Northwind Manpower']);
@@ -299,7 +288,6 @@ test('an application moves through hiring and the applicant and the public pages
 });
 
 test('an admin manages a staff account from adding it to removing it', function () {
-    Event::fake([StaffAccountCreated::class]);
     $admin = workingFeaturesUser('admin');
     $payload = ['name' => 'New Staff', 'email' => 'new.staff@example.test', 'phone' => '+63 917 123 4567', 'notes' => null];
 

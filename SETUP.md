@@ -153,7 +153,7 @@ Check that it worked:
 sail ps
 ```
 
-You should see `laravel.test` and `pgsql`, both with a status of `Up`.
+You should see `laravel.test`, `queue` and `pgsql`. `queue` sends the app's emails, and it may restart until you finish Step 8.
 
 ### Step 7: Generate the app key
 
@@ -288,16 +288,15 @@ sail artisan tinker --execute 'Illuminate\Support\Facades\Mail::raw("SMTP test",
 
 Check that address's inbox, and its spam folder, for a message called **OPAP SMTP test**.
 
-**5. Start the queue worker when you need staff account emails**
+**5. Restart the email worker**
 
-Emails to new agency staff go through a queue, and Sail doesn't process it on its own. Open a **new terminal** and run:
+The app's emails go through a queue, and the `queue` container sends them. Restart it whenever you change `.env`:
 
 ```bash
-cd ~/code/opapjobs
-sail artisan queue:listen --tries=1 --timeout=0
+sail restart queue
 ```
 
-Leave it running. If you change `.env` later, press `Ctrl + C` and start it again.
+If an email doesn't arrive, look for errors with `sail logs queue`.
 
 ## Part 5: Run the tests and code checks
 

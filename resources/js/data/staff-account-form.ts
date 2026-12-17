@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Account } from '@/types/account';
+import type { AccountRow } from '@/types/account';
 
 export const STAFF_NOTES_MAX = 1000;
 
@@ -42,6 +42,12 @@ export const staffAccountFormSchema = z.object({
     notes: z
         .string()
         .max(STAFF_NOTES_MAX, 'Keep notes to 1,000 characters or fewer.'),
+    /** Only a superadmin adding an account fills these two in. */
+    role: z.enum(['admin', 'agency']).optional(),
+    agency_id: z
+        .string()
+        .min(1, 'Choose the agency this account is for.')
+        .optional(),
 });
 
 export type StaffAccountForm = z.infer<typeof staffAccountFormSchema>;
@@ -54,10 +60,10 @@ export const emptyStaffAccountForm: StaffAccountForm = {
 };
 
 export function staffAccountFormFromAccount(
-    account: Account,
+    account: AccountRow,
 ): StaffAccountForm {
     return {
-        name: account.fullName,
+        name: account.name,
         email: account.email,
         phone: account.phone ?? '',
         notes: account.notes ?? '',
@@ -74,5 +80,5 @@ export function toStaffAccountPayload(form: StaffAccountForm) {
 }
 
 export const STAFF_ACCOUNT_FIELDS = Object.keys(
-    emptyStaffAccountForm,
+    staffAccountFormSchema.shape,
 ) as (keyof StaffAccountForm)[];

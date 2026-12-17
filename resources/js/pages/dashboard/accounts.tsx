@@ -1,12 +1,12 @@
 import { Head, router } from '@inertiajs/react';
-import { SystemRowMenu } from '@/components/system/system-row-menu';
 import {
+    Archive,
+    ArchiveRestore,
     BriefcaseBusiness,
     Eye,
     Pause,
     Pencil,
     SearchX,
-    Trash2,
     UserCheck,
     UserRoundPlus,
     Users,
@@ -18,8 +18,11 @@ import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
-import { StaffFormDialog } from '@/components/dashboard/accounts/staff-form-dialog';
-import { StaffViewDialog } from '@/components/dashboard/accounts/staff-view-dialog';
+import { AccountFormDialog } from '@/components/dashboard/accounts/account-form-dialog';
+import { AccountRestoreDialog } from '@/components/dashboard/accounts/account-restore-dialog';
+import { seatsAreFull } from '@/components/dashboard/accounts/account-seats-card';
+import { AccountSuspendAdminDialog } from '@/components/dashboard/accounts/account-suspend-admin-dialog';
+import { AccountViewDialog } from '@/components/dashboard/accounts/account-view-dialog';
 import {
     DataTable,
     DataTableField,
@@ -29,26 +32,53 @@ import {
     DataTableToolbar,
     type Column,
 } from '@/components/dashboard/data-table';
+import { agencyColumn } from '@/components/system/agency-column';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
+import {
+    SystemRowMenu,
+    type SystemRowAction,
+} from '@/components/system/system-row-menu';
 import { Switch } from '@/components/ui/switch';
 import { useServerTable } from '@/hooks/use-server-table';
 import { accounts as accountsRoute } from '@/routes/dashboard';
 import {
     archive as archiveAccountRoute,
+    restore as restoreAccountRoute,
     status as accountStatusRoute,
 } from '@/routes/dashboard/accounts';
-import type { Account, AccountRow } from '@/types/account';
+import { accounts as systemAccounts } from '@/routes/dashboard/system';
+import {
+    ACCOUNT_ROLE_LABELS,
+    type AccountAgency,
+    type AccountRow,
+    type AccountSeats,
+    type AccountStatus,
+} from '@/types/account';
 import type { Paginated } from '@/types/pagination';
 
 const statusOptions = [
     { value: 'all', label: 'All status' },
     { value: 'active', label: 'Active' },
     { value: 'suspended', label: 'Suspended' },
+    { value: 'archived', label: 'Archived' },
 ];
+
+const roleOptions = [
+    { value: 'all', label: 'All roles' },
+    { value: 'admin', label: ACCOUNT_ROLE_LABELS.admin },
+    { value: 'agency', label: ACCOUNT_ROLE_LABELS.agency },
+];
+
+const ACCENT_BY_STATUS: Record<AccountStatus, 'amber' | 'red' | 'neutral'> = {
+    active: 'amber',
+    suspended: 'red',
+    archived: 'neutral',
+};
 
 const DEFAULT_FILTERS = {
     q: null as string | null,
     status: null as string | null,
+    role: null as string | null,
     per_page: 10,
 };
 const TABLE_PROPS = ['staff', 'filters'];
@@ -82,207 +112,168 @@ const accountColumns: Column<AccountRow>[] = [
         key: 'status',
         header: 'Status',
         width: '13%',
-        cell: (account) => (
-            <AccountStatusBadge
-                status={account.status === 'active' ? 'Active' : 'Suspended'}
-            />
-        ),
+        cell: (account) => <AccountStatusBadge status={account.status} />,
     },
 ];
 
-function mapAccountRow(row: AccountRow): Account {
-    return {
-        id: String(row.id),
-        fullName: row.name,
-        email: row.email,
-        phone: row.phone,
-        notes: row.notes,
-        status: row.status === 'active' ? 'Active' : 'Suspended',
-        jobsCreated: row.jobs_created,
-        lastActive: row.last_login_at,
-        dateAdded: row.created_at,
-    };
-}
+/** The admin's columns with the account's agency and role after the name, re-spaced to fit. */
+const SYSTEM_WIDTHS = ['18%', '19%', '12%', '24%', '11%', '10%'];
+const [staffColumn, ...otherColumns] = accountColumns;
+const systemColumns: Column<AccountRow>[] = [
+    staffColumn,
+    agencyColumn,
+    {
+        key: 'role',
+        header: 'Role',
+        cell: ({ role }: AccountRow) =>
+            role ? ACCOUNT_ROLE_LABELS[role] : null,
+    },
+    ...otherColumns,
+].map((column, index) => ({ ...column, width: SYSTEM_WIDTHS[index] }));
 
 function AccountRowMenu({
     account,
-    canManage,
+    noun,
     onView,
     onEdit,
-    onRemove,
+    onArchive,
+    onRestore,
 }: {
-    account: Account;
-    canManage: boolean;
-    onView: (account: Account) => void;
-    onEdit: (account: Account) => void;
-    onRemove: (account: Account) => void;
+    account: AccountRow;
+    noun: 'staff' | 'account';
+    onView: () => void;
+    onEdit: () => void;
+    onArchive: () => void;
+    onRestore: () => void;
 }) {
-    if (!canManage) {
-        return null;
+    const actions: SystemRowAction[] = [
+        {
+            label: 'View details',
+            icon: Eye,
+            testId: `button-view-staff-${account.id}`,
+            onSelect: onView,
+        },
+    ];
+
+    if (account.status === 'archived') {
+        actions.push({
+            label: `Restore ${noun}`,
+            icon: ArchiveRestore,
+            testId: `button-restore-staff-${account.id}`,
+            onSelect: onRestore,
+        });
+    } else {
+        actions.push({
+            label: `Edit ${noun}`,
+            icon: Pencil,
+            testId: `button-edit-staff-${account.id}`,
+            onSelect: onEdit,
+        });
+
+        if (!account.is_agency_admin) {
+            actions.push({
+                label: `Archive ${noun}`,
+                icon: Archive,
+                testId: `button-archive-staff-${account.id}`,
+                destructive: true,
+                hint: 'Archiving frees their staff seat',
+                onSelect: onArchive,
+            });
+        }
     }
 
     return (
         <SystemRowMenu
-            label={`Actions for ${account.fullName}`}
+            label={`Actions for ${account.name}`}
             testId={`button-staff-actions-${account.id}`}
-            actions={[
-                {
-                    label: 'View details',
-                    icon: Eye,
-                    testId: `button-view-staff-${account.id}`,
-                    onSelect: () => onView(account),
-                },
-                {
-                    label: 'Edit staff',
-                    icon: Pencil,
-                    testId: `button-edit-staff-${account.id}`,
-                    onSelect: () => onEdit(account),
-                },
-                {
-                    label: 'Remove staff',
-                    icon: Trash2,
-                    testId: `button-remove-staff-${account.id}`,
-                    destructive: true,
-                    hint: 'Removing frees their staff seat',
-                    onSelect: () => onRemove(account),
-                },
-            ]}
+            actions={actions}
         />
     );
 }
 
+/**
+ * Staff accounts, shared by an agency's admin and the superadmin. The
+ * superadmin (who is sent `agencies`) also sees each account's agency and role.
+ */
 export default function DashboardAccounts({
     staff,
     filters,
     kpis,
     seats,
     canManageAccounts,
+    agencies = null,
 }: {
     staff: Paginated<AccountRow>;
-    filters: { q?: string | null; status?: string | null; per_page?: number };
+    filters: typeof DEFAULT_FILTERS;
     kpis?: {
         total_staff: number;
         active: number;
         suspended: number;
         jobs_created: number;
     };
-    seats: { used: number; limit: number };
+    /** The admin's own agency's seats; null for a superadmin. */
+    seats: AccountSeats | null;
     canManageAccounts: boolean;
+    agencies?: AccountAgency[] | null;
 }) {
     const currentPage = staff.meta?.current_page ?? 1;
+    const isSystem = agencies !== null;
+    const noun = isSystem ? 'account' : 'staff';
 
     const table = useServerTable({
-        url: accountsRoute().url,
-        filters: {
-            q: filters.q ?? null,
-            status: filters.status ?? null,
-            per_page: filters.per_page ?? 10,
-        },
+        url: (isSystem ? systemAccounts() : accountsRoute()).url,
+        filters,
         page: currentPage,
         defaults: DEFAULT_FILTERS,
         only: TABLE_PROPS,
     });
 
-    const [formOpen, setFormOpen] = useState(false);
-    const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
-    const [editingAccount, setEditingAccount] = useState<Account | null>(null);
-    const [viewOpen, setViewOpen] = useState(false);
-    const [viewingAccount, setViewingAccount] = useState<Account | null>(null);
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const [pendingStatusAccount, setPendingStatusAccount] =
-        useState<Account | null>(null);
-    const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
-    const [accountToRemove, setAccountToRemove] = useState<Account | null>(
+    /** The add / edit modal: an account to edit, or null to add one. */
+    const [form, setForm] = useState<{ account: AccountRow | null } | null>(
         null,
     );
-    const [removing, setRemoving] = useState(false);
+    const [viewing, setViewing] = useState<AccountRow | null>(null);
+    const [toSuspend, setToSuspend] = useState<AccountRow | null>(null);
+    const [toArchive, setToArchive] = useState<AccountRow | null>(null);
+    const [toRestore, setToRestore] = useState<AccountRow | null>(null);
+    const [busyId, setBusyId] = useState<number | null>(null);
 
     const isFiltered =
         Boolean((table.values.q ?? '').trim()) ||
-        (table.values.status ?? null) !== null;
+        (table.values.status ?? null) !== null ||
+        (table.values.role ?? null) !== null;
 
-    const beginAdd = () => {
-        setFormMode('add');
-        setEditingAccount(null);
-        setFormOpen(true);
-    };
-
-    const beginEdit = (account: Account) => {
-        setFormMode('edit');
-        setEditingAccount(account);
-        setFormOpen(true);
-    };
-
-    const beginView = (account: Account) => {
-        setViewingAccount(account);
-        setViewOpen(true);
-    };
-
-    const handleStatusToggle = (account: Account, checked: boolean) => {
-        if (!canManageAccounts) {
+    const change = (
+        account: AccountRow,
+        url: string,
+        data: Record<string, string>,
+        onSuccess: () => void,
+    ) => {
+        if (busyId !== null || !canManageAccounts) {
             return;
         }
 
-        if (checked) {
-            setPendingToggleId(account.id);
-            router.patch(
-                accountStatusRoute(account.id).url,
-                { status: 'active' },
-                {
-                    preserveScroll: true,
-                    onFinish: () => setPendingToggleId(null),
-                },
-            );
-            return;
-        }
-
-        setPendingStatusAccount(account);
-        setConfirmOpen(true);
+        setBusyId(account.id);
+        router.patch(url, data, {
+            preserveScroll: true,
+            onSuccess,
+            onFinish: () => setBusyId(null),
+        });
     };
 
-    const confirmStatusChange = () => {
-        const account = pendingStatusAccount;
-
-        if (!account) {
-            setConfirmOpen(false);
-            return;
-        }
-
-        setPendingToggleId(account.id);
-        router.patch(
+    const changeStatus = (
+        account: AccountRow,
+        status: AccountStatus,
+        data: Record<string, string> = {},
+    ) =>
+        change(
+            account,
             accountStatusRoute(account.id).url,
-            { status: 'suspended' },
-            {
-                preserveScroll: true,
-                onFinish: () => {
-                    setPendingToggleId(null);
-                    setConfirmOpen(false);
-                    setPendingStatusAccount(null);
-                },
-            },
+            { status, ...data },
+            () => setToSuspend(null),
         );
-    };
 
-    const confirmRemove = () => {
-        if (!accountToRemove || removing || !canManageAccounts) {
-            return;
-        }
-
-        setRemoving(true);
-        router.patch(
-            archiveAccountRoute(accountToRemove.id).url,
-            {},
-            {
-                preserveScroll: true,
-                onSuccess: () => setAccountToRemove(null),
-                onFinish: () => setRemoving(false),
-            },
-        );
-    };
-
-    const seatsFull =
-        (seats.limit ?? 0) > 0 && (seats.used ?? 0) >= (seats.limit ?? 0);
-    const addDisabled = !canManageAccounts || seatsFull;
+    const seatsFull = seatsAreFull(seats);
 
     return (
         <>
@@ -290,14 +281,18 @@ export default function DashboardAccounts({
             <DashboardPage>
                 <PageHeader
                     title="Accounts"
-                    subtitle="Add staff members, update their details, and manage account status."
+                    subtitle={
+                        isSystem
+                            ? 'Every agency’s admin and staff accounts.'
+                            : 'Add staff members, update their details, and manage account status.'
+                    }
                     action={{
-                        label: 'Add staff',
+                        label: `Add ${noun}`,
                         icon: UserRoundPlus,
-                        onClick: beginAdd,
-                        disabled: addDisabled,
+                        onClick: () => setForm({ account: null }),
+                        disabled: !canManageAccounts || seatsFull,
                         title:
-                            seatsFull && canManageAccounts
+                            seats && seatsFull && canManageAccounts
                                 ? `${seats.used} of ${seats.limit} seats used`
                                 : undefined,
                         testId: 'button-add-staff',
@@ -305,13 +300,15 @@ export default function DashboardAccounts({
                 />
                 <KpiGrid>
                     <KpiCard
-                        label="Total Staff"
+                        label={isSystem ? 'Total Accounts' : 'Total Staff'}
                         value={kpis?.total_staff ?? 0}
                         loading={!kpis}
                         caption={
-                            seats.limit > 0
+                            seats && seats.limit > 0
                                 ? `${seats.used} of ${seats.limit} seats used`
-                                : 'All staff accounts'
+                                : isSystem
+                                  ? 'Agency admins and staff'
+                                  : 'All staff accounts'
                         }
                         icon={Users}
                         tone="blue"
@@ -342,17 +339,16 @@ export default function DashboardAccounts({
                     />
                 </KpiGrid>
                 <DataTable<AccountRow>
-                    columns={accountColumns}
+                    columns={isSystem ? systemColumns : accountColumns}
                     data={staff.data ?? []}
                     loading={table.loading}
                     getRowId={(account) => String(account.id)}
                     getRowTestId={(account) => `row-staff-${account.id}`}
-                    getRowAccent={(account) =>
-                        account.status === 'active' ? 'amber' : 'red'
-                    }
+                    getRowAccent={(account) => ACCENT_BY_STATUS[account.status]}
                     renderRowActions={(account) => (
-                        <div className="flex items-center gap-2">
-                            {canManageAccounts ? (
+                        <div className="flex items-center justify-end gap-2">
+                            {canManageAccounts &&
+                            account.status !== 'archived' ? (
                                 <Switch
                                     checked={account.status === 'active'}
                                     aria-label={
@@ -361,24 +357,24 @@ export default function DashboardAccounts({
                                             : `Reactivate ${account.name}`
                                     }
                                     data-testid={`toggle-staff-status-${account.id}`}
-                                    disabled={
-                                        pendingToggleId === String(account.id)
-                                    }
+                                    disabled={busyId === account.id}
                                     onCheckedChange={(checked) =>
-                                        handleStatusToggle(
-                                            mapAccountRow(account),
-                                            checked,
-                                        )
+                                        checked
+                                            ? changeStatus(account, 'active')
+                                            : setToSuspend(account)
                                     }
                                 />
                             ) : null}
-                            <AccountRowMenu
-                                account={mapAccountRow(account)}
-                                canManage={canManageAccounts}
-                                onView={beginView}
-                                onEdit={beginEdit}
-                                onRemove={setAccountToRemove}
-                            />
+                            {canManageAccounts && (
+                                <AccountRowMenu
+                                    account={account}
+                                    noun={noun}
+                                    onView={() => setViewing(account)}
+                                    onEdit={() => setForm({ account })}
+                                    onArchive={() => setToArchive(account)}
+                                    onRestore={() => setToRestore(account)}
+                                />
+                            )}
                         </div>
                     )}
                     toolbar={
@@ -397,7 +393,11 @@ export default function DashboardAccounts({
                                             value === '' ? null : value,
                                         )
                                     }
-                                    placeholder="Search by name or email"
+                                    placeholder={
+                                        isSystem
+                                            ? 'Search name, email or agency'
+                                            : 'Search by name or email'
+                                    }
                                     className="w-full"
                                     data-testid="input-search-accounts"
                                 />
@@ -422,6 +422,26 @@ export default function DashboardAccounts({
                                     data-testid="select-staff-status-filter"
                                 />
                             </DataTableField>
+                            {isSystem && (
+                                <DataTableField
+                                    label="Role"
+                                    htmlFor="filter-role-accounts"
+                                >
+                                    <DataTableSelect<string>
+                                        id="filter-role-accounts"
+                                        value={table.values.role ?? 'all'}
+                                        onValueChange={(value) =>
+                                            table.setFilter(
+                                                'role',
+                                                value === 'all' ? null : value,
+                                            )
+                                        }
+                                        options={roleOptions}
+                                        ariaLabel="Filter by role"
+                                        data-testid="select-account-role-filter"
+                                    />
+                                </DataTableField>
+                            )}
                             <DataTableRefreshButton
                                 onClick={() => table.reset()}
                                 data-testid="button-refresh-accounts"
@@ -441,68 +461,130 @@ export default function DashboardAccounts({
                             icon={isFiltered ? SearchX : Users}
                             title={
                                 isFiltered
-                                    ? 'No staff match your filters'
-                                    : 'No staff yet'
+                                    ? 'No accounts match your filters'
+                                    : 'No accounts yet'
                             }
                             message={
                                 isFiltered
-                                    ? 'Try adjusting your search or status filter.'
-                                    : 'Add your first staff member to get started.'
+                                    ? 'Try adjusting your search or filters.'
+                                    : 'Add the first account to get started.'
                             }
                             onReset={isFiltered ? table.reset : undefined}
                         />
                     }
                 />
             </DashboardPage>
-            <StaffFormDialog
-                open={formOpen}
-                mode={formMode}
-                account={editingAccount}
-                seats={seats}
-                onOpenChange={setFormOpen}
-            />
-            <StaffViewDialog
-                open={viewOpen}
-                account={viewingAccount}
-                onOpenChange={setViewOpen}
-                onEdit={
-                    canManageAccounts
-                        ? (account) => {
-                              setViewOpen(false);
-                              beginEdit(account);
-                          }
-                        : undefined
-                }
-            />
+            {form && (
+                <AccountFormDialog
+                    account={form.account}
+                    agencies={agencies}
+                    seats={seats}
+                    onClose={() => setForm(null)}
+                />
+            )}
+            {viewing && (
+                <AccountViewDialog
+                    account={viewing}
+                    onClose={() => setViewing(null)}
+                    onEdit={
+                        viewing.status === 'archived'
+                            ? undefined
+                            : () => {
+                                  setViewing(null);
+                                  setForm({ account: viewing });
+                              }
+                    }
+                    onArchive={
+                        viewing.status === 'archived' || viewing.is_agency_admin
+                            ? undefined
+                            : () => {
+                                  setViewing(null);
+                                  setToArchive(viewing);
+                              }
+                    }
+                />
+            )}
             <ConfirmDialog
-                open={confirmOpen}
-                onOpenChange={setConfirmOpen}
-                title="Suspend staff account?"
-                description={`Are you sure you want to suspend ${pendingStatusAccount?.fullName ?? 'this account'}? They will be signed out and lose access to the dashboard.`}
+                open={toSuspend !== null && !toSuspend.is_agency_admin}
+                onOpenChange={(open) => {
+                    if (!open && busyId === null) {
+                        setToSuspend(null);
+                    }
+                }}
+                title="Suspend this account?"
+                description={`${toSuspend?.name ?? 'This person'} will be signed out and lose access to the dashboard.`}
                 confirmLabel="Suspend"
                 destructive
                 tone="amber"
                 icon={Pause}
-                busy={pendingToggleId !== null}
+                busy={busyId !== null}
                 data-testid="dialog-suspend-staff"
-                onConfirm={confirmStatusChange}
+                onConfirm={() =>
+                    toSuspend && changeStatus(toSuspend, 'suspended')
+                }
             />
+            {toSuspend?.is_agency_admin && (
+                <AccountSuspendAdminDialog
+                    account={toSuspend}
+                    busy={busyId !== null}
+                    onClose={() => setToSuspend(null)}
+                    onConfirm={(newAdminId) =>
+                        changeStatus(toSuspend, 'suspended', {
+                            user_id: newAdminId,
+                        })
+                    }
+                />
+            )}
             <ConfirmDialog
-                open={accountToRemove !== null}
+                open={toArchive !== null}
                 onOpenChange={(open) => {
-                    if (!open && !removing) {
-                        setAccountToRemove(null);
+                    if (!open && busyId === null) {
+                        setToArchive(null);
                     }
                 }}
-                title="Remove staff account?"
-                description={`This will archive ${accountToRemove?.fullName ?? 'this account'}, sign them out, and free their staff seat. Their job posts and application history will be kept.`}
-                confirmLabel="Remove"
+                title="Archive this account?"
+                description={`${toArchive?.name ?? 'This person'} can no longer sign in and leaves the staff list.`}
+                consequences={[
+                    'Their staff seat becomes free.',
+                    'Their job posts and application history are kept.',
+                    'You can restore them from the Archived filter if a seat is free.',
+                ]}
+                confirmLabel="Archive"
                 destructive
-                icon={UserX}
-                busy={removing}
-                data-testid="dialog-remove-staff"
-                onConfirm={confirmRemove}
+                busy={busyId !== null}
+                data-testid="dialog-archive-staff"
+                onConfirm={() =>
+                    toArchive &&
+                    change(
+                        toArchive,
+                        archiveAccountRoute(toArchive.id).url,
+                        {},
+                        () => setToArchive(null),
+                    )
+                }
             />
+            {toRestore && (
+                <AccountRestoreDialog
+                    account={toRestore}
+                    seats={
+                        agencies
+                            ? agencies.find(
+                                  ({ id }) => id === toRestore.agency?.id,
+                              )?.seats
+                            : seats
+                    }
+                    busy={busyId !== null}
+                    onClose={() => setToRestore(null)}
+                    onConfirm={() =>
+                        change(
+                            toRestore,
+                            restoreAccountRoute(toRestore.id).url,
+                            {},
+                            () => setToRestore(null),
+                        )
+                    }
+                />
+            )}
         </>
     );
 }

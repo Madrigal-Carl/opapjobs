@@ -194,6 +194,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('can:'.Permission::ManageAccounts->value)
                 ->name('dashboard.accounts.archive');
 
+            Route::patch('accounts/{account}/restore', [AccountController::class, 'restore'])
+                ->whereNumber('account')
+                ->middleware('can:'.Permission::ManageAccounts->value)
+                ->name('dashboard.accounts.restore');
+
             /**
              * Super Admin console. Every screen is gated on the one
              * superadmin-only capability (docs §2.3). Agencies read and write
@@ -217,7 +222,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::post('agencies/{agency}/archive', [SystemAgencyController::class, 'archive'])->whereNumber('agency')->name('dashboard.system.agencies.archive');
                     Route::post('agencies/{agency}/restore', [SystemAgencyController::class, 'restore'])->whereNumber('agency')->name('dashboard.system.agencies.restore');
 
-                    Route::get('accounts', [ViewController::class, 'systemAccounts'])->name('dashboard.system.accounts');
+                    Route::get('accounts', [AccountController::class, 'index'])->name('dashboard.system.accounts');
 
                     Route::get('job-posts/new', [SystemJobPostController::class, 'create'])->name('dashboard.system.job-posts.create');
                     Route::get('job-posts/duplicates', [SystemJobPostController::class, 'duplicates'])->name('dashboard.system.job-posts.duplicates');
@@ -230,8 +235,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                     Route::get('applications', [SystemApplicationController::class, 'index'])->name('dashboard.system.applications');
 
-                    Route::get('applicants/{applicant}', [ViewController::class, 'systemApplicantsShow'])->name('dashboard.system.applicants.show');
-                    Route::get('applicants', [ViewController::class, 'systemApplicants'])->name('dashboard.system.applicants');
+                    Route::get('applicants', [ApplicantController::class, 'index'])->name('dashboard.system.applicants');
 
                     Route::get('reviews', [SystemReviewController::class, 'index'])->name('dashboard.system.reviews');
                     Route::put('reviews/{review}', [SystemReviewController::class, 'update'])->whereNumber('review')->name('dashboard.system.reviews.update');

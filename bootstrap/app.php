@@ -130,7 +130,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     return null;
                 }
                 $message = $request->routeIs('dashboard.accounts.archive')
-                    ? __('Something went wrong. The staff account was not removed. Please try again.')
+                    ? __('Something went wrong. The staff account was not archived. Please try again.')
                     : __('Something went wrong. The staff account was not saved.');
                 Toast::error($message);
                 if ($request->expectsJson()) {

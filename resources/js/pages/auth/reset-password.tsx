@@ -13,7 +13,7 @@ type Props = {
 export default function ResetPassword({ token, email, passwordRules }: Props) {
     return (
         <>
-            <Head title="Reset password" />
+            <Head title="Choose your password" />
 
             <Form
                 {...update.form()}
@@ -60,7 +60,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                             loading={processing}
                             data-test="reset-password-button"
                         >
-                            Reset password
+                            Save password
                         </Button>
                     </div>
                 )}
@@ -70,6 +70,6 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 }
 
 ResetPassword.layout = {
-    title: 'Reset password',
-    description: 'Please enter your new password below',
+    title: 'Choose your password',
+    description: 'You’ll use it to sign in from now on.',
 };

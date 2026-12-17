@@ -37,7 +37,7 @@ test('an admin can add a staff account for their own agency', function () {
 
     expect($staff->agency_id)->toBe($admin->agency_id)
         ->and($staff->created_by_user_id)->toBe($admin->id)
-        ->and($staff->email_verified_at)->not->toBeNull()
+        ->and($staff->email_verified_at)->toBeNull()
         ->and($staff->hasRole(Role::Agency->value))->toBeTrue()
         ->and($staff->getRoleNames()->all())->toBe([Role::Agency->value])
         ->and($staff->staffProfile?->phone)->toBe('+63 917 123 4567')

@@ -23,7 +23,9 @@ class SystemReviewRepository
             ->selectSub($this->agencyLive('count(*)'), 'agency_live_count')
             ->selectSub($this->agencyLive('coalesce(sum(live.rating), 0)'), 'agency_live_rating_sum')
             ->with([
-                'applicant:id,name,email',
+                // The profile link follows the applicant directory: not suspended, and shown to agencies.
+                'applicant' => fn ($applicant) => $applicant->select(['id', 'name', 'email', 'suspended_at'])
+                    ->withExists(['applicantProfile as shows_profile' => fn (Builder $profile) => $profile->where('is_visible_to_agencies', true)]),
                 'agency' => fn ($agency) => $agency->withTrashed()->select(['id', 'agency_name', 'headquarters_city']),
                 'editedBy:id,name', 'hiddenBy:id,name',
             ]);

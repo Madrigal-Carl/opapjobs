@@ -25,11 +25,11 @@ function newAgencyPayload(array $overrides = []): array
 
 beforeEach(function () {
     Storage::fake('local');
-    Event::fake([StaffAccountCreated::class]);
     $this->superadmin = User::factory()->superadmin()->create();
 });
 
 test('creates the agency and its admin', function () {
+    Event::fake([StaffAccountCreated::class]);
     $response = $this->actingAs($this->superadmin)->post(route('dashboard.system.agencies.store'), newAgencyPayload());
 
     $agency = Agency::query()->where('slug', 'kalinaw-staffing')->firstOrFail();
@@ -44,7 +44,7 @@ test('creates the agency and its admin', function () {
         ->and($agency->suspended_at)->toBeNull()
         ->and($admin->hasRole(Role::Admin->value))->toBeTrue()
         ->and($admin->agency_id)->toBe($agency->id)
-        ->and($admin->email_verified_at)->not->toBeNull()
+        ->and($admin->email_verified_at)->toBeNull()
         ->and($admin->created_by_user_id)->toBe($this->superadmin->id)
         ->and(AuditLog::query()->where('action', 'agency.created')->where('subject_id', $agency->id)->exists())->toBeTrue();
     Event::assertDispatched(StaffAccountCreated::class, fn (StaffAccountCreated $event): bool => $event->user->is($admin));

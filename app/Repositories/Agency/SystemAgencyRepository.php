@@ -14,7 +14,6 @@ use App\Support\AgencyIndexFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class SystemAgencyRepository
@@ -102,17 +101,16 @@ class SystemAgencyRepository
         return Agency::query()->create($attributes);
     }
 
-    /** A new agency admin, verified, with an unusable password until they set one from the emailed link. */
+    /** A new agency admin. The random password is never shown: they choose theirs from the emailed link. */
     public function createAdmin(Agency $agency, User $actor, string $name, string $email): User
     {
         $user = User::query()->create([
             'name' => trim($name),
             'email' => mb_strtolower(trim($email)),
-            'password' => Hash::make(Str::random(32)),
+            'password' => Str::random(32),
             'agency_id' => $agency->id,
             'created_by_user_id' => $actor->id,
         ]);
-        $user->forceFill(['email_verified_at' => now()])->save();
         $user->syncRoles([Role::Admin->value]);
         $user->staffProfile()->create([]);
 

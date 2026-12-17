@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Bookmark,
     CalendarCheck,
@@ -30,6 +30,7 @@ import { formatMonths } from '@/lib/format';
 import { setApplicantSaved } from '@/lib/saved-applicants';
 import { cn } from '@/lib/utils';
 import { applicants } from '@/routes/dashboard';
+import { applicants as systemApplicants } from '@/routes/dashboard/system';
 import { show as applicantShow } from '@/routes/dashboard/applicants';
 import type { Paginated } from '@/types/pagination';
 
@@ -160,6 +161,11 @@ export default function DashboardApplicants({
         saved: number;
     };
 }) {
+    const { auth } = usePage().props;
+    // A superadmin works from the console's list, not the Agency one.
+    const listRoute = auth.permissions.includes('view system overview')
+        ? systemApplicants
+        : applicants;
     // Stable identity: the table re-syncs whenever this object changes.
     const serverFilters = useMemo<Filters>(
         () => ({
@@ -171,7 +177,7 @@ export default function DashboardApplicants({
     );
 
     const table = useServerTable<Filters>({
-        url: applicants().url,
+        url: listRoute().url,
         filters: serverFilters,
         page: rows.meta?.current_page ?? 1,
         defaults: DEFAULT_FILTERS,

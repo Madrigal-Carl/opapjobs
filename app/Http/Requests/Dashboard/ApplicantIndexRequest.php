@@ -11,7 +11,7 @@ class ApplicantIndexRequest extends FormRequest
 {
     public function getRedirectUrl(): string
     {
-        return route('dashboard.applicants');
+        return $this->url();
     }
 
     /** @return array<string, mixed> */
