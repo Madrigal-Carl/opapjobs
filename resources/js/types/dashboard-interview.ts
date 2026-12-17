@@ -47,6 +47,11 @@ export type DashboardInterviewRow = DashboardInterview & {
     can_reschedule: boolean;
 };
 
+/** A superadmin row: the staff row plus the Agency. */
+export type SystemInterviewRow = DashboardInterviewRow & {
+    agency: { id: number; name: string } | null;
+};
+
 export type DashboardInterviewFilters = {
     q: string | null;
     status: InterviewStatusValue | null;

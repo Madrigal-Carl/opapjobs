@@ -2,11 +2,13 @@
 
 namespace App\Repositories\Application;
 
+use App\Enums\DataScope;
 use App\Enums\InterviewSort;
 use App\Enums\InterviewStatus;
 use App\Models\Application;
 use App\Models\ApplicationInterview;
 use App\Models\User;
+use App\Support\DataScopeResolver;
 use App\Support\InterviewIndexFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -53,10 +55,12 @@ class InterviewRepository
     /** @return LengthAwarePaginator<int, ApplicationInterview> */
     public function paginateForUser(User $user, InterviewIndexFilters $filters): LengthAwarePaginator
     {
+        // Only a viewer who sees every Agency has an Agency column to fill and search.
+        $seesAllAgencies = DataScopeResolver::for($user) === DataScope::All;
         $query = $this->visibleTo($user)->with([
             'application:id,job_post_id,applicant_user_id,stage', 'application.applicant:id,name',
-            'application.jobPost:id,job_title,job_order_number',
-        ]);
+            'application.jobPost:id,job_title,job_order_number,agency_id',
+        ])->when($seesAllAgencies, fn (Builder $query) => $query->with('application.jobPost.agency:id,agency_name'));
 
         if ($filters->status !== null) {
             $query->where('application_interviews.status', $filters->status->value);
@@ -64,10 +68,12 @@ class InterviewRepository
 
         if ($filters->q !== null) {
             $pattern = '%'.addcslashes($filters->q, '%_\\').'%';
-            $query->whereHas('application', fn (Builder $applications) => $applications->where(function (Builder $search) use ($pattern): void {
+            $query->whereHas('application', fn (Builder $applications) => $applications->where(function (Builder $search) use ($pattern, $seesAllAgencies): void {
                 $search->whereHas('applicant', fn (Builder $applicants) => $this->searchColumn($applicants, 'users.name', $pattern))
                     ->orWhereHas('jobPost', fn (Builder $posts) => $this->searchColumn($posts, 'job_posts.job_title', $pattern))
-                    ->orWhereHas('jobPost', fn (Builder $posts) => $this->searchColumn($posts, 'job_posts.job_order_number', $pattern));
+                    ->orWhereHas('jobPost', fn (Builder $posts) => $this->searchColumn($posts, 'job_posts.job_order_number', $pattern))
+                    ->when($seesAllAgencies, fn (Builder $search) => $search
+                        ->orWhereHas('jobPost.agency', fn (Builder $agencies) => $this->searchColumn($agencies, 'agencies.agency_name', $pattern)));
             }));
         }
 

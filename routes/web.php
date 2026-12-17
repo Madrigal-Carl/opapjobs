@@ -14,6 +14,7 @@ use App\Http\Controllers\Dashboard\JobPostController;
 use App\Http\Controllers\Dashboard\OverviewController;
 use App\Http\Controllers\Dashboard\SystemAgencyController;
 use App\Http\Controllers\Dashboard\SystemApplicationController;
+use App\Http\Controllers\Dashboard\SystemInterviewController;
 use App\Http\Controllers\Dashboard\SystemJobPostController;
 use App\Http\Controllers\Dashboard\SystemReviewController;
 use App\Http\Controllers\RedirectController;
@@ -240,6 +241,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::get('job-posts', [SystemJobPostController::class, 'index'])->name('dashboard.system.job-posts');
 
                     Route::get('applications', [SystemApplicationController::class, 'index'])->name('dashboard.system.applications');
+
+                    Route::get('schedule', [SystemInterviewController::class, 'index'])->name('dashboard.system.schedule');
 
                     Route::get('applicants', [ApplicantController::class, 'index'])->name('dashboard.system.applicants');
 
