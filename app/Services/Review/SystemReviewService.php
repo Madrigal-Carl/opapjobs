@@ -65,6 +65,10 @@ class SystemReviewService
             throw ValidationException::withMessages(['action' => __('Restore the review first.')]);
         }
 
+        if ($action === 'restore' && $archived && $this->reviews->hasNewerReview($review)) {
+            throw ValidationException::withMessages(['action' => __('This applicant has written a newer review. Archive that one first.')]);
+        }
+
         match (true) {
             $action === 'hide' && ! $hidden => $this->reviews->save($review, [
                 'hidden_at' => now(), 'hidden_by_user_id' => $actor->id, 'hidden_reason' => $reason,

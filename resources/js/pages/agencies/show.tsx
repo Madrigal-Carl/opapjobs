@@ -4,7 +4,6 @@ import {
     BadgeCheck,
     BriefcaseBusiness,
     Building2,
-    Check,
     Clock3,
     ExternalLink,
     Facebook,
@@ -12,14 +11,17 @@ import {
     Mail,
     MapPin,
     MessageCircle,
-    MessageSquare,
     Phone,
     Ship,
     Star,
     UsersRound,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Pagination } from '@/components/pagination';
+import {
+    AgencyReviewForm,
+    type OwnReview,
+} from '@/components/site/agency-review-form';
 import { AgencyLogo } from '@/components/site/agency-logo';
 import { JobCard } from '@/components/site/job-card';
 import { NotFound } from '@/components/site/not-found';
@@ -33,16 +35,9 @@ import type {
     PublicJobPostCard,
 } from '@/types/public-catalog';
 import { StarRating } from '@/components/site/star-rating';
-import { Button } from '@/components/ui/button';
 import { useUrlState } from '@/hooks/use-url-state';
 
 type ProfileTab = 'overview' | 'jobs' | 'reviews';
-
-const reviewInputClasses =
-    'w-full rounded-md border border-[var(--line)] bg-[var(--cream)] px-4 py-3 text-sm text-[var(--ink)] outline-none transition focus:border-[var(--teal)] focus:ring-2 focus:ring-[var(--teal)] focus:ring-offset-2 focus:ring-offset-white';
-
-const reviewLabelClasses =
-    'mb-2 block text-xs font-semibold uppercase tracking-[0.08em] text-[var(--navy)]';
 
 function XIcon({ size }: { size: number }) {
     return (
@@ -129,15 +124,8 @@ type AgencyProfileProps =
           jobs: PublicJobPostCard[];
           ratingSummary: RatingSummary;
           reviews: ReviewPage;
+          ownReview: OwnReview;
       };
-
-/** A review written on this page. It lives in local state only until reload. */
-type LocalReview = {
-    reviewer: string;
-    rating: number;
-    date: string;
-    comment: string;
-};
 
 export default function AgencyProfilePage(props: AgencyProfileProps) {
     if (props.agency === null) {
@@ -156,6 +144,7 @@ function AgencyProfile({
     jobs: agencyJobs,
     ratingSummary,
     reviews: reviewPage,
+    ownReview,
 }: Exclude<AgencyProfileProps, { agency: null }>) {
     const [activeTab, setActiveTab] = useUrlState<ProfileTab>(
         'tab',
@@ -164,12 +153,6 @@ function AgencyProfile({
     const [selectedJobId, setSelectedJobId] = useState('');
     const { isSaved, toggleSaved } = useApplications();
     const [currentPage, setCurrentPage] = useUrlState('page', 1);
-    const [submittedReviews, setSubmittedReviews] = useState<LocalReview[]>([]);
-    const [selectedRating, setSelectedRating] = useState(0);
-    const [hoverRating, setHoverRating] = useState(0);
-    const [reviewComment, setReviewComment] = useState('');
-    const [reviewError, setReviewError] = useState('');
-    const [reviewSuccess, setReviewSuccess] = useState('');
 
     const jobsPerPage = 5;
     const totalPages = Math.max(1, Math.ceil(agencyJobs.length / jobsPerPage));
@@ -222,57 +205,13 @@ function AgencyProfile({
         });
     };
 
-    const handleReviewSubmit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        setReviewError('');
-        setReviewSuccess('');
-
-        if (!selectedRating || !reviewComment.trim()) {
-            setReviewError(
-                'Please select a star rating and share a comment before submitting.',
-            );
-            return;
-        }
-
-        const date = new Intl.DateTimeFormat('en-US', {
-            month: 'long',
-            year: 'numeric',
-        }).format(new Date());
-
-        // Not persisted: the review Action (with the "applied first" rule)
-        // does not exist yet, so this stays in local state until reload.
-        setSubmittedReviews((current) => [
-            {
-                reviewer: 'Anonymous',
-                rating: selectedRating,
-                date,
-                comment: reviewComment.trim(),
-            },
-            ...current,
-        ]);
-        setReviewComment('');
-        setSelectedRating(0);
-        setHoverRating(0);
-        setReviewSuccess(
-            'Thanks for sharing your experience with this agency.',
-        );
-    };
-
-    const reviewCard = (
-        review: PublicAgencyReview | LocalReview,
-        heading: 'h3' | 'h4',
-        isLocal = false,
-    ) => {
+    const reviewCard = (review: PublicAgencyReview, heading: 'h3' | 'h4') => {
         const Heading = heading;
 
         return (
             <article
                 className="rounded-md border border-[var(--line)] bg-white p-6 shadow-sm"
-                key={
-                    'id' in review
-                        ? review.id
-                        : `local-${review.date}-${review.comment}`
-                }
+                key={review.id}
             >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -281,8 +220,6 @@ function AgencyProfile({
                         </Heading>
                         <p className="mt-1 text-xs text-[var(--slate)]">
                             {review.date}
-                            {isLocal &&
-                                ' · Not saved yet — visible only to you'}
                         </p>
                     </div>
                     <StarRating rating={review.rating} />
@@ -866,196 +803,22 @@ function AgencyProfile({
                                                 </span>
                                             </div>
                                         </div>
-                                        <form
-                                            className="mt-7 rounded-md border border-[var(--line)] bg-white p-6 shadow-sm sm:p-8"
-                                            onSubmit={handleReviewSubmit}
-                                            noValidate
-                                        >
-                                            <h3 className="font-serif text-2xl font-bold tracking-[-0.04em] text-[var(--navy)]">
-                                                Rate this agency
-                                            </h3>
-                                            <div
-                                                className="mt-5 flex items-center gap-1"
-                                                role="radiogroup"
-                                                aria-label="Choose a rating from one to five stars"
-                                                onMouseLeave={() =>
-                                                    setHoverRating(0)
-                                                }
-                                            >
-                                                {Array.from(
-                                                    { length: 5 },
-                                                    (_, index) => index + 1,
-                                                ).map((star) => {
-                                                    const activeRating =
-                                                        hoverRating ||
-                                                        selectedRating;
-
-                                                    return (
-                                                        <button
-                                                            className="rounded-sm p-1 text-[var(--amber)] transition outline-none hover:scale-110 focus:ring-2 focus:ring-[var(--teal)]"
-                                                            key={star}
-                                                            type="button"
-                                                            role="radio"
-                                                            aria-checked={
-                                                                selectedRating ===
-                                                                star
-                                                            }
-                                                            aria-label={`${star} star${star === 1 ? '' : 's'}`}
-                                                            data-testid={`star-rating-${star}`}
-                                                            onClick={() => {
-                                                                setSelectedRating(
-                                                                    star,
-                                                                );
-                                                                setReviewError(
-                                                                    '',
-                                                                );
-                                                                setReviewSuccess(
-                                                                    '',
-                                                                );
-                                                            }}
-                                                            onMouseEnter={() =>
-                                                                setHoverRating(
-                                                                    star,
-                                                                )
-                                                            }
-                                                            onKeyDown={(
-                                                                event,
-                                                            ) => {
-                                                                if (
-                                                                    event.key ===
-                                                                        'ArrowRight' ||
-                                                                    event.key ===
-                                                                        'ArrowUp'
-                                                                ) {
-                                                                    event.preventDefault();
-                                                                    setSelectedRating(
-                                                                        Math.min(
-                                                                            5,
-                                                                            star +
-                                                                                1,
-                                                                        ),
-                                                                    );
-                                                                }
-                                                                if (
-                                                                    event.key ===
-                                                                        'ArrowLeft' ||
-                                                                    event.key ===
-                                                                        'ArrowDown'
-                                                                ) {
-                                                                    event.preventDefault();
-                                                                    setSelectedRating(
-                                                                        Math.max(
-                                                                            1,
-                                                                            star -
-                                                                                1,
-                                                                        ),
-                                                                    );
-                                                                }
-                                                            }}
-                                                        >
-                                                            <Star
-                                                                size={26}
-                                                                fill={
-                                                                    star <=
-                                                                    activeRating
-                                                                        ? 'currentColor'
-                                                                        : 'none'
-                                                                }
-                                                                aria-hidden="true"
-                                                            />
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                            <div className="mt-6">
-                                                <div>
-                                                    <label
-                                                        className={
-                                                            reviewLabelClasses
-                                                        }
-                                                        htmlFor="review-comment"
-                                                    >
-                                                        Your experience
-                                                    </label>
-                                                    <textarea
-                                                        className={`${reviewInputClasses} min-h-32 resize-y`}
-                                                        id="review-comment"
-                                                        value={reviewComment}
-                                                        onChange={(event) => {
-                                                            setReviewComment(
-                                                                event.target
-                                                                    .value,
-                                                            );
-                                                            setReviewError('');
-                                                            setReviewSuccess(
-                                                                '',
-                                                            );
-                                                        }}
-                                                        placeholder="Share details of your experience with this agency..."
-                                                        data-testid="textarea-review-comment"
-                                                    />
-                                                </div>
-                                            </div>
-                                            {(reviewError || reviewSuccess) && (
-                                                <div
-                                                    className={`mt-5 flex items-start gap-3 rounded-md border px-4 py-3 text-sm leading-6 ${
-                                                        reviewError
-                                                            ? 'border-[var(--amber)] bg-[var(--cream)] text-[var(--navy)]'
-                                                            : 'border-[var(--teal)] bg-[var(--teal-light)] text-[var(--navy)]'
-                                                    }`}
-                                                    role="status"
-                                                >
-                                                    {reviewError ? (
-                                                        <MessageSquare
-                                                            className="mt-1 shrink-0"
-                                                            size={16}
-                                                            aria-hidden="true"
-                                                        />
-                                                    ) : (
-                                                        <Check
-                                                            className="mt-1 shrink-0"
-                                                            size={16}
-                                                            aria-hidden="true"
-                                                        />
-                                                    )}
-                                                    <span
-                                                        data-testid={
-                                                            reviewSuccess
-                                                                ? 'text-review-success'
-                                                                : undefined
-                                                        }
-                                                    >
-                                                        {reviewError ||
-                                                            reviewSuccess}
-                                                    </span>
-                                                </div>
-                                            )}
-                                            <Button
-                                                variant="primary"
-                                                size="md"
-                                                className="mt-6 ml-auto"
-                                                type="submit"
-                                                disabled={!selectedRating}
-                                                data-testid="button-submit-review"
-                                            >
-                                                Write a Review
-                                            </Button>
-                                        </form>
+                                        <AgencyReviewForm
+                                            slug={agency.slug}
+                                            ownReview={ownReview}
+                                            onSeeJobs={() =>
+                                                setActiveTab('jobs')
+                                            }
+                                        />
                                         <div className="mt-7 space-y-4">
-                                            {submittedReviews.map((review) =>
-                                                reviewCard(review, 'h3', true),
-                                            )}
                                             {storedReviews.map((review) =>
                                                 reviewCard(review, 'h3'),
                                             )}
-                                            {storedReviews.length === 0 &&
-                                                submittedReviews.length ===
-                                                    0 && (
-                                                    <div className="rounded-md border border-[var(--line)] bg-white p-6 text-sm leading-7 text-[var(--slate)] shadow-sm">
-                                                        No candidate reviews
-                                                        yet.
-                                                    </div>
-                                                )}
+                                            {storedReviews.length === 0 && (
+                                                <div className="rounded-md border border-[var(--line)] bg-white p-6 text-sm leading-7 text-[var(--slate)] shadow-sm">
+                                                    No candidate reviews yet.
+                                                </div>
+                                            )}
                                         </div>
                                         <Pagination
                                             page={reviewPage.page}

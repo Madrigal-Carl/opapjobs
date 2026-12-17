@@ -6,6 +6,8 @@ use App\Enums\ApplicationStage;
 use App\Enums\Pathway;
 use App\Models\Agency;
 use App\Models\AgencyReview;
+use App\Models\Application;
+use App\Models\Scopes\VisibleReviewScope;
 use App\Repositories\Site\Concerns\SearchesPublicText;
 use App\Support\PublicAgencyFilters;
 use Illuminate\Database\Eloquent\Builder;
@@ -175,6 +177,27 @@ class PublicAgencyRepository
         }
 
         return $results;
+    }
+
+    public function hasApplied(int $agencyId, int $applicantId): bool
+    {
+        return Application::query()->where('applicant_user_id', $applicantId)
+            ->whereHas('jobPost', fn (Builder $posts) => $posts->where('agency_id', $agencyId))->exists();
+    }
+
+    /** The applicant's own review, also when a moderator hid it. */
+    public function reviewBy(int $agencyId, int $applicantId): ?AgencyReview
+    {
+        return AgencyReview::query()->withoutGlobalScope(VisibleReviewScope::class)
+            ->where('agency_id', $agencyId)->where('applicant_user_id', $applicantId)->first();
+    }
+
+    public function saveReview(int $agencyId, int $applicantId, int $rating, string $text): void
+    {
+        AgencyReview::query()->updateOrCreate(
+            ['agency_id' => $agencyId, 'applicant_user_id' => $applicantId],
+            ['rating' => $rating, 'review_text' => $text],
+        );
     }
 
     /**

@@ -74,6 +74,13 @@ class SystemReviewRepository
         $review->delete();
     }
 
+    /** An applicant keeps one review per agency, so an archived one can't come back beside its replacement. */
+    public function hasNewerReview(AgencyReview $review): bool
+    {
+        return $this->console()->where('agency_id', $review->agency_id)
+            ->where('applicant_user_id', $review->applicant_user_id)->exists();
+    }
+
     public function restore(AgencyReview $review): void
     {
         $review->restore();
