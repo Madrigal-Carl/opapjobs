@@ -65,13 +65,14 @@ class DemoApplicationSeeder extends Seeder
 
                 foreach ($candidates->take(3 + $index % 3) as $post) {
                     $submitted = CarbonImmutable::parse($post->created_at)->addDays(2 + $index % 3)->addHour();
-                    // Count per agency so every agency's own slot walk covers all six stages.
+                    // Count per agency so every agency's own slot walk covers every stage.
                     $agencyOrdinal = $agencyOrdinals[$post->agency_id] ?? 0;
                     $agencyOrdinals[$post->agency_id] = $agencyOrdinal + 1;
                     $slot = ($agencyOrdinal * 37) % 100;
                     $stage = match (true) {
                         $slot < 25 => 'pending', $slot < 44 => 'reviewed', $slot < 59 => 'shortlisted',
-                        $slot < 74 => 'for_interview', $slot < 82 => 'endorsed', default => 'not_selected',
+                        $slot < 74 => 'for_interview', $slot < 82 => 'endorsed', $slot < 92 => 'not_selected',
+                        default => 'withdrawn',
                     };
                     if ($stage === 'endorsed') {
                         if (($hired[$post->id] ?? 0) >= $post->vacant_positions) {
@@ -94,6 +95,7 @@ class DemoApplicationSeeder extends Seeder
                             },
                             'not_selected',
                         ],
+                        'withdrawn' => ['pending', 'reviewed', 'withdrawn'],
                     };
                     $resume = $applicant->documents->firstOrFail(fn ($document): bool => $document->getRawOriginal('document_type') === 'resume' && $document->is_primary);
                     $salary = ((int) $post->getRawOriginal('monthly_salary_min') + (int) $post->getRawOriginal('monthly_salary_max')) / 2;
@@ -111,7 +113,11 @@ class DemoApplicationSeeder extends Seeder
                         $history = ApplicationStageHistory::firstOrNew(['application_id' => $application->id, 'to_stage' => $toStage]);
                         $history->forceFill([
                             'from_stage' => $path[$step - 1] ?? null,
-                            'changed_by_user_id' => $step === 0 ? null : ($ordinal % 2 === 0 ? $post->posted_by_user_id : $post->agency->admin_user_id),
+                            'changed_by_user_id' => match (true) {
+                                $step === 0 => null,
+                                $toStage === 'withdrawn' => $applicant->id,
+                                default => $ordinal % 2 === 0 ? $post->posted_by_user_id : $post->agency->admin_user_id,
+                            },
                             'note' => match ($toStage) {
                                 'pending' => 'Application submitted and awaiting initial review.',
                                 'reviewed' => 'Resume and screening responses checked against the job requirements.',
@@ -121,8 +127,9 @@ class DemoApplicationSeeder extends Seeder
                                 'not_selected' => match ($ordinal % 3) {
                                     0 => 'Interview completed, but another candidate better matched the current requirements.',
                                     1 => 'Application closed after screening; the role needs credentials the candidate does not yet hold.',
-                                    default => 'Candidate withdrew after review because the assignment dates no longer fit.',
+                                    default => 'Application closed after review because the assignment dates no longer fit.',
                                 },
+                                'withdrawn' => null,
                             },
                             'created_at' => $submitted->addDays($step),
                         ])->save();

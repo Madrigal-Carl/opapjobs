@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Site\SubmitJobApplicationAction;
+use App\Actions\Site\WithdrawJobApplicationAction;
+use App\Exceptions\Application\IllegalApplicationTransitionException;
 use App\Http\Requests\Site\SubmitJobApplicationRequest;
 use App\Support\Toast;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -67,5 +70,20 @@ class ApplicantApplicationController extends Controller
         Toast::success(__('Application submitted.'));
 
         return to_route('jobs.apply', $job)->with('submitted_application_id', $application->id);
+    }
+
+    public function withdraw(Request $request, int $job, WithdrawJobApplicationAction $action): RedirectResponse
+    {
+        try {
+            $action->execute($request->user(), $job, $request->ip() ?? '0.0.0.0');
+        } catch (IllegalApplicationTransitionException $exception) {
+            Toast::error($exception->getMessage());
+
+            return back();
+        }
+
+        Toast::success(__('Application withdrawn.'));
+
+        return back();
     }
 }

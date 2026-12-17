@@ -596,11 +596,10 @@ export default function DashboardOverviewSystem({
                                 </li>
                             ))}
                         </ol>
-                        {apps.not_selected > 0 && (
+                        {apps.not_selected + apps.withdrawn > 0 && (
                             <div className="mx-5 mt-auto mb-5 rounded-md bg-[#F4F7F8] px-3 py-2.5 text-[13px] text-[#3E5466]">
-                                {plural(apps.not_selected, 'application')}{' '}
-                                {apps.not_selected === 1 ? 'was' : 'were'} not
-                                selected.
+                                Closed: {apps.not_selected} not selected,{' '}
+                                {apps.withdrawn} withdrawn by the applicant.
                             </div>
                         )}
                     </DetailCard>

@@ -64,6 +64,7 @@ await test('application stages filter using the new pipeline labels', () => {
         'For Interview': 7,
         Endorsed: 3,
         'Not Selected': 0,
+        Withdrawn: 0,
     });
 });
 

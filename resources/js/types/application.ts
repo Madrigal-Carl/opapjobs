@@ -14,7 +14,8 @@ export type ApplicationStage =
     | 'Shortlisted'
     | 'For Interview'
     | 'Endorsed'
-    | 'Not Selected';
+    | 'Not Selected'
+    | 'Withdrawn';
 
 export type Application = {
     id: number;

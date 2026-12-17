@@ -29,7 +29,7 @@ class BuildSystemOverviewAction
      *     agencies: array{total: int, active: int, suspended: int},
      *     users: array{total: int, active: int, suspended: int, roles: array<string, int>},
      *     job_posts: array{total: int, active: int, expired: int, closed: int, pathways: array<string, int>},
-     *     applications: array{total: int, interview: int, hired: int, not_selected: int, stages: array<string, int>},
+     *     applications: array{total: int, interview: int, hired: int, not_selected: int, withdrawn: int, stages: array<string, int>},
      *     attention: array{unverified_agencies: int, suspended_with_live_posts: int, suspended_example: ?string, expired_posts: int, suspended_users: int},
      *     agency_totals: array<string, int|float|null>,
      *     agency_rows: list<array<string, mixed>>,
@@ -85,8 +85,9 @@ class BuildSystemOverviewAction
                 'interview' => (int) ($stages[ApplicationStage::ForInterview->value] ?? 0),
                 'hired' => (int) ($stages[ApplicationStage::Endorsed->value] ?? 0),
                 'not_selected' => (int) ($stages[ApplicationStage::NotSelected->value] ?? 0),
+                'withdrawn' => (int) ($stages[ApplicationStage::Withdrawn->value] ?? 0),
                 'stages' => collect(ApplicationStage::cases())
-                    ->reject(fn (ApplicationStage $stage): bool => $stage === ApplicationStage::NotSelected)
+                    ->reject(fn (ApplicationStage $stage): bool => in_array($stage, [ApplicationStage::NotSelected, ApplicationStage::Withdrawn], true))
                     ->mapWithKeys(fn (ApplicationStage $stage): array => [$stage->value => (int) ($stages[$stage->value] ?? 0)])->all(),
             ],
             'attention' => [

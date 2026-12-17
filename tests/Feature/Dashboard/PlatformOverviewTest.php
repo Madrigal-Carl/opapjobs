@@ -100,3 +100,23 @@ test('the superadmin platform overview counts every agency, user, post and appli
             ->where('overview.attention.unverified_agencies', 1)
             ->has('overview.agency_rows', 2));
 });
+
+test('withdrawn applications count apart from the pipeline and not as agency reviews', function () {
+    Carbon::setTestNow('2026-06-20 12:00:00');
+    $admin = User::factory()->admin()->forAgency(Agency::factory()->create())->create();
+    $application = Application::factory()->for(JobPost::factory()->forPoster($admin)->create())->create([
+        'stage' => ApplicationStage::Withdrawn, 'submitted_at' => '2026-06-18 09:00:00',
+    ]);
+    ApplicationStageHistory::create([
+        'application_id' => $application->id, 'from_stage' => ApplicationStage::Pending, 'to_stage' => ApplicationStage::Withdrawn,
+        'changed_by_user_id' => $application->applicant_user_id, 'created_at' => '2026-06-19 09:00:00',
+    ]);
+
+    $this->actingAs($admin)->get(route('dashboard.overview'))->assertInertia(fn (Assert $page) => $page
+        ->where('overview.review_speed', fn ($weeks) => collect($weeks)->every(fn ($week) => $week['days'] === null)));
+
+    $this->actingAs(User::factory()->superadmin()->create())->get(route('dashboard.overview'))->assertInertia(fn (Assert $page) => $page
+        ->where('overview.applications.total', 1)
+        ->where('overview.applications.withdrawn', 1)
+        ->missing('overview.applications.stages.withdrawn'));
+});

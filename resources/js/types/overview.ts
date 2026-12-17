@@ -98,6 +98,7 @@ export type SystemOverviewData = {
         interview: number;
         hired: number;
         not_selected: number;
+        withdrawn: number;
         stages: Record<
             | 'pending'
             | 'reviewed'

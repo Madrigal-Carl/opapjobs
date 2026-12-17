@@ -245,7 +245,7 @@ class PlatformOverviewRepository
     }
 
     /**
-     * Average days from submission to the first stage change, per week, oldest first.
+     * Average days from submission to the agency's first stage change, per week, oldest first.
      *
      * @return list<array{week_start: string, days: float|null}>
      */
@@ -256,6 +256,7 @@ class PlatformOverviewRepository
         $firstMoves = ApplicationStageHistory::query()
             ->whereIn('application_id', Application::query()->visibleTo($user)->select('applications.id'))
             ->where('from_stage', ApplicationStage::Pending)
+            ->where('to_stage', '!=', ApplicationStage::Withdrawn)
             ->where('created_at', '>=', $firstWeek)
             ->with('application:id,submitted_at')
             ->get(['id', 'application_id', 'created_at']);

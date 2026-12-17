@@ -8,7 +8,8 @@ export type ApplicationStageValue =
     | 'shortlisted'
     | 'for_interview'
     | 'endorsed'
-    | 'not_selected';
+    | 'not_selected'
+    | 'withdrawn';
 
 export const APPLICATION_STAGE_LABELS: Record<
     ApplicationStageValue,
@@ -20,6 +21,7 @@ export const APPLICATION_STAGE_LABELS: Record<
     for_interview: 'For Interview',
     endorsed: 'Endorsed',
     not_selected: 'Not Selected',
+    withdrawn: 'Withdrawn',
 };
 
 export type DashboardApplicationRow = {
