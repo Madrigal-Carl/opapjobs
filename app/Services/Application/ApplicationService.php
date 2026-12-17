@@ -6,6 +6,7 @@ use App\Enums\ApplicationStage;
 use App\Enums\DataScope;
 use App\Enums\InterviewStatus;
 use App\Events\ApplicationStageChanged;
+use App\Events\ApplicationWithdrawn;
 use App\Events\InterviewUpdated;
 use App\Exceptions\Application\IllegalApplicationTransitionException;
 use App\Models\ApplicantDocument;
@@ -205,8 +206,9 @@ class ApplicationService
             throw IllegalApplicationTransitionException::terminal($application->stage);
         }
 
-        $this->interviews->closeScheduled($application, $applicant, InterviewStatus::Cancelled);
+        $cancelled = $this->interviews->closeScheduled($application, $applicant, InterviewStatus::Cancelled);
         $this->transition($application, $applicant, ApplicationStage::Withdrawn, null, $ipAddress);
+        ApplicationWithdrawn::dispatch($application, $cancelled > 0);
     }
 
     public function document(User $user, int $id, int $documentId): ApplicantDocument

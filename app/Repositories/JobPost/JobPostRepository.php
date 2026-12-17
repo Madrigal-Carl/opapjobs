@@ -92,7 +92,8 @@ class JobPostRepository
             $ids[] = $this->saveQuestion($existing, $question, $index);
         }
 
-        $post->questions()->whereNotIn('id', $ids)->whereDoesntHave('answers')->delete();
+        // Soft-deleted, so answers already given still show the question they belong to.
+        $post->questions()->whereNotIn('id', $ids)->delete();
     }
 
     /** @param list<LanguageData> $languages */

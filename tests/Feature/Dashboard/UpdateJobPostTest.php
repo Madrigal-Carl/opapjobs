@@ -113,7 +113,7 @@ test('archiving preserves the post and rejects further edits and status changes'
     $this->assertDatabaseCount('audit_logs', 1);
 });
 
-test('updates preserve answered questions and update submitted questions in place', function () {
+test('updates retire removed questions but keep their answers, and update submitted questions in place', function () {
     $user = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
     $post = JobPost::factory()->forPoster($user)->create();
     $questions = $post->questions()->createMany(array_map(fn (array $question): array => [...$question, 'question_text' => trim($question['question_text'])], JobPostInput::questions(4)));
@@ -131,11 +131,11 @@ test('updates preserve answered questions and update submitted questions in plac
     $this->actingAs($user)->put("/dashboard/jobs/{$post->id}", $input)->assertRedirect(route('dashboard.jobs'));
 
     expect($questions[0]->fresh()->question_text)->toBe('Updated question');
-    expect($questions[1]->fresh()->deleted_at)->toBeNull();
+    $this->assertSoftDeleted($questions[1]);
     expect($questions[3]->fresh()->sort_order)->toBe(1);
     expect($questions[3]->fresh()->expected_answer)->toBeNull();
     $this->assertSoftDeleted($questions[2]);
-    expect($post->questions()->count())->toBe(4);
+    expect($post->questions()->count())->toBe(3);
     $this->assertDatabaseCount('application_answers', 2);
 });
 
@@ -242,4 +242,20 @@ test('an archived employer stays prefilled but can be cleared before saving', fu
     $this->put("/dashboard/jobs/{$post->id}", $input)->assertRedirect(route('dashboard.jobs'));
 
     expect($post->fresh()->employer_id)->toBeNull();
+});
+
+test('a removed question is not asked of new applicants and stays on past applications', function () {
+    $user = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
+    $post = JobPost::factory()->forPoster($user)->create();
+    $question = $post->questions()->create(['question_text' => 'Can you relocate?', 'answer_type' => 'yesno', 'is_required' => true, 'sort_order' => 0]);
+    $application = Application::factory()->for($post)->create();
+    ApplicationAnswer::create(['application_id' => $application->id, 'job_post_question_id' => $question->id, 'answer_text' => 'Yes']);
+
+    $this->actingAs($user)->put("/dashboard/jobs/{$post->id}", [...JobPostInput::for($user), 'questions' => []])
+        ->assertRedirect(route('dashboard.jobs'));
+
+    $this->get(route('dashboard.applications.show', $application))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('application.questions.0.label', 'Can you relocate?')->where('application.questions.0.answer', 'Yes'));
+    $this->actingAs(User::factory()->applicant()->create())->get(route('jobs.apply', $post->id))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('questions', []));
 });

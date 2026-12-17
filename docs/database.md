@@ -377,7 +377,7 @@ Filtering by display status uses the matching predicate: Active = `status = 'pen
 
 "Poster" means the agency user who posted it (agency users may only act on their own job posts; the admin on any of their Agency's; the superadmin on any).
 
-Stored `closed`/`archived` posts keep their applications readable by the poster and the admin. Applicants who already applied keep seeing their application and its stage, with the post marked as no longer accepting applications.
+Stored `closed`/`archived` posts keep their applications readable by the poster and the admin. Applicants who already applied keep seeing their application and its stage in My Jobs, with the post marked as closed, also when its Agency is suspended or archived. The job page itself no longer opens for archived posts and hidden Agencies.
 
 Archived posts cannot be updated, closed, reopened or restored. Updating a non-archived post preserves its agency, poster and stored status. Update, close/open and archive each record the authenticated actor in the same transaction as the change.
 
@@ -419,9 +419,9 @@ Duplicate warning (UX only, not a constraint): same `agency_id`, same `employer_
 | `sort_order`             | unsigned smallint   |                                              |
 | `deleted_at`, timestamps |                     |                                              |
 
-Editing updates existing questions in place by their submitted `id` and inserts questions without an ID. IDs must belong to the edited post and cannot repeat. Removed questions without answers are soft-deleted; removed questions with answers are kept unchanged, so `application_answers.job_post_question_id` remains valid. Updating question text also changes the text shown beside existing answers; no text snapshot is stored.
+Editing updates existing questions in place by their submitted `id` and inserts questions without an ID. IDs must belong to the edited post and cannot repeat. Removed questions are soft-deleted: new applicants are no longer asked them, and answers already given keep `application_answers.job_post_question_id` valid and still show their question. Updating question text also changes the text shown beside existing answers; no text snapshot is stored.
 
-A job post form may submit **0 to 20** questions; retaining answered questions can leave more stored questions than were submitted. Text is trimmed, required per row and at most 255 characters; duplicate submitted question text is rejected case-insensitively on the later row. Expected answers are nullable and at most 2,000 characters; for `yesno` they must be lowercase `yes` or `no` (null means no preference). `is_required` defaults to false. The server ignores client `sort_order` and assigns 0-based order from the submitted array. Creation inserts the complete set in one query; editing synchronizes IDs inside the job-post transaction. The editor supports adding, removing, duplicating, reordering and marking each question required; duplicating a question drops its database ID.
+A job post form may submit **0 to 20** questions. Text is trimmed, required per row and at most 255 characters; duplicate submitted question text is rejected case-insensitively on the later row. Expected answers are nullable and at most 2,000 characters; for `yesno` they must be lowercase `yes` or `no` (null means no preference). `is_required` defaults to false. The server ignores client `sort_order` and assigns 0-based order from the submitted array. Creation inserts the complete set in one query; editing synchronizes IDs inside the job-post transaction. The editor supports adding, removing, duplicating, reordering and marking each question required; duplicating a question drops its database ID.
 
 ---
 
