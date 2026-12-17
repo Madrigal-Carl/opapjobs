@@ -61,6 +61,7 @@ $pages = [
     'console job posts' => ['dashboard.system.job-posts', 'superadmin', 'dashboard/system/job-posts/index'],
     'console new job post' => ['dashboard.system.job-posts.create', 'superadmin', 'dashboard/system/job-posts/create'],
     'console applications' => ['dashboard.system.applications', 'superadmin', 'dashboard/system/applications'],
+    'console schedule' => ['dashboard.system.schedule', 'superadmin', 'dashboard/system/schedule'],
     'console applicants' => ['dashboard.system.applicants', 'superadmin', 'dashboard/applicants'],
     'console reviews' => ['dashboard.system.reviews', 'superadmin', 'dashboard/system/reviews'],
     'console categories' => ['dashboard.system.categories', 'superadmin', 'dashboard/system/categories'],

@@ -24,6 +24,7 @@ dataset('consoleUrls', [
     'job posts' => '/dashboard/system/job-posts',
     'job post create' => '/dashboard/system/job-posts/new',
     'applications' => '/dashboard/system/applications',
+    'schedule' => '/dashboard/system/schedule',
     'applicants' => '/dashboard/system/applicants',
     'reviews' => '/dashboard/system/reviews',
     'categories' => '/dashboard/system/categories',

@@ -123,6 +123,13 @@ const systemNavItems: NavItem[] = [
         permissions: ['view system overview'],
     },
     {
+        title: 'Schedule',
+        href: system.schedule(),
+        icon: CalendarClock,
+        group: 'Manage',
+        permissions: ['view system overview'],
+    },
+    {
         title: 'Applicants',
         href: system.applicants(),
         icon: UserRound,
