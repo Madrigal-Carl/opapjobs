@@ -201,7 +201,10 @@ test('the next page keeps the filters', function () {
 test('the keyword searches title, location, category and agency and is trimmed and capped', function () {
     $agency = PublicCatalog::agency(Pathway::Landbased, ['agency_name' => 'Northwind Manpower']);
     $post = PublicCatalog::post($agency, ['job_title' => 'Electrician', 'work_location' => 'Doha, Qatar']);
-    PublicCatalog::post(PublicCatalog::agency(), ['job_title' => 'Cook']);
+    // Its own fixed subcategory: the shared one has a random job title, which can contain "Electrician".
+    $kitchen = PublicCatalog::subcategory();
+    $kitchen->forceFill(['subcategory_name' => 'Kitchen crew'])->save();
+    PublicCatalog::post(PublicCatalog::agency(), ['job_title' => 'Cook', 'job_subcategory_id' => $kitchen->id]);
 
     expect(browsedTitles($this, ['q' => '  electrician  ']))->toBe(['Electrician'])
         ->and(browsedTitles($this, ['q' => 'doha']))->toBe(['Electrician'])

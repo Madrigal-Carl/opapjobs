@@ -24,7 +24,8 @@ export type StatusPillTone =
     | 'info'
     | 'teal'
     | 'navy'
-    | 'indigo';
+    | 'indigo'
+    | 'blue';
 
 const pillToneClasses: Record<
     StatusPillTone,
@@ -61,6 +62,10 @@ const pillToneClasses: Record<
     indigo: {
         container: 'border-transparent bg-[#E3E8F7] text-[#3B4A8F]',
         dot: 'bg-[#3B4A8F]',
+    },
+    blue: {
+        container: 'border-transparent bg-[#E5EDFB] text-[#2556B0]',
+        dot: 'bg-[#2556B0]',
     },
 };
 

@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
                 DemoInterviewSeeder::class,
                 DemoReviewSeeder::class,
                 DemoAuditLogSeeder::class,
+                DemoContactMessageSeeder::class,
             ]);
         }
     }

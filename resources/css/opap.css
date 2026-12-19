@@ -3480,8 +3480,14 @@ textarea.field-control {
     resize: vertical;
 }
 
+/* The browser arrow is replaced by a ChevronDown drawn beside the select. */
 select.field-control {
+    padding-right: 44px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     cursor: pointer;
+    appearance: none;
 }
 
 .field-hint {
@@ -4429,33 +4435,6 @@ select.field-control {
 .contact-sent-note a {
     font-weight: 700;
     text-decoration: underline;
-}
-
-.contact-sent-summary {
-    display: grid;
-    gap: 10px;
-    width: 100%;
-    margin: 6px 0 4px;
-    padding: 15px 16px;
-    border-radius: 4px;
-    background: #fff;
-}
-
-.contact-sent-summary dt {
-    margin: 0;
-    color: var(--teal);
-    font-family: var(--app-font-mono);
-    font-size: 8px;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-}
-
-.contact-sent-summary dd {
-    margin: 4px 0 0;
-    color: var(--navy);
-    font-size: 12px;
-    line-height: 1.6;
-    white-space: pre-wrap;
 }
 
 @media (max-width: 991.98px) {

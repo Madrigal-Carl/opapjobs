@@ -8,6 +8,7 @@ import {
     FileText,
     Globe,
     History,
+    Inbox,
     LayoutGrid,
     MessageSquareText,
     ShieldCheck,
@@ -169,6 +170,13 @@ const systemNavItems: NavItem[] = [
 
     // Monitor
     {
+        title: 'Contact Us',
+        href: system.contactMessages(),
+        icon: Inbox,
+        group: 'Monitor',
+        permissions: ['view system overview'],
+    },
+    {
         title: 'Audit log',
         href: system.auditLog(),
         icon: History,
@@ -181,7 +189,8 @@ const systemNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const { permissions } = usePage().props.auth;
+    const { auth, newContactMessages } = usePage().props;
+    const { permissions } = auth;
 
     // Cosmetic filter only: the server-side can: middleware is the
     // real gate. An item is visible when the user has any of its
@@ -218,7 +227,13 @@ export function AppSidebar() {
         : allNavItems
               .filter(matchesPermission)
               .sort((a, b) => navRank(a.title) - navRank(b.title));
-    const consoleNavItems = systemNavItems.filter(matchesPermission);
+    const consoleNavItems = systemNavItems
+        .filter(matchesPermission)
+        .map((item) =>
+            item.title === 'Contact Us'
+                ? { ...item, badge: newContactMessages ?? 0 }
+                : item,
+        );
 
     return (
         <Sidebar

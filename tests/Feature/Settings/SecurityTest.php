@@ -119,3 +119,16 @@ test('the device that changes the password stays signed in', function () {
 
     $this->get(route('profile.edit'))->assertOk();
 });
+
+test('applicants can open their settings and change their password', function () {
+    $applicant = User::factory()->applicant()->create();
+
+    $this->actingAs($applicant)->get(route('profile.edit'))
+        ->assertInertia(fn (Assert $page) => $page->component('settings/profile'));
+    $this->withSession(['auth.password_confirmed_at' => time()])->get(route('security.edit'))
+        ->assertInertia(fn (Assert $page) => $page->component('settings/security'));
+
+    $this->put(route('user-password.update'), [
+        'current_password' => 'password', 'password' => 'new-password', 'password_confirmation' => 'new-password',
+    ])->assertSessionHasNoErrors();
+});

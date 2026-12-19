@@ -5,6 +5,7 @@ use App\Http\Controllers\AgencyLogoController;
 use App\Http\Controllers\AgencyReviewController;
 use App\Http\Controllers\ApplicantApplicationController;
 use App\Http\Controllers\ApplicantProfileController;
+use App\Http\Controllers\ContactMessageController;
 use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Controllers\Dashboard\ApplicantController;
 use App\Http\Controllers\Dashboard\ApplicationController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Dashboard\JobPostController;
 use App\Http\Controllers\Dashboard\OverviewController;
 use App\Http\Controllers\Dashboard\SystemAgencyController;
 use App\Http\Controllers\Dashboard\SystemApplicationController;
+use App\Http\Controllers\Dashboard\SystemContactMessageController;
 use App\Http\Controllers\Dashboard\SystemInterviewController;
 use App\Http\Controllers\Dashboard\SystemJobPostController;
 use App\Http\Controllers\Dashboard\SystemReviewController;
@@ -27,6 +29,7 @@ Route::middleware('redirect.staff')->group(function () {
     Route::get('agencies', [ViewController::class, 'agencies'])->name('agencies.index');
     Route::get('jobs', [ViewController::class, 'jobs'])->name('jobs.index');
     Route::get('contact', [ViewController::class, 'contact'])->name('contact');
+    Route::post('contact', [ContactMessageController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 });
 
 Route::get('agency/{slug}', [ViewController::class, 'agency'])
@@ -249,6 +252,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::get('reviews', [SystemReviewController::class, 'index'])->name('dashboard.system.reviews');
                     Route::put('reviews/{review}', [SystemReviewController::class, 'update'])->whereNumber('review')->name('dashboard.system.reviews.update');
                     Route::post('reviews/{review}/status', [SystemReviewController::class, 'status'])->whereNumber('review')->name('dashboard.system.reviews.status');
+
+                    Route::get('contact-messages', [SystemContactMessageController::class, 'index'])->name('dashboard.system.contact-messages');
+                    Route::post('contact-messages/{message}/status', [SystemContactMessageController::class, 'status'])->whereNumber('message')->name('dashboard.system.contact-messages.status');
 
                     Route::get('categories', [ViewController::class, 'systemCategories'])->name('dashboard.system.categories');
 

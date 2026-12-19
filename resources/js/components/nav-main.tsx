@@ -72,6 +72,15 @@ function NavItemRow({ item }: { item: NavItem }) {
                     <span className="group-data-[collapsible=icon]:hidden">
                         {item.title}
                     </span>
+                    {item.badge ? (
+                        <span
+                            className="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#F3B344] px-2 text-[13px] font-bold text-[#102A43] tabular-nums group-data-[collapsible=icon]:hidden"
+                            data-testid={`nav-badge-${item.title}`}
+                        >
+                            {item.badge}
+                            <span className="sr-only"> new</span>
+                        </span>
+                    ) : null}
                 </Link>
             </SidebarMenuButton>
         </SidebarMenuItem>
