@@ -7,13 +7,17 @@ use App\Models\User;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Sent to agency staff from a queued listener, so the notification itself is not queued again. */
+/**
+ * Sent to agency staff from a queued listener, so the notification itself is not queued again.
+ * `$email` is false for the second recipient, who only sees it in the bell.
+ */
 class AgencyApplicationNotification extends Notification
 {
     public function __construct(
         public Application $application,
         public bool $withdrawn = false,
         public bool $cancelledInterview = false,
+        public bool $email = true,
     ) {}
 
     /**
@@ -23,7 +27,27 @@ class AgencyApplicationNotification extends Notification
      */
     public function via(User $notifiable): array
     {
-        return ['mail'];
+        return $this->email ? ['mail', 'database', 'broadcast'] : ['database', 'broadcast'];
+    }
+
+    /**
+     * The bell entry.
+     *
+     * @return array{icon: string, tone: string, title: string, body: string, url: string}
+     */
+    public function toArray(User $notifiable): array
+    {
+        $replacements = ['name' => $this->application->applicant->name, 'job' => $this->application->jobPost->job_title];
+
+        return [
+            'icon' => $this->withdrawn ? 'userX' : 'userPlus',
+            'tone' => $this->withdrawn ? 'navy' : 'teal',
+            'title' => $this->withdrawn ? __('Application withdrawn') : __('New application'),
+            'body' => $this->withdrawn
+                ? __(':name withdrew from :job.', $replacements)
+                : __(':name applied for :job.', $replacements),
+            'url' => route('dashboard.applications.show', $this->application),
+        ];
     }
 
     /**

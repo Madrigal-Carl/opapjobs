@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\RedirectController;
+use App\Http\Controllers\Settings\EmailSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -21,4 +22,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('user-password.update');
+
+    Route::get('settings/emails', [EmailSettingsController::class, 'edit'])->name('settings.emails');
+    Route::patch('settings/emails', [EmailSettingsController::class, 'update'])
+        ->middleware('throttle:30,1')
+        ->name('settings.emails.update');
 });
+
+// The "Stop these emails" link in Jobs for you; signed, so no sign-in needed.
+Route::get('emails/jobs-for-you/stop/{user}', [EmailSettingsController::class, 'stop'])
+    ->whereNumber('user')
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('jobs-for-you.stop');

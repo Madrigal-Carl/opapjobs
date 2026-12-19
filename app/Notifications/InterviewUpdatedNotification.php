@@ -30,7 +30,24 @@ class InterviewUpdatedNotification extends Notification
      */
     public function via(User $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database', 'broadcast'];
+    }
+
+    /**
+     * The bell entry: the email's subject.
+     *
+     * @return array{icon: string, tone: string, title: string, body: string, url: string}
+     */
+    public function toArray(User $notifiable): array
+    {
+        $post = $this->interview->application->jobPost;
+        [$title] = $this->content(['job' => $post->job_title, 'agency' => $post->agency->agency_name ?? __('the agency')]);
+
+        return [
+            'icon' => 'calendar', 'tone' => $this->status === InterviewStatus::Rescheduled ? 'blue' : 'amber',
+            'title' => $title, 'body' => $post->agency->agency_name ?? '',
+            'url' => route('applications'),
+        ];
     }
 
     /**

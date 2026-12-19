@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Notifications\AgencyApplicationNotification;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 
-/** Tells the agency that someone applied to its job post, or withdrew. */
+/** Tells the agency that someone applied to its job post, or withdrew: by email and in the bell. */
 class SendAgencyApplicationEmail implements ShouldQueueAfterCommit
 {
     /** Retries ride out a briefly unavailable mail server. */
@@ -21,16 +21,15 @@ class SendAgencyApplicationEmail implements ShouldQueueAfterCommit
      */
     public function handle(ApplicationSubmitted|ApplicationWithdrawn $event): void
     {
-        $post = $event->application->jobPost;
+        // The poster and the admin both see it in the bell; only the first active one is emailed,
+        // so the admin takes over the email when the poster is not active staff of the agency.
+        $recipients = $event->application->jobPost->staffRecipients();
 
-        // The admin takes over when the poster is not active staff of the agency.
-        $recipient = collect([$post->poster, $post->agency->adminUser])->first(fn (?User $user): bool => $user !== null
-            && $user->agency_id === $post->agency_id && ! $user->trashed() && $user->suspended_at === null);
-
-        $recipient?->notify(new AgencyApplicationNotification(
+        $recipients->each(fn (User $user, int $index) => $user->notify(new AgencyApplicationNotification(
             $event->application,
             withdrawn: $event instanceof ApplicationWithdrawn,
             cancelledInterview: $event instanceof ApplicationWithdrawn && $event->cancelledInterview,
-        ));
+            email: $index === 0,
+        )));
     }
 }

@@ -71,8 +71,8 @@ test('public pages issue a fixed number of queries however much data there is', 
     expect($large['home'])->toBeLessThanOrEqual(20)
         ->and($large['agencies'])->toBeLessThanOrEqual(10)
         ->and($large['jobs'])->toBeLessThanOrEqual(10)
-        // One constant query of these reads the applicant's header photo.
-        ->and($large['job'])->toBeLessThanOrEqual(17)
-        // Two constant queries of these read the applicant's own review and whether they applied.
-        ->and($large['agency'])->toBeLessThanOrEqual(16);
+        // Constant queries of these read the applicant's header photo and the bell's unread count.
+        ->and($large['job'])->toBeLessThanOrEqual(18)
+        // Constant queries of these read the applicant's own review, whether they applied and the bell's unread count.
+        ->and($large['agency'])->toBeLessThanOrEqual(17);
 });

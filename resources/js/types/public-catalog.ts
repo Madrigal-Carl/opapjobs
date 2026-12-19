@@ -27,6 +27,8 @@ export type PublicAgencyCard = {
     rating: number | null;
     reviewCount: number;
     verified: boolean;
+    /** When OPAP checked the DMW licence; `null` while unchecked. */
+    verifiedAt: string | null;
     topHirer: boolean;
     /** The uploaded logo, or `null` to show the app mark. */
     logoUrl: string | null;

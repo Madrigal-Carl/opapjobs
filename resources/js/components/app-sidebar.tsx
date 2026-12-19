@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/sidebar';
 import {
     accounts,
+    agencyProfile,
     applications,
     applicants,
     jobs,
@@ -75,6 +76,12 @@ const allNavItems: NavItem[] = [
         href: accounts(),
         icon: ShieldCheck,
         permissions: ['view accounts'],
+    },
+    {
+        title: 'Agency profile',
+        href: agencyProfile(),
+        icon: Building2,
+        permissions: ['view platform overview'],
     },
 ];
 
@@ -217,6 +224,7 @@ export function AppSidebar() {
               'Schedule',
               'Applicants',
               'Accounts',
+              'Agency profile',
           ]
         : ['Overview', 'Applications', 'Schedule', 'Job posts', 'Applicants'];
     // Items missing from the order list go last, never first.

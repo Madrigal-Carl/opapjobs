@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { Separator } from '@/components/ui/separator';
@@ -6,6 +6,7 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import { emails } from '@/routes/settings';
 import type { NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
@@ -23,13 +24,26 @@ const sidebarNavItems: NavItem[] = [
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { permissions } = usePage().props.auth;
+    // Same rule as the server: public pages but no dashboard.
+    const isApplicant =
+        permissions.includes('view agency profile') &&
+        !permissions.includes('access dashboard');
+    // Only applicants get an email they can turn off.
+    const navItems = isApplicant
+        ? [...sidebarNavItems, { title: 'Emails', href: emails(), icon: null }]
+        : sidebarNavItems;
 
     return (
         <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
             <PageHeader
                 className="mb-8"
                 title="Settings"
-                subtitle="Manage your profile and security settings"
+                subtitle={
+                    isApplicant
+                        ? 'Manage your profile, security and emails'
+                        : 'Manage your profile and security settings'
+                }
             />
 
             <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
@@ -38,7 +52,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0"
                         aria-label="Settings"
                     >
-                        {sidebarNavItems.map((item, index) => {
+                        {navItems.map((item, index) => {
                             const isActive = isCurrentOrParentUrl(item.href);
 
                             return (

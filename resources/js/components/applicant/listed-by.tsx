@@ -1,5 +1,6 @@
 import { BadgeCheck, ChevronRight, Mail, Phone } from 'lucide-react';
 import { AgencyLogo } from '@/components/site/agency-logo';
+import { LicenceCard } from '@/components/site/licence-card';
 import { show as agencyShow } from '@/routes/agencies';
 import type {
     PublicAgencyListedBy,
@@ -92,13 +93,12 @@ export function ListedBy({
                         )}
                     </div>
                 )}
+                <LicenceCard
+                    license={agency.license}
+                    verifiedAt={agency.verifiedAt}
+                    compact
+                />
                 <dl className="m-0 flex flex-col text-[15px]">
-                    <div className="flex justify-between gap-3 border-b border-[#EEF1F1] py-2.5 last:border-b-0">
-                        <dt className="text-[#5D7180]">Licence</dt>
-                        <dd className="m-0 text-right font-bold text-[#102A43]">
-                            {agency.license}
-                        </dd>
-                    </div>
                     <div className="flex justify-between gap-3 border-b border-[#EEF1F1] py-2.5 last:border-b-0">
                         <dt className="text-[#5D7180]">In operation</dt>
                         <dd className="m-0 text-right font-bold text-[#102A43]">

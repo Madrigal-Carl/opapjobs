@@ -26,7 +26,22 @@ class ReviewEditedNotification extends Notification implements ShouldQueue
     /** @return array<int, string> */
     public function via(User $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database', 'broadcast'];
+    }
+
+    /**
+     * The bell entry.
+     *
+     * @return array{icon: string, tone: string, title: string, body: string, url: string}
+     */
+    public function toArray(User $notifiable): array
+    {
+        return [
+            'icon' => 'star', 'tone' => 'navy',
+            'title' => __('Your review was edited'),
+            'body' => __('Reason: :reason', ['reason' => $this->reason]),
+            'url' => $this->review->agency === null ? route('agencies.index') : route('agencies.show', ['slug' => $this->review->agency->slug]),
+        ];
     }
 
     public function toMail(User $notifiable): MailMessage
