@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Enums\ContactSubject;
+use App\Models\ContactMessage;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin ContactMessage */
+class SystemContactMessageRowResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'email' => $this->email,
+            'message' => $this->message,
+            'is_applicant' => $this->user_id !== null,
+            'is_listing_report' => $this->subject === ContactSubject::Listing,
+            'status' => $this->status->value,
+            'created_at' => $this->created_at?->toISOString(),
+        ];
+    }
+}

@@ -17,7 +17,13 @@ import { cn } from '@/lib/utils';
 
 export type DataTableAlign = 'left' | 'right' | 'center';
 
-export type DataTableAccent = 'amber' | 'red' | 'teal' | 'navy' | 'neutral';
+export type DataTableAccent =
+    | 'amber'
+    | 'red'
+    | 'teal'
+    | 'navy'
+    | 'blue'
+    | 'neutral';
 
 export type Column<T> = {
     key: string;
@@ -38,6 +44,7 @@ const accentClasses: Record<DataTableAccent, string> = {
     red: 'bg-[#C4373C]',
     teal: 'bg-[#379F9A]',
     navy: 'bg-[#183B56]',
+    blue: 'bg-[#2556B0]',
     neutral: 'bg-[#9AA8B3]',
 };
 

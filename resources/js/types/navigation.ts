@@ -19,4 +19,6 @@ export type NavItem = {
      * default "Platform" label so the existing nav is unchanged.
      */
     group?: string;
+    /** A count shown at the end of the item, e.g. unread messages; hidden when 0. */
+    badge?: number;
 };

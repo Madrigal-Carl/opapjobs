@@ -10,6 +10,7 @@ use App\Actions\Site\ShowJobApplicationAction;
 use App\Actions\Site\ShowMyJobsAction;
 use App\Actions\Site\ShowPublicAgencyAction;
 use App\Actions\Site\ShowPublicJobPostAction;
+use App\Enums\ContactSubject;
 use App\Http\Requests\Site\PublicAgencyIndexRequest;
 use App\Http\Requests\Site\PublicAgencyShowRequest;
 use App\Http\Requests\Site\PublicJobPostIndexRequest;
@@ -157,7 +158,9 @@ class ViewController extends Controller
 
     public function contact(): Response
     {
-        return Inertia::render('contact');
+        return Inertia::render('contact', [
+            'subjects' => array_map(fn (ContactSubject $subject): array => ['value' => $subject->value, 'label' => $subject->label()], ContactSubject::cases()),
+        ]);
     }
 
     /**

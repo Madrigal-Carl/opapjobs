@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\Contact\ListContactMessagesAction;
 use App\Actions\Site\GetApplicantActivityAction;
 use App\Enums\Permission;
 use App\Models\User;
@@ -53,6 +54,10 @@ class HandleInertiaRequests extends Middleware
             // Job post ids per My Jobs tab, so every job card can show "applied" / "saved"
             // from the database. Only applicants get it; it is skipped on partial reloads.
             'applicantActivity' => fn (): ?array => $this->applicantActivity($request),
+            // Unread Contact Us messages, for the superadmin sidebar's count.
+            'newContactMessages' => fn (): ?int => $request->user()?->can(Permission::ViewSystemOverview->value)
+                ? app(ListContactMessagesAction::class)->countNew()
+                : null,
         ];
     }
 

@@ -1,20 +1,20 @@
-import { Head, usePage } from '@inertiajs/react';
-import { Check, ChevronRight, Clock3, Mail, Phone, Send } from 'lucide-react';
+import { Head, useForm, usePage } from '@inertiajs/react';
+import {
+    Check,
+    ChevronDown,
+    ChevronRight,
+    Clock3,
+    Mail,
+    Phone,
+    Send,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { toast } from '@/components/ui/sonner';
 import { CONTACT_DESKS, CONTACT_DETAILS, CONTACT_FAQS } from '@/data/contact';
+import { store as contactStore } from '@/routes/contact';
 import { index as jobsIndex } from '@/routes/jobs';
-
-/** The subjects the form offers, so a message arrives already routed. */
-const SUBJECTS = [
-    'An application I sent',
-    'An agency or employer listing',
-    'My account or my resume',
-    'Something looks wrong on this site',
-    'Something else',
-] as const;
 
 /**
  * Contact.
@@ -25,7 +25,7 @@ const SUBJECTS = [
  * free-text one, because almost every message lands on one of the desks
  * below and the reader should be able to self-route before sending.
  */
-export default function Contact() {
+export default function Contact({ subjects }: { subjects: ContactSubject[] }) {
     const { props } = usePage();
     const user = props.auth.user;
 
@@ -124,6 +124,7 @@ export default function Contact() {
                                 <ContactForm
                                     defaultEmail={user?.email ?? ''}
                                     signedIn={Boolean(user)}
+                                    subjects={subjects}
                                 />
                             </div>
                         </div>
@@ -172,24 +173,25 @@ export default function Contact() {
     );
 }
 
+type ContactSubject = { value: string; label: string };
+
 type ContactFormProps = {
     defaultEmail: string;
     signedIn: boolean;
+    subjects: ContactSubject[];
 };
 
 /**
- * The message form.
- *
- * There is no endpoint yet, so submitting shows what would have been sent
- * rather than pretending a message was delivered. That honesty matters more
- * than a fake success state: an applicant who believes they reported a
- * fraudulent listing will not report it anywhere else.
+ * The message form. Messages land in the superadmin's inbox; replies go
+ * out by email, so a guest must leave an address.
  */
-function ContactForm({ defaultEmail, signedIn }: ContactFormProps) {
-    const [subject, setSubject] = useState<string>(SUBJECTS[0]);
-    const [name, setName] = useState(defaultEmail ? '' : '');
-    const [email, setEmail] = useState(defaultEmail);
-    const [message, setMessage] = useState('');
+function ContactForm({ defaultEmail, signedIn, subjects }: ContactFormProps) {
+    const form = useForm({
+        subject: subjects[0]?.value ?? '',
+        name: '',
+        email: defaultEmail,
+        message: '',
+    });
     const [sent, setSent] = useState(false);
 
     if (sent) {
@@ -204,49 +206,22 @@ function ContactForm({ defaultEmail, signedIn }: ContactFormProps) {
                     className="text-[var(--teal)]"
                     aria-hidden="true"
                 />
-                <h3>Here is what would be sent</h3>
+                <h3>Message sent</h3>
                 <p className="contact-sent-note">
-                    There is no inbox behind this form yet, so nothing was
-                    actually delivered. Write to{' '}
-                    <a href={`mailto:${CONTACT_DETAILS.email}`}>
-                        {CONTACT_DETAILS.email}
-                    </a>{' '}
-                    with these details and it will reach the right desk.
+                    We reply by email to <b>{form.data.email}</b>.
                 </p>
-
-                <dl className="contact-sent-summary">
-                    <div>
-                        <dt>To</dt>
-                        <dd>{deskFor(subject).label}</dd>
-                    </div>
-                    <div>
-                        <dt>Subject</dt>
-                        <dd>{subject}</dd>
-                    </div>
-                    {name && (
-                        <div>
-                            <dt>From</dt>
-                            <dd>{name}</dd>
-                        </div>
-                    )}
-                    <div>
-                        <dt>Email</dt>
-                        <dd>{email || 'Not given'}</dd>
-                    </div>
-                    <div>
-                        <dt>Message</dt>
-                        <dd>{message}</dd>
-                    </div>
-                </dl>
 
                 <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => setSent(false)}
-                    data-testid="button-contact-back"
+                    onClick={() => {
+                        form.reset('message');
+                        setSent(false);
+                    }}
+                    data-testid="button-contact-another"
                 >
-                    Edit the message
+                    Send another message
                 </Button>
             </div>
         );
@@ -254,60 +229,65 @@ function ContactForm({ defaultEmail, signedIn }: ContactFormProps) {
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-
-        // A guest who leaves the address blank has nothing to reply to, so
-        // the form is never submitted in that state.
-        if (!message.trim()) {
-            toast('Add a message first', {
-                description: 'Even one line helps us route it.',
-            });
-
-            return;
-        }
-
-        setSent(true);
+        form.post(contactStore.url(), {
+            preserveScroll: true,
+            onSuccess: () => setSent(true),
+        });
     };
 
     return (
-        <form className="contact-form" onSubmit={submit}>
+        <form className="contact-form" onSubmit={submit} noValidate>
             <div className="field">
                 <label className="field-label" htmlFor="contact-subject">
                     What is this about?
                 </label>
-                <select
-                    id="contact-subject"
-                    className="field-control"
-                    value={subject}
-                    onChange={(event) => setSubject(event.target.value)}
-                    data-testid="select-contact-subject"
-                >
-                    {SUBJECTS.map((option) => (
-                        <option key={option} value={option}>
-                            {option}
-                        </option>
-                    ))}
-                </select>
+                <div className="relative">
+                    <select
+                        id="contact-subject"
+                        className="field-control"
+                        value={form.data.subject}
+                        onChange={(event) =>
+                            form.setData('subject', event.target.value)
+                        }
+                        data-testid="select-contact-subject"
+                    >
+                        {subjects.map(({ value, label }) => (
+                            <option key={value} value={value}>
+                                {label}
+                            </option>
+                        ))}
+                    </select>
+                    <ChevronDown
+                        size={20}
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-[var(--slate)]"
+                    />
+                </div>
                 <p className="field-hint">
-                    Goes to {deskFor(subject).label.toLowerCase()}.
+                    Goes to {deskFor(form.data.subject).label.toLowerCase()}.
                 </p>
+                <InputError message={form.errors.subject} />
             </div>
 
             {!signedIn && (
-                <div className="field-row">
-                    <div className="field">
-                        <label className="field-label" htmlFor="contact-name">
-                            Your name
-                        </label>
-                        <input
-                            id="contact-name"
-                            type="text"
-                            className="field-control"
-                            value={name}
-                            placeholder="Optional"
-                            onChange={(event) => setName(event.target.value)}
-                            data-testid="input-contact-name"
-                        />
-                    </div>
+                <div className="field">
+                    <label className="field-label" htmlFor="contact-name">
+                        Your name
+                    </label>
+                    <input
+                        id="contact-name"
+                        type="text"
+                        className="field-control"
+                        value={form.data.name}
+                        placeholder="Optional"
+                        autoComplete="name"
+                        onChange={(event) =>
+                            form.setData('name', event.target.value)
+                        }
+                        data-testid="input-contact-name"
+                    />
+                    <InputError message={form.errors.name} />
                 </div>
             )}
 
@@ -319,10 +299,15 @@ function ContactForm({ defaultEmail, signedIn }: ContactFormProps) {
                     id="contact-email"
                     type="email"
                     className="field-control"
-                    value={email}
+                    value={form.data.email}
                     readOnly={signedIn}
+                    required={!signedIn}
+                    autoComplete="email"
                     placeholder="you@example.com"
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) =>
+                        form.setData('email', event.target.value)
+                    }
+                    aria-invalid={Boolean(form.errors.email)}
                     data-testid="input-contact-email"
                 />
                 {signedIn && (
@@ -335,6 +320,7 @@ function ContactForm({ defaultEmail, signedIn }: ContactFormProps) {
                         .
                     </p>
                 )}
+                <InputError message={form.errors.email} />
             </div>
 
             <div className="field">
@@ -345,15 +331,25 @@ function ContactForm({ defaultEmail, signedIn }: ContactFormProps) {
                     id="contact-message"
                     className="field-control"
                     rows={6}
-                    value={message}
+                    required
+                    maxLength={5000}
+                    value={form.data.message}
                     placeholder="Include the job title or agency if it is about a listing."
-                    onChange={(event) => setMessage(event.target.value)}
+                    onChange={(event) =>
+                        form.setData('message', event.target.value)
+                    }
+                    aria-invalid={Boolean(form.errors.message)}
                     data-testid="input-contact-message"
                 />
+                <InputError message={form.errors.message} />
             </div>
 
-            <Button type="submit" data-testid="button-contact-send">
-                Review the message <Send size={14} aria-hidden="true" />
+            <Button
+                type="submit"
+                disabled={form.processing}
+                data-testid="button-contact-send"
+            >
+                Send message <Send size={14} aria-hidden="true" />
             </Button>
         </form>
     );
@@ -361,22 +357,12 @@ function ContactForm({ defaultEmail, signedIn }: ContactFormProps) {
 
 /** The desk a subject belongs to, so the hint never lies. */
 function deskFor(subject: string) {
-    if (subject.includes('agency') || subject.includes('listing')) {
-        return (
-            CONTACT_DESKS.find((desk) => desk.id === 'verification') ??
-            CONTACT_DESKS[0]
-        );
-    }
+    const deskId =
+        subject === 'listing'
+            ? 'verification'
+            : subject === 'account' || subject === 'site_issue'
+              ? 'support'
+              : 'applications';
 
-    if (subject.includes('account') || subject.includes('resume')) {
-        return (
-            CONTACT_DESKS.find((desk) => desk.id === 'support') ??
-            CONTACT_DESKS[0]
-        );
-    }
-
-    return (
-        CONTACT_DESKS.find((desk) => desk.id === 'applications') ??
-        CONTACT_DESKS[0]
-    );
+    return CONTACT_DESKS.find((desk) => desk.id === deskId) ?? CONTACT_DESKS[0];
 }

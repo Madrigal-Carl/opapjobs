@@ -1,0 +1,53 @@
+<?php
+
+use App\Enums\ContactSubject;
+use App\Models\ContactMessage;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+
+test('the contact page offers every subject', function () {
+    $this->get(route('contact'))->assertInertia(fn (Assert $page) => $page
+        ->component('contact')
+        ->where('subjects.1', ['value' => 'listing', 'label' => 'An agency or employer listing'])
+        ->count('subjects', count(ContactSubject::cases())));
+});
+
+test('a guest message is stored with the address to reply to', function () {
+    $this->from(route('contact'))->post(route('contact.store'), [
+        'subject' => 'listing', 'name' => 'Rosa Cruz', 'email' => 'rosa@example.com', 'message' => 'This listing asks for a placement fee.',
+    ])->assertRedirect(route('contact'))->assertSessionHasNoErrors();
+
+    expect(ContactMessage::sole())
+        ->subject->toBe(ContactSubject::Listing)
+        ->user_id->toBeNull()
+        ->name->toBe('Rosa Cruz')
+        ->email->toBe('rosa@example.com');
+});
+
+test('a signed-in applicant always sends from their own account', function () {
+    $applicant = User::factory()->applicant()->create(['name' => 'Mariel Santos']);
+
+    $this->actingAs($applicant)->post(route('contact.store'), [
+        'subject' => 'account', 'name' => 'Someone Else', 'email' => 'other@example.com', 'message' => 'I cannot upload my resume.',
+    ])->assertSessionHasNoErrors();
+
+    expect(ContactMessage::sole())
+        ->user_id->toBe($applicant->id)
+        ->name->toBe('Mariel Santos')
+        ->email->toBe($applicant->email);
+});
+
+test('a message needs a known subject, a message and, from a guest, an email', function () {
+    $this->post(route('contact.store'), ['subject' => 'refund', 'email' => '', 'message' => ''])
+        ->assertSessionHasErrors(['subject', 'email', 'message']);
+
+    expect(ContactMessage::count())->toBe(0);
+});
+
+test('staff are sent to the dashboard instead of sending a message', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('contact.store'), ['subject' => 'other', 'message' => 'Hello'])
+        ->assertRedirect(route('dashboard.overview', absolute: false));
+
+    expect(ContactMessage::count())->toBe(0);
+});

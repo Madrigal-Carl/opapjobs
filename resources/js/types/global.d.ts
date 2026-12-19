@@ -15,6 +15,8 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             /** The signed-in applicant's job post ids per My Jobs tab; `null` for everyone else. */
             applicantActivity?: ApplicationActivity | null;
+            /** Unread Contact Us messages; a number for the superadmin only. */
+            newContactMessages?: number | null;
             [key: string]: unknown;
         };
     }

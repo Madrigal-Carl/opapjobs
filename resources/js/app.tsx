@@ -5,6 +5,7 @@ import { createInertiaApp } from '@inertiajs/react';
 import { ProfilePageSkeletonLoader } from '@/components/applicant/profile-page-skeleton';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import AccountLayout from '@/layouts/account-layout';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import PublicLayout from '@/layouts/public-layout';
@@ -45,11 +46,11 @@ void createInertiaApp({
             case fullBleedAuthPages.includes(name):
                 return null;
             case name === 'auth/confirm-password':
-                return AppLayout;
+                return AccountLayout;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
+                return [AccountLayout, SettingsLayout];
             case name === 'home':
                 return PublicLayout;
             case name === 'agencies/index':

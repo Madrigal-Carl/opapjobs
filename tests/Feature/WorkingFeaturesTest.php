@@ -64,6 +64,7 @@ $pages = [
     'console schedule' => ['dashboard.system.schedule', 'superadmin', 'dashboard/system/schedule'],
     'console applicants' => ['dashboard.system.applicants', 'superadmin', 'dashboard/applicants'],
     'console reviews' => ['dashboard.system.reviews', 'superadmin', 'dashboard/system/reviews'],
+    'console contact us' => ['dashboard.system.contact-messages', 'superadmin', 'dashboard/system/contact-messages'],
     'console categories' => ['dashboard.system.categories', 'superadmin', 'dashboard/system/categories'],
     'console fields' => ['dashboard.system.fields', 'superadmin', 'dashboard/system/fields'],
     'console content' => ['dashboard.system.content', 'superadmin', 'dashboard/system/content'],

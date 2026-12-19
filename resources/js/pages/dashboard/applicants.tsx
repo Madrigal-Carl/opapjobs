@@ -20,6 +20,7 @@ import {
     DataTableToolbar,
     type Column,
 } from '@/components/dashboard/data-table';
+import { rowIconButtonClasses } from '@/components/dashboard/row-icon-button';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
@@ -64,10 +65,6 @@ const TABLE_PROPS = ['applicants', 'filters'];
 
 const tag =
     'rounded-[5px] bg-[#EEF1F3] px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-[#3E5466]';
-
-/** Square icon button used for the row actions (view, save). */
-const rowAction =
-    'flex size-12 cursor-pointer items-center justify-center rounded-md border border-[#DBE3E5] bg-white text-[#3E5466] hover:border-[var(--teal)]';
 
 function AvailabilityPill({ value }: { value: Availability | null }) {
     if (value === null) {
@@ -283,7 +280,7 @@ export default function DashboardApplicants({
                                     aria-label={`View ${applicant.name}'s profile`}
                                     title="View profile"
                                     data-testid={`button-view-applicant-${applicant.id}`}
-                                    className={rowAction}
+                                    className={rowIconButtonClasses}
                                 >
                                     <Eye
                                         className="size-[18px]"
@@ -303,7 +300,7 @@ export default function DashboardApplicants({
                                     aria-label={`${isSaved ? 'Unsave' : 'Save'} ${applicant.name}`}
                                     title={isSaved ? 'Unsave' : 'Save'}
                                     data-testid={`button-save-applicant-${applicant.id}`}
-                                    className={rowAction}
+                                    className={rowIconButtonClasses}
                                 >
                                     <Bookmark
                                         className={cn(
