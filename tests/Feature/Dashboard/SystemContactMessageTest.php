@@ -14,7 +14,7 @@ test('lists messages newest first with the row fields and the counts', function 
     $applicant = User::factory()->applicant()->create();
     $older = ContactMessage::factory()->create(['subject' => ContactSubject::Listing, 'created_at' => now()->subDay()]);
     $newer = ContactMessage::factory()->create(['user_id' => $applicant->id, 'subject' => ContactSubject::Account]);
-    ContactMessage::factory()->create(['status' => ContactMessageStatus::Open, 'created_at' => now()->subDays(2)]);
+    ContactMessage::factory()->create(['subject' => ContactSubject::Other, 'status' => ContactMessageStatus::Open, 'created_at' => now()->subDays(2)]);
     ContactMessage::factory()->create(['status' => ContactMessageStatus::Resolved, 'resolved_at' => now()->subDay(), 'created_at' => now()->subDays(3)]);
     ContactMessage::factory()->create(['status' => ContactMessageStatus::Resolved, 'resolved_at' => now()->subDays(40), 'created_at' => now()->subDays(41)]);
 
