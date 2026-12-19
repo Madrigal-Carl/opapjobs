@@ -10,7 +10,7 @@ class ChangeContactMessageStatusAction
 {
     public function __construct(private ContactMessageService $service) {}
 
-    /** @param 'open'|'resolve'|'reopen' $action */
+    /** `open` marks a new message as read; `resolve` and `reopen` are checked against its status. */
     public function execute(User $actor, int $id, string $action): void
     {
         DB::transaction(fn () => $action === 'open'
