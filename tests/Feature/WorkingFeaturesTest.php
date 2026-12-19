@@ -54,6 +54,8 @@ $pages = [
     'accounts' => ['dashboard.accounts', 'admin', 'dashboard/accounts'],
     'profile settings' => ['profile.edit', 'admin', 'settings/profile'],
     'security settings' => ['security.edit', 'admin', 'settings/security'],
+    'email settings' => ['settings.emails', 'applicant', 'settings/emails'],
+    'agency profile settings' => ['dashboard.agency-profile', 'admin', 'dashboard/agency-profile'],
 
     'console agencies' => ['dashboard.system.agencies', 'superadmin', 'dashboard/system/agencies/index'],
     'console new agency' => ['dashboard.system.agencies.create', 'superadmin', 'dashboard/system/agencies/create'],
@@ -90,6 +92,8 @@ $notPlainPages = [
     'dashboard.applications.show', // needs a record: the application flow below
     'dashboard.applications.documents', // a file download: ApplicationShowTest
     'profile.avatar', // an image: ApplicantProfileTest
+    'notifications.index', // JSON: NotificationBellTest
+    'jobs-for-you.stop', // a signed link that redirects: JobsForYouTest
 ];
 
 $consolePages = array_values(array_filter($pages, fn (array $page): bool => $page[1] === 'superadmin'));

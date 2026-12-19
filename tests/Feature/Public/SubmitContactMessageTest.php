@@ -3,6 +3,8 @@
 use App\Enums\ContactSubject;
 use App\Models\ContactMessage;
 use App\Models\User;
+use App\Notifications\ContactMessageReceivedNotification;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the contact page offers every subject', function () {
@@ -13,6 +15,10 @@ test('the contact page offers every subject', function () {
 });
 
 test('a guest message is stored with the address to reply to', function () {
+    Notification::fake();
+    $superadmin = User::factory()->superadmin()->create();
+    $suspended = User::factory()->superadmin()->suspended()->create();
+
     $this->from(route('contact'))->post(route('contact.store'), [
         'subject' => 'listing', 'name' => 'Rosa Cruz', 'email' => 'rosa@example.com', 'message' => 'This listing asks for a placement fee.',
     ])->assertRedirect(route('contact'))->assertSessionHasNoErrors();
@@ -22,6 +28,11 @@ test('a guest message is stored with the address to reply to', function () {
         ->user_id->toBeNull()
         ->name->toBe('Rosa Cruz')
         ->email->toBe('rosa@example.com');
+
+    // Superadmins see it in the bell; a listing report stands out.
+    Notification::assertSentTo($superadmin, ContactMessageReceivedNotification::class,
+        fn (ContactMessageReceivedNotification $notification) => $notification->toArray($superadmin)['title'] === 'New listing report');
+    Notification::assertNotSentTo($suspended, ContactMessageReceivedNotification::class);
 });
 
 test('a signed-in applicant always sends from their own account', function () {

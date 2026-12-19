@@ -23,6 +23,7 @@ import {
     type OwnReview,
 } from '@/components/site/agency-review-form';
 import { AgencyLogo } from '@/components/site/agency-logo';
+import { LicenceCard } from '@/components/site/licence-card';
 import { JobCard } from '@/components/site/job-card';
 import { NotFound } from '@/components/site/not-found';
 import {
@@ -372,6 +373,10 @@ function AgencyProfile({
                                     </dd>
                                 </div>
                             </dl>
+                            <LicenceCard
+                                license={agency.license}
+                                verifiedAt={agency.verifiedAt}
+                            />
                         </div>
                         <nav
                             className="border-t border-[#E7ECEC] px-[clamp(12px,2.5vw,28px)]"

@@ -17,6 +17,8 @@ declare module '@inertiajs/core' {
             applicantActivity?: ApplicationActivity | null;
             /** Unread Contact Us messages; a number for the superadmin only. */
             newContactMessages?: number | null;
+            /** The count on the notifications bell; `null` when signed out. */
+            unreadNotifications?: number | null;
             [key: string]: unknown;
         };
     }

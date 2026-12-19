@@ -26,7 +26,11 @@ test('the person who posted the job is emailed about a new application', functio
     ApplicationSubmitted::dispatch($this->application);
 
     Notification::assertSentToTimes($this->poster, AgencyApplicationNotification::class, 1);
-    Notification::assertNotSentTo($this->admin, AgencyApplicationNotification::class);
+    // The admin gets a bell copy, not an email.
+    Notification::assertSentTo($this->admin, AgencyApplicationNotification::class,
+        fn (AgencyApplicationNotification $notification, array $channels) => $channels === ['database', 'broadcast']);
+    Notification::assertSentTo($this->poster, AgencyApplicationNotification::class,
+        fn (AgencyApplicationNotification $notification, array $channels) => in_array('mail', $channels, true));
 
     $mail = Notification::sent($this->poster, AgencyApplicationNotification::class)->sole()->toMail($this->poster);
     expect($mail->subject)->toBe('New application: Welder')

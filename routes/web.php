@@ -7,6 +7,7 @@ use App\Http\Controllers\ApplicantApplicationController;
 use App\Http\Controllers\ApplicantProfileController;
 use App\Http\Controllers\ContactMessageController;
 use App\Http\Controllers\Dashboard\AccountController;
+use App\Http\Controllers\Dashboard\AgencyProfileController;
 use App\Http\Controllers\Dashboard\ApplicantController;
 use App\Http\Controllers\Dashboard\ApplicationController;
 use App\Http\Controllers\Dashboard\EmployerController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Dashboard\SystemContactMessageController;
 use App\Http\Controllers\Dashboard\SystemInterviewController;
 use App\Http\Controllers\Dashboard\SystemJobPostController;
 use App\Http\Controllers\Dashboard\SystemReviewController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\RedirectController;
 use App\Http\Controllers\SavedJobPostController;
 use App\Http\Controllers\ViewController;
@@ -85,10 +87,24 @@ Route::middleware(['auth', 'verified', 'redirect.staff'])->group(function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [RedirectController::class, 'dashboard'])->name('dashboard');
 
+    // The notifications bell, for every signed-in user.
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/read', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])
+        ->whereUuid('notification')->name('notifications.read');
+
     Route::middleware(['dashboard.access', 'agency.changes'])
         ->prefix('dashboard')
         ->group(function () {
             Route::get('overview', [OverviewController::class, 'index'])->name('dashboard.overview');
+
+            // The agency admin's own public profile. Name, licence, pathway and seats stay with OPAP.
+            Route::get('agency-profile', [AgencyProfileController::class, 'show'])
+                ->middleware('can:'.Permission::ViewPlatformOverview->value)
+                ->name('dashboard.agency-profile');
+            Route::post('agency-profile', [AgencyProfileController::class, 'update'])
+                ->middleware('can:'.Permission::ViewPlatformOverview->value)
+                ->name('dashboard.agency-profile.update');
 
             Route::get('jobs/new', [JobPostController::class, 'create'])
                 ->middleware('can:'.Permission::ManageJob->value)

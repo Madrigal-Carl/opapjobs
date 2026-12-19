@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * @property JobPostStatus $status
@@ -148,6 +149,20 @@ class JobPost extends Model
     public function poster(): BelongsTo
     {
         return $this->belongsTo(User::class, 'posted_by_user_id')->withTrashed();
+    }
+
+    /**
+     * Who hears about this post in the bell: its poster, then the agency admin, when still active staff of the agency.
+     *
+     * @return Collection<int, User>
+     */
+    public function staffRecipients(): Collection
+    {
+        return collect([$this->poster, $this->agency->adminUser])
+            ->filter(fn (?User $user): bool => $user !== null
+                && $user->agency_id === $this->agency_id && ! $user->trashed() && $user->suspended_at === null)
+            ->unique('id')
+            ->values();
     }
 
     /**

@@ -14,6 +14,7 @@ import {
     Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Brand } from '@/components/site/brand';
 import { SignedInMenu } from '@/components/site/signed-in-menu';
 import { contact, home, profile } from '@/routes';
@@ -257,6 +258,10 @@ export function SiteHeader() {
                                         Overview
                                     </a>
                                 )}
+                                <NotificationBell
+                                    userId={user.id}
+                                    variant="site"
+                                />
                                 <SignedInMenu
                                     open={openMenu === 'avatar'}
                                     onToggle={() =>
@@ -292,6 +297,9 @@ export function SiteHeader() {
                         )}
                     </div>
                     <div className="mobile-header-actions">
+                        {user && (
+                            <NotificationBell userId={user.id} variant="site" />
+                        )}
                         <SignedInMenu
                             compact
                             open={openMenu === 'avatar'}

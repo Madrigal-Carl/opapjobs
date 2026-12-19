@@ -9,12 +9,14 @@ use App\Models\AgencyReview;
 use App\Models\AuditLog;
 use App\Models\JobPost;
 use App\Models\User;
+use App\Notifications\AgencyProfileChangedNotification;
 use App\Repositories\Agency\SystemAgencyRepository;
 use App\Repositories\AuditLogRepository;
 use App\Support\AgencyIndexFilters;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -114,6 +116,66 @@ class SystemAgencyService
         }
 
         return $agency;
+    }
+
+    /**
+     * The agency admin's own agency, for the Agency profile page.
+     *
+     * @return array<string, mixed>
+     */
+    public function profile(User $admin): array
+    {
+        $agency = $this->agencies->findWithTrashed((int) $admin->agency_id);
+
+        return [
+            'agency' => [
+                'slug' => $agency->slug, 'agencyName' => $agency->agency_name, 'pathway' => $agency->pathway->value,
+                'dmwLicenseNumber' => $agency->dmw_license_number, 'verifiedAt' => $agency->verified_at?->format(DATE_ATOM),
+                'agencyUserLimit' => $agency->agency_user_limit, 'logoUrl' => $agency->logoUrl(),
+                'about' => $agency->about, 'headquartersCity' => $agency->headquarters_city,
+                'yearEstablished' => $agency->year_established, 'agencySize' => $agency->agency_size,
+                'publicEmail' => $agency->public_email, 'publicPhone' => $agency->public_phone,
+                'publicAddress' => $agency->public_address, 'websiteUrl' => $agency->website_url,
+                'facebookUrl' => $agency->facebook_url, 'instagramUrl' => $agency->instagram_url, 'xUrl' => $agency->x_url,
+            ],
+            'seatsUsed' => $this->agencies->seatCount($agency->id),
+        ];
+    }
+
+    /**
+     * Saves the agency admin's edits. They go live at once; the change is logged and superadmins see it in the bell.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateProfile(User $admin, array $attributes, ?UploadedFile $logo, bool $removeLogo, ?string $ipAddress): void
+    {
+        $agency = $this->agencies->findForUpdate((int) $admin->agency_id);
+        $agency->fill($attributes);
+        $changed = array_keys($agency->getDirty());
+        $oldLogo = $agency->logo_path;
+
+        if ($logo !== null) {
+            $agency->logo_path = $this->storeLogo($agency, $logo);
+            $changed[] = 'logo';
+        } elseif ($removeLogo && $oldLogo !== null) {
+            $agency->logo_path = null;
+            $changed[] = 'logo';
+        }
+
+        if ($changed === []) {
+            return;
+        }
+
+        $agency->save();
+        $this->auditLogs->recordAgencyChange($admin, 'updated', $agency, ['changed' => $changed], $ipAddress);
+
+        DB::afterCommit(function () use ($agency, $changed, $oldLogo): void {
+            if ($oldLogo !== null && $agency->logo_path !== $oldLogo) {
+                Storage::disk('local')->delete($oldLogo);
+            }
+
+            Notification::send(User::activeSuperadmins(), new AgencyProfileChangedNotification($agency, $changed));
+        });
     }
 
     public function verify(User $actor, int $agencyId, ?string $ipAddress): void

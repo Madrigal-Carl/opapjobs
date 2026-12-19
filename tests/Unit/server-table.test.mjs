@@ -153,6 +153,8 @@ await test('a delayed Jobs KPI response preserves the newer filtered URL and his
             jobPosts: () => ({ url: '/dashboard/system/job-posts' }),
         },
         '@/lib/hold-page-while-locked': { holdPageWhileLocked: () => {} },
+        // The bell's live updates; no socket in a unit test.
+        '@laravel/echo-react': { configureEcho: () => {} },
     });
     config.set('visitOptions', appOptions.defaults?.visitOptions);
     const initial = {

@@ -34,7 +34,30 @@ class ApplicationStageChangedNotification extends Notification
      */
     public function via(User $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database', 'broadcast'];
+    }
+
+    /**
+     * The bell entry: the email's subject, and where to go next.
+     *
+     * @return array{icon: string, tone: string, title: string, body: string, url: string}
+     */
+    public function toArray(User $notifiable): array
+    {
+        $post = $this->application->jobPost;
+        [$title] = $this->content(['job' => $post->job_title, 'agency' => $post->agency->agency_name ?? __('the agency')]);
+        [$icon, $tone] = match ($this->stage) {
+            ApplicationStage::Shortlisted, ApplicationStage::Endorsed => ['check', 'green'],
+            ApplicationStage::ForInterview => ['calendar', 'blue'],
+            ApplicationStage::NotSelected => ['userX', 'navy'],
+            default => ['eye', 'navy'],
+        };
+
+        return [
+            'icon' => $icon, 'tone' => $tone, 'title' => $title,
+            'body' => $post->agency->agency_name ?? '',
+            'url' => $this->stage === ApplicationStage::NotSelected ? route('jobs.index') : route('applications'),
+        ];
     }
 
     /**

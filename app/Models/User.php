@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\Role;
 use App\Notifications\QueuedResetPassword;
 use App\Notifications\QueuedVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -59,6 +61,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_confirmed_at' => 'datetime',
             'suspended_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'jobs_for_you_email' => 'boolean',
         ];
     }
 
@@ -71,6 +74,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendPasswordResetNotification(#[SensitiveParameter] $token): void
     {
         $this->notify(new QueuedResetPassword($token));
+    }
+
+    /**
+     * Superadmins who can act on a bell notification: not suspended or archived.
+     *
+     * @return Collection<int, User>
+     */
+    public static function activeSuperadmins(): Collection
+    {
+        return User::query()->role(Role::Superadmin->value)->whereNull('suspended_at')->get();
     }
 
     /** @return BelongsTo<Agency, $this> */

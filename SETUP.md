@@ -153,7 +153,7 @@ Check that it worked:
 sail ps
 ```
 
-You should see `laravel.test`, `queue` and `pgsql`. `queue` sends the app's emails, and it may restart until you finish Step 8.
+You should see `laravel.test`, `queue`, `reverb`, `scheduler` and `pgsql`. `queue` sends the app's emails, `reverb` keeps the notifications bell up to date, and `scheduler` runs timed tasks such as the Monday "Jobs for you" email. They may restart until you finish Step 8.
 
 ### Step 7: Generate the app key
 

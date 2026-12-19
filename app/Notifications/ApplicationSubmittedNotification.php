@@ -19,7 +19,24 @@ class ApplicationSubmittedNotification extends Notification
      */
     public function via(User $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database', 'broadcast'];
+    }
+
+    /**
+     * The bell entry.
+     *
+     * @return array{icon: string, tone: string, title: string, body: string, url: string}
+     */
+    public function toArray(User $notifiable): array
+    {
+        $post = $this->application->jobPost;
+
+        return [
+            'icon' => 'check', 'tone' => 'green',
+            'title' => __('Application sent'),
+            'body' => __(':agency has your application for :job.', ['agency' => $post->agency->agency_name ?? __('The agency'), 'job' => $post->job_title]),
+            'url' => route('applications'),
+        ];
     }
 
     /**

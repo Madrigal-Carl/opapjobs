@@ -13,6 +13,11 @@ import { holdPageWhileLocked } from '@/lib/hold-page-while-locked';
 import SettingsLayout from '@/layouts/settings/layout';
 import { jobs } from '@/routes/dashboard';
 import { jobPosts } from '@/routes/dashboard/system';
+import { configureEcho } from '@laravel/echo-react';
+
+configureEcho({
+    broadcaster: 'reverb',
+});
 
 /** Every page shares one browser-tab title; per-page `<Head title>` values are ignored. */
 const PAGE_TITLE = 'OPAP Jobs Abroad';
