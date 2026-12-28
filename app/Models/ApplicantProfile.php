@@ -51,7 +51,7 @@ class ApplicantProfile extends Model
     /** Months worked up to today. */
     public function experienceMonths(): int
     {
-        return ExperienceSpan::total($this->experience_months, $this->experience_open_from, now());
+        return ExperienceSpan::total($this->experience_months, $this->experience_open_from, now(config('app.local_timezone')));
     }
 
     /** @return BelongsTo<User, $this> */

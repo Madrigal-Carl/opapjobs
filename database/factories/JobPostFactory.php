@@ -71,12 +71,12 @@ class JobPostFactory extends Factory
 
     public function expiredByDate(): static
     {
-        return $this->pending()->state(['closing_date' => now(config('app.timezone'))->subDay()->toDateString()]);
+        return $this->pending()->state(['closing_date' => now(config('app.local_timezone'))->subDay()->toDateString()]);
     }
 
     public function closingToday(): static
     {
-        return $this->pending()->state(['closing_date' => now(config('app.timezone'))->toDateString()]);
+        return $this->pending()->state(['closing_date' => now(config('app.local_timezone'))->toDateString()]);
     }
 
     public function neverExpires(): static

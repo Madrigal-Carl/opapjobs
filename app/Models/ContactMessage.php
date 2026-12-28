@@ -24,11 +24,21 @@ class ContactMessage extends Model
     /** @use HasFactory<ContactMessageFactory> */
     use HasFactory;
 
-    protected $fillable = ['user_id', 'subject', 'name', 'email', 'message'];
+    protected $fillable = ['user_id', 'job_post_id', 'subject', 'name', 'email', 'message'];
 
     protected function casts(): array
     {
         return ['subject' => ContactSubject::class, 'status' => ContactMessageStatus::class, 'resolved_at' => 'datetime'];
+    }
+
+    /**
+     * The job a "Report this job" message is about.
+     *
+     * @return BelongsTo<JobPost, $this>
+     */
+    public function jobPost(): BelongsTo
+    {
+        return $this->belongsTo(JobPost::class);
     }
 
     /** @return BelongsTo<User, $this> */

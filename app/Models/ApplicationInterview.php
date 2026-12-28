@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\InterviewMode;
+use App\Enums\InterviewReply;
 use App\Enums\InterviewStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\ApplicationInterviewFactory;
@@ -27,6 +28,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $cancellation_reason Shown to the applicant in the cancellation email.
  * @property InterviewStatus $status
  * @property CarbonImmutable|null $status_changed_at
+ * @property InterviewReply|null $applicant_reply
+ * @property string|null $applicant_reply_note
+ * @property CarbonImmutable|null $applicant_replied_at
  */
 class ApplicationInterview extends Model
 {
@@ -37,6 +41,7 @@ class ApplicationInterview extends Model
         'application_id', 'scheduled_at', 'timezone', 'duration_minutes', 'mode', 'location', 'meeting_link',
         'interviewer_name', 'contact_person_name', 'contact_phone', 'notes', 'cancellation_reason', 'status',
         'scheduled_by_user_id', 'status_changed_by_user_id', 'status_changed_at',
+        'applicant_reply', 'applicant_reply_note', 'applicant_replied_at',
     ];
 
     protected function casts(): array
@@ -47,6 +52,8 @@ class ApplicationInterview extends Model
             'mode' => InterviewMode::class,
             'status' => InterviewStatus::class,
             'status_changed_at' => 'datetime',
+            'applicant_reply' => InterviewReply::class,
+            'applicant_replied_at' => 'datetime',
         ];
     }
 
@@ -60,6 +67,12 @@ class ApplicationInterview extends Model
     public function scheduledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'scheduled_by_user_id')->withTrashed();
+    }
+
+    /** The applicant answers while the slot is still booked and ahead, and may change their mind until then. */
+    public function canBeAnswered(): bool
+    {
+        return $this->status === InterviewStatus::Scheduled && $this->scheduled_at->isFuture();
     }
 
     /** The slot's start in the zone it was booked in, as shown to the applicant. */

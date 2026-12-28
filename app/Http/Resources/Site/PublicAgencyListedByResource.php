@@ -21,7 +21,7 @@ class PublicAgencyListedByResource extends PublicAgencyCardResource
         return [
             ...parent::toArray($request),
             'description' => $this->cap($this->about, 600),
-            'yearsInOperation' => $year === null ? null : max(0, (int) now(config('app.timezone'))->year - $year),
+            'yearsInOperation' => $year === null ? null : max(0, (int) now(config('app.local_timezone'))->year - $year),
             'size' => $this->cap($this->agency_size, 120),
         ];
     }

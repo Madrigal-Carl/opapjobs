@@ -50,10 +50,10 @@ class AddSecurityHeaders
         return implode('; ', [
             "default-src 'self'",
             "script-src 'self' 'nonce-{$nonce}'{$this->with($dev)}",
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com{$this->with($dev)}",
-            "font-src 'self' data: https://fonts.gstatic.com{$this->with($dev)}",
-            "img-src 'self' data: blob: https://images.pexels.com{$this->with($dev)}",
-            "connect-src 'self'{$this->with($dev)}{$devSocket}",
+            "style-src 'self' 'unsafe-inline'{$this->with($dev)}",
+            "font-src 'self' data:{$this->with($dev)}",
+            "img-src 'self' data: blob:{$this->with($dev)}",
+            "connect-src 'self'{$this->with($dev)}{$devSocket}{$this->with($this->reverbServer())}",
             "frame-ancestors 'none'",
             "object-src 'none'",
             "base-uri 'self'",
@@ -73,6 +73,18 @@ class AddSecurityHeaders
         }
 
         return str_starts_with(trim((string) file_get_contents(Vite::hotFile())), 'https') ? 'https:' : 'http:';
+    }
+
+    /** The bell's WebSocket server, which may sit on another host or port than this site. */
+    private function reverbServer(): string
+    {
+        $options = config('broadcasting.connections.reverb.options');
+
+        if (config('broadcasting.default') !== 'reverb' || blank($options['host'] ?? null)) {
+            return '';
+        }
+
+        return ($options['useTLS'] ? 'wss' : 'ws')."://{$options['host']}:{$options['port']}";
     }
 
     private function with(string $source): string

@@ -19,8 +19,7 @@ configureEcho({
     broadcaster: 'reverb',
 });
 
-/** Every page shares one browser-tab title; per-page `<Head title>` values are ignored. */
-const PAGE_TITLE = 'OPAP Jobs Abroad';
+const SITE_NAME = 'OPAP Jobs Abroad';
 
 const fullBleedAuthPages = [
     'auth/login',
@@ -32,7 +31,10 @@ const fullBleedAuthPages = [
 holdPageWhileLocked();
 
 void createInertiaApp({
-    title: () => PAGE_TITLE,
+    title: (title) =>
+        title === '' || title.includes(SITE_NAME)
+            ? title || SITE_NAME
+            : `${title} | ${SITE_NAME}`,
     defaults: {
         visitOptions: (href, options) => {
             // A late deferred KPI response must not undo a newer Jobs filter URL.
@@ -111,6 +113,8 @@ void createInertiaApp({
                     { className: 'applicant-page', footer: false },
                 ];
             case name === 'contact':
+            case name === 'guides':
+            case name === 'article':
                 return [PublicLayout, { className: 'contact-page' }];
             default:
                 return AppLayout;

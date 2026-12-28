@@ -27,7 +27,7 @@ class DemoAgencySeeder extends Seeder
         }
 
         DB::transaction(function (): void {
-            $today = CarbonImmutable::now(config('app.timezone'))->startOfDay();
+            $today = CarbonImmutable::now(config('app.local_timezone'))->startOfDay();
             $password = Hash::make('password');
             $superadmin = self::user('superadmin@example.test', [
                 'name' => 'Alessandra Mercado', 'agency_id' => null, 'created_by_user_id' => null,

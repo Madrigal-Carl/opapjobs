@@ -41,7 +41,7 @@ class JobsForYouRepository
             ->whereIn('job_posts.agency_id', $this->publicAgencyIds($pathway?->value))
             ->where('job_posts.created_at', '>=', $since)
             ->whereDoesntHave('applications', fn ($applications) => $applications->where('applicant_user_id', $user->id))
-            ->with(['agency:id,agency_name,verified_at,dmw_license_number,pathway', 'subcategory:id,subcategory_name'])
+            ->with(['agency:id,agency_name,verified_at,licence_expires_on,dmw_license_number,pathway', 'subcategory:id,subcategory_name'])
             ->orderByDesc('job_posts.created_at')->orderByDesc('job_posts.id')
             ->limit(60)
             ->get();

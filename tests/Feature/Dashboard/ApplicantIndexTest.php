@@ -55,7 +55,7 @@ test('only visible applicant accounts are listed, with row fields', function () 
             'skills' => ['TIG welding', 'Rigging', 'Blueprints'],
             'is_saved' => false,
         ])
-        ->where('filters', ['q' => null, 'availability' => null, 'sort' => 'experience']));
+        ->where('filters', ['q' => null, 'availability' => null, 'sort' => 'experience', 'status' => null]));
 });
 
 test('search matches skills without duplicating rows', function () {
@@ -92,7 +92,7 @@ test('sorts by experience, by name, and with this staff member\'s saved applican
 
     expect($names([]))->toBe(['Ben Reyes', 'Ana Cruz', 'Carla Diaz'])
         ->and($names(['sort' => 'name']))->toBe(['Ana Cruz', 'Ben Reyes', 'Carla Diaz'])
-        ->and($names(['sort' => 'saved']))->toBe(['Carla Diaz', 'Ben Reyes', 'Ana Cruz']);
+        ->and($names(['sort' => 'saved', 'status' => null]))->toBe(['Carla Diaz', 'Ben Reyes', 'Ana Cruz']);
 });
 
 test('kpis count visible profiles and this staff member\'s saved applicants', function () {
@@ -178,13 +178,13 @@ test('the superadmin gets the same directory, filters and saved list', function 
     directoryApplicant('Hidden Person', ['is_visible_to_agencies' => false]);
     $this->post(route('dashboard.applicants.save', $ana))->assertRedirect();
 
-    $this->get(route('dashboard.system.applicants', ['q' => 'tig', 'availability' => 'immediately', 'sort' => 'saved']))
+    $this->get(route('dashboard.system.applicants', ['q' => 'tig', 'availability' => 'immediately', 'sort' => 'saved', 'status' => null]))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('dashboard/applicants')
         ->has('applicants.data', 1)
         ->where('applicants.data.0.id', $ana->id)
         ->where('applicants.data.0.is_saved', true)
-        ->where('filters', ['q' => 'tig', 'availability' => 'immediately', 'sort' => 'saved'])
+        ->where('filters', ['q' => 'tig', 'availability' => 'immediately', 'sort' => 'saved', 'status' => null])
         ->loadDeferredProps(fn (Assert $reload) => $reload->where('kpis', [
             'profiles' => 2, 'available_now' => 1, 'landbased' => 2, 'seabased' => 0, 'saved' => 1,
         ])));

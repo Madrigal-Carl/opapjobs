@@ -422,10 +422,22 @@
     color: #fff;
 }
 
+.hero-photo,
+.signin-photo {
+    --hero-photo: url('/images/hero-900.jpg');
+}
+
+@media (min-width: 640px) {
+    .hero-photo,
+    .signin-photo {
+        --hero-photo: url('/images/hero-1800.jpg');
+    }
+}
+
 .hero-photo {
     position: absolute;
     inset: 0 0 0 47%;
-    background-image: url('https://images.pexels.com/photos/2381463/pexels-photo-2381463.jpeg?auto=compress&cs=tinysrgb&w=1800');
+    background-image: var(--hero-photo);
     background-position: 58% center;
     background-size: cover;
     filter: saturate(0.76);
@@ -458,7 +470,7 @@
 }
 
 .signin-photo {
-    background-image: url('https://images.pexels.com/photos/2381463/pexels-photo-2381463.jpeg?auto=compress&cs=tinysrgb&w=1800');
+    background-image: var(--hero-photo);
     background-position: 58% center;
     background-size: cover;
     filter: saturate(0.76);

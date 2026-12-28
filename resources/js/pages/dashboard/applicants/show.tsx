@@ -96,7 +96,7 @@ export default function DashboardApplicantShow({
                     </RecordNav>
                     <PageHeader
                         title="Applicant profile"
-                        subtitle="Read-only. Shared by the applicant with accredited agencies."
+                        subtitle="Read-only. Shared by the applicant with agencies."
                     />
                 </div>
                 {/* The provider reads the page's `profile` prop. */}

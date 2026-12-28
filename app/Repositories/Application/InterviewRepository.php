@@ -3,6 +3,7 @@
 namespace App\Repositories\Application;
 
 use App\Enums\DataScope;
+use App\Enums\InterviewReply;
 use App\Enums\InterviewSort;
 use App\Enums\InterviewStatus;
 use App\Models\Application;
@@ -21,6 +22,18 @@ class InterviewRepository
     public function findVisibleForUpdate(User $user, int $id): ApplicationInterview
     {
         return $this->visibleTo($user)->lockForUpdate()->findOrFail($id);
+    }
+
+    public function findOwnForUpdate(User $applicant, int $id): ApplicationInterview
+    {
+        return ApplicationInterview::query()
+            ->whereIn('application_id', Application::query()->where('applicant_user_id', $applicant->id)->select('id'))
+            ->lockForUpdate()->findOrFail($id);
+    }
+
+    public function recordReply(ApplicationInterview $interview, InterviewReply $reply, ?string $note): void
+    {
+        $interview->update(['applicant_reply' => $reply, 'applicant_reply_note' => $note, 'applicant_replied_at' => now()]);
     }
 
     /** @param array<string, mixed> $attributes */
@@ -100,11 +113,11 @@ class InterviewRepository
     /** @return array{today: int, upcoming: int, attended: int, not_attended: int} */
     public function kpisForUser(User $user): array
     {
-        $today = now(config('app.timezone'));
+        $today = now(config('app.local_timezone'));
         $scheduled = InterviewStatus::Scheduled->value;
         $counts = $this->visibleTo($user)->toBase()
             ->selectRaw('SUM(CASE WHEN status = ? AND scheduled_at BETWEEN ? AND ? THEN 1 ELSE 0 END) AS today', [
-                $scheduled, $today->copy()->startOfDay(), $today->copy()->endOfDay(),
+                $scheduled, $today->copy()->startOfDay()->utc(), $today->copy()->endOfDay()->utc(),
             ])
             ->selectRaw('SUM(CASE WHEN status = ? AND scheduled_at >= ? THEN 1 ELSE 0 END) AS upcoming', [$scheduled, now()])
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS attended', [InterviewStatus::Attended->value])

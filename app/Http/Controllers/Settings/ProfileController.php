@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\Account\EraseOwnAccountAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Services\Account\AccountService;
+use App\Services\Account\PersonalDataService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ProfileController extends Controller
 {
@@ -46,10 +49,16 @@ class ProfileController extends Controller
         return to_route('profile.edit');
     }
 
+    /** Everything the site holds about the signed-in person, as one ZIP file. */
+    public function download(Request $request, PersonalDataService $data): BinaryFileResponse
+    {
+        return response()->download($data->zip($request->user()), 'my-opap-data.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+    }
+
     /**
      * Delete the user's profile.
      */
-    public function destroy(ProfileDeleteRequest $request, AccountService $accounts): RedirectResponse
+    public function destroy(ProfileDeleteRequest $request, AccountService $accounts, EraseOwnAccountAction $erase): RedirectResponse
     {
         $user = $request->user();
         $blockedReason = $accounts->ownDeletionBlockedReason($user);
@@ -58,9 +67,9 @@ class ProfileController extends Controller
             throw ValidationException::withMessages(['password' => $blockedReason]);
         }
 
-        Auth::logout();
+        $erase->execute($user, $request->ip() ?? '0.0.0.0');
 
-        $user->delete();
+        Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

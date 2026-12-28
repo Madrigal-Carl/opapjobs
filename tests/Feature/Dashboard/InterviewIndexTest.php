@@ -41,7 +41,7 @@ test('the schedule lists only interviews in scope with the row fields', function
             'scheduled_at' => '2026-12-10T01:30:00.000000Z', 'timezone' => 'Asia/Manila', 'duration_minutes' => 60,
             'mode' => 'in_person', 'location' => 'Makati office', 'meeting_link' => null,
             'interviewer_name' => null, 'contact_person_name' => null, 'contact_phone' => '+63 917 123 4567', 'notes' => null, 'cancellation_reason' => null,
-            'status' => 'scheduled', 'can_update' => true,
+            'status' => 'scheduled', 'applicant_reply' => null, 'applicant_reply_note' => null, 'can_update' => true,
             'applicant_name' => 'Maria Santos', 'job_title' => 'Welder', 'job_order_number' => 'JO-2026-0001',
             'can_reschedule' => true,
         ]])

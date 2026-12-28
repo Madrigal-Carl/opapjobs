@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Site;
 
+use App\Enums\Availability;
+use App\Enums\Pathway;
 use App\Enums\SkillLevel;
 use App\Http\Requests\Site\Concerns\AuthorizesApplicant;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -13,7 +15,7 @@ use Illuminate\Validation\Rule;
  * stored. Dates use the formats the profile page shows ("Mar 2021" for
  * roles, a year for schooling, ISO for certificates).
  *
- * @phpstan-type ProfileData array{name: string, headline?: ?string, phone?: ?string, location?: ?string, summary?: ?string, is_visible: bool, experiences: list<array{role: string, company: string, start: string, end?: ?string, location?: ?string, description?: ?string}>, education: list<array{school: string, degree: string, field?: ?string, start: string, end?: ?string}>, certifications: list<array{name: string, issuer: string, issued_on?: ?string, expires_on?: ?string, credential_url?: ?string}>, skills: list<array{name: string, level: string}>}
+ * @phpstan-type ProfileData array{name: string, headline?: ?string, phone?: ?string, location?: ?string, summary?: ?string, cover_letter?: ?string, availability?: ?string, pathway?: ?string, is_visible: bool, experiences: list<array{role: string, company: string, start: string, end?: ?string, location?: ?string, description?: ?string}>, education: list<array{school: string, degree: string, field?: ?string, start: string, end?: ?string}>, certifications: list<array{name: string, issuer: string, issued_on?: ?string, expires_on?: ?string, credential_url?: ?string}>, skills: list<array{name: string, level: string}>}
  */
 class UpdateApplicantProfileRequest extends FormRequest
 {
@@ -38,6 +40,9 @@ class UpdateApplicantProfileRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:60'],
             'location' => ['nullable', 'string', 'max:160'],
             'summary' => ['nullable', 'string', 'max:5000'],
+            'cover_letter' => ['nullable', 'string', 'max:5000'],
+            'availability' => ['nullable', Rule::enum(Availability::class)],
+            'pathway' => ['nullable', Rule::enum(Pathway::class)],
             'is_visible' => ['required', 'boolean'],
 
             'experiences' => ['present', 'array', 'list', 'max:30'],

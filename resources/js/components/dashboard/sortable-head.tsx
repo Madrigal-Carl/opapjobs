@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { TableHead } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import type { SortDirection } from '@/data/selectors';
+import type { SortDirection } from '@/types/sort';
 
 type SortableHeadProps<TField extends string> = {
     field: TField;

@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Actions\Applicant\ChangeApplicantStatusAction;
 use App\Actions\Applicant\ListApplicantsAction;
 use App\Actions\Applicant\SetSavedApplicantAction;
 use App\Actions\Applicant\ShowApplicantPhotoAction;
 use App\Actions\Applicant\ShowApplicantProfileAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\ApplicantIndexRequest;
+use App\Http\Requests\Dashboard\ChangeApplicantStatusRequest;
 use App\Http\Resources\ApplicantRowResource;
 use App\Http\Resources\Site\ApplicantProfileResource;
 use App\Support\ApplicantIndexFilters;
+use App\Support\Toast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -66,6 +69,15 @@ class ApplicantController extends Controller
             'listQuery' => $filters->toQuery(),
             'isSaved' => $shown['saved'],
         ]);
+    }
+
+    public function status(ChangeApplicantStatusRequest $request, int $applicant, ChangeApplicantStatusAction $action): RedirectResponse
+    {
+        $status = (string) $request->validated('status');
+        $action->execute($request->user(), $applicant, $status, $request->ip() ?? '0.0.0.0');
+        Toast::success($status === 'suspended' ? __('Applicant suspended.') : __('Applicant can sign in again.'));
+
+        return back();
     }
 
     public function photo(int $applicant, ShowApplicantPhotoAction $action): StreamedResponse

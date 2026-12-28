@@ -3,6 +3,7 @@ import { Check, ChevronLeft, Info, ShieldCheck } from 'lucide-react';
 import { JobDetailPanel } from '@/components/applicant/job-detail-panel';
 import { JobListingCard } from '@/components/site/job-listing-card';
 import { ApplicantScope } from '@/components/applicant/applicant-scope';
+import { ReportJobButton } from '@/components/applicant/report-job-button';
 import { JobNotFound } from '@/components/applicant/job-not-found';
 import { ListedBy } from '@/components/applicant/listed-by';
 import { useApplications } from '@/contexts/applications-context';
@@ -64,16 +65,7 @@ function JobShowContent({
 
     return (
         <>
-            <Head>
-                <title>{`${job.title} — ${job.agency} | OPAP Jobs Abroad`}</title>
-                <meta
-                    name="description"
-                    content={`${job.title} with ${job.agency} in ${job.location}. ${job.salary}.`.slice(
-                        0,
-                        180,
-                    )}
-                />
-            </Head>
+            <Head title={`${job.title}, ${job.location}`} />
 
             <section className="job-detail-page-section">
                 <div className="mx-auto flex max-w-[1104px] flex-col gap-6 px-[clamp(16px,4vw,32px)]">
@@ -83,7 +75,7 @@ function JobShowContent({
                         data-testid="link-job-back"
                     >
                         <ChevronLeft size={16} aria-hidden="true" /> Back to
-                        verified jobs
+                        jobs
                     </a>
 
                     <JobDetailPanel
@@ -155,13 +147,15 @@ function JobShowContent({
                                             hiring company is not named here —
                                             you apply and are placed through{' '}
                                             <strong>{job.agency}</strong>, the
-                                            accredited agency that posted it.
+                                            agency that posted it.
                                         </span>
                                     </p>
                                 )}
                             </>
                         }
                     />
+
+                    <ReportJobButton jobId={job.id} jobTitle={job.title} />
                 </div>
             </section>
 
@@ -220,7 +214,7 @@ function RelatedSection({
                         <h2 id={id}>{title}</h2>
                     </div>
                     <span className="job-related-count">
-                        {jobs.length} more verified role
+                        {jobs.length} more role
                         {jobs.length === 1 ? '' : 's'}
                     </span>
                 </div>

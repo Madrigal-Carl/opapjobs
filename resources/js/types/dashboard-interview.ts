@@ -21,6 +21,15 @@ export const INTERVIEW_MODE_LABELS: Record<InterviewModeValue, string> = {
     phone: 'Phone',
 };
 
+export type InterviewReplyValue = 'confirmed' | 'declined' | 'move_requested';
+
+/** The applicant's answer, as staff read it. */
+export const INTERVIEW_REPLY_LABELS: Record<InterviewReplyValue, string> = {
+    confirmed: 'Applicant confirmed',
+    declined: 'Applicant can’t attend',
+    move_requested: 'Applicant asked to move it',
+};
+
 /** One booked slot, as sent by ApplicationInterviewResource. */
 export type DashboardInterview = {
     id: number;
@@ -37,6 +46,8 @@ export type DashboardInterview = {
     notes: string | null;
     cancellation_reason: string | null;
     status: InterviewStatusValue;
+    applicant_reply: InterviewReplyValue | null;
+    applicant_reply_note: string | null;
     can_update: boolean;
 };
 

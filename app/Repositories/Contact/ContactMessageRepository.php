@@ -17,7 +17,7 @@ class ContactMessageRepository
     /** @return LengthAwarePaginator<int, ContactMessage> */
     public function paginate(ContactMessageIndexFilters $filters): LengthAwarePaginator
     {
-        $query = ContactMessage::query();
+        $query = ContactMessage::query()->with('jobPost:id,job_title');
 
         if ($filters->status !== 'all') {
             $query->where('status', $filters->status);

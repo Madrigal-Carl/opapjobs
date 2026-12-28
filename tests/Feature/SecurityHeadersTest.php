@@ -44,7 +44,7 @@ test('the Vite dev server is allowed by scheme, since CSP cannot name an IPv6 ho
     $policy = (string) $this->get(route('home'))->headers->get('Content-Security-Policy');
 
     expect($policy)->not->toContain('[::1]')
-        ->toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com http:")
+        ->toContain("style-src 'self' 'unsafe-inline' http:")
         ->toContain("connect-src 'self' http: ws:");
 
     unlink($hotFile);
@@ -69,4 +69,13 @@ test('error pages keep the CSP when debug is off', function () {
         ->assertHeader('X-Frame-Options', 'DENY');
 
     expect($this->get('/_security-headers-crash')->headers->get('Content-Security-Policy'))->toContain("frame-ancestors 'none'");
+});
+
+test('the bell can reach Reverb on another host and port', function () {
+    config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.options' => [
+        'host' => 'ws.example.test', 'port' => 8443, 'scheme' => 'https', 'useTLS' => true,
+    ]]);
+
+    expect((string) $this->get(route('home'))->headers->get('Content-Security-Policy'))
+        ->toContain("connect-src 'self' wss://ws.example.test:8443");
 });

@@ -1,7 +1,9 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
+    CalendarClock,
     Camera,
     CircleCheck,
+    Compass,
     FileText,
     Lock,
     Mail,
@@ -38,6 +40,7 @@ import {
 } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { useApplicantProfile } from '@/contexts/applicant-profile-context';
+import { AVAILABILITY_LABELS } from '@/data/system/types';
 import { newEntryId, profileCompleteness } from '@/data/applicant-profile';
 import { getNameInitials } from '@/lib/name-initials';
 import { applications } from '@/routes';
@@ -141,6 +144,7 @@ function ProfileEditorBody() {
                             <CertificationCard />
                             <SkillsCard />
                             <DocumentsCard />
+                            <CoverLetterCard />
                         </div>
 
                         <aside className="profile-rail">
@@ -334,6 +338,20 @@ function ProfileHero({
         { icon: MapPin, value: profile.location, label: 'Location' },
         { icon: Phone, value: profile.phone, label: 'Phone' },
         { icon: Mail, value: profile.email, label: 'Email' },
+        {
+            icon: CalendarClock,
+            value: profile.availability
+                ? `Can start: ${AVAILABILITY_LABELS[profile.availability].toLowerCase()}`
+                : '',
+            label: 'Availability',
+        },
+        {
+            icon: Compass,
+            value: { landbased: 'Landbased', seabased: 'Seabased', '': '' }[
+                profile.pathway
+            ],
+            label: 'Work wanted',
+        },
     ];
 
     return (
@@ -426,7 +444,7 @@ function ProfileHero({
                             <span className="flex-1">
                                 <b className="text-[#102A43]">
                                     {profile.visibleToEmployers
-                                        ? 'Visible to accredited agencies.'
+                                        ? 'Visible to agencies.'
                                         : 'Hidden from agencies.'}
                                 </b>{' '}
                                 Agencies you apply to can read this profile.
@@ -571,7 +589,7 @@ function Section({
     onDrop,
     dragging,
 }: {
-    id: SectionId;
+    id: SectionId | 'cover-letter';
     title: string;
     lede?: string;
     action?: ReactNode;
@@ -652,15 +670,17 @@ function DetailsForm({
         headline: profile.headline,
         phone: profile.phone,
         location: profile.location,
+        availability: profile.availability,
+        pathway: profile.pathway,
     });
 
     const setField = (field: keyof typeof draft) => (value: string) =>
-        setDraft((current) => ({ ...current, [field]: value }));
+        setDraft((current) => ({ ...current, [field]: value as never }));
 
     return (
         <FormShell
             title="Edit details"
-            description="Name, headline and contact."
+            description="Name, contact and the work you want."
             onSave={() => {
                 replace({ ...profile, ...draft });
                 onDone();
@@ -716,6 +736,23 @@ function DetailsForm({
                 testId="input-profile-location"
             />
             <PhoneCodeField value={draft.phone} onChange={setField('phone')} />
+            <SelectField
+                label="When can you start?"
+                value={draft.availability}
+                options={Object.entries(AVAILABILITY_LABELS)}
+                onChange={setField('availability')}
+                testId="select-profile-availability"
+            />
+            <SelectField
+                label="Work you want"
+                value={draft.pathway}
+                options={[
+                    ['landbased', 'Landbased'],
+                    ['seabased', 'Seabased'],
+                ]}
+                onChange={setField('pathway')}
+                testId="select-profile-pathway"
+            />
             <div className="field">
                 <span className="field-label">Email</span>
                 <span className="flex min-h-[52px] items-center rounded-lg bg-[#F3F5F6] px-4 [overflow-wrap:anywhere] text-[#5D7180]">
@@ -724,6 +761,43 @@ function DetailsForm({
                 <p className="field-hint">Change it in Account settings.</p>
             </div>
         </FormShell>
+    );
+}
+
+/** One-of-a-few choice in the Edit details drawer; may be left unset. */
+function SelectField({
+    label,
+    value,
+    options,
+    onChange,
+    testId,
+}: {
+    label: string;
+    value: string;
+    options: [string, string][];
+    onChange: (value: string) => void;
+    testId: string;
+}) {
+    return (
+        <div className="field">
+            <label className="field-label" htmlFor={testId}>
+                {label}
+            </label>
+            <select
+                id={testId}
+                className="field-control"
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                data-testid={testId}
+            >
+                <option value="">Not set</option>
+                {options.map(([option, text]) => (
+                    <option key={option} value={option}>
+                        {text}
+                    </option>
+                ))}
+            </select>
+        </div>
     );
 }
 
@@ -803,12 +877,12 @@ function SummaryCard() {
                     <div className="field">
                         <label
                             className="field-label"
-                            htmlFor="profile-summary"
+                            htmlFor="profile-summary-text"
                         >
                             Personal summary
                         </label>
                         <Textarea
-                            id="profile-summary"
+                            id="profile-summary-text"
                             className="field-control"
                             rows={10}
                             maxLength={SUMMARY_MAX_LENGTH}
@@ -838,6 +912,79 @@ function SummaryCard() {
             )}
             {hasSummary && (
                 <p className="profile-summary">{profile.summary.trim()}</p>
+            )}
+        </Section>
+    );
+}
+
+/** Mirrors the `cover_letter` rule in `UpdateApplicantProfileRequest`. */
+const COVER_LETTER_MAX_LENGTH = 5000;
+
+/** Only the applicant sees this card; each application sends its own copy. */
+function CoverLetterCard() {
+    const { profile, replace } = useApplicantProfile();
+    const [draft, setDraft] = useState<string | null>(null);
+    const hasLetter = profile.coverLetter.trim().length > 0;
+
+    return (
+        <Section
+            id="cover-letter"
+            title="Default cover letter"
+            lede="Each new application starts with this letter. You can change it before you send."
+            action={
+                <button
+                    type="button"
+                    className="profile-text-button"
+                    onClick={() => setDraft(profile.coverLetter)}
+                    data-testid="button-edit-cover-letter"
+                >
+                    {hasLetter ? 'Edit' : 'Add letter'}
+                </button>
+            }
+            isEmpty={!hasLetter}
+            empty={<p>Write it once, then adjust it for each job.</p>}
+        >
+            {draft !== null && (
+                <FormShell
+                    title="Default cover letter"
+                    description="Only you see this until you apply."
+                    onSave={() => {
+                        replace({ ...profile, coverLetter: draft });
+                        setDraft(null);
+                    }}
+                    onCancel={() => setDraft(null)}
+                >
+                    <div className="field">
+                        <label
+                            className="field-label"
+                            htmlFor="profile-cover-letter-text"
+                        >
+                            Cover letter
+                        </label>
+                        <Textarea
+                            id="profile-cover-letter-text"
+                            className="field-control"
+                            rows={14}
+                            maxLength={COVER_LETTER_MAX_LENGTH}
+                            value={draft}
+                            placeholder="Why you are a good fit for the job."
+                            aria-describedby="profile-cover-letter-hint"
+                            onChange={(event) => setDraft(event.target.value)}
+                            data-testid="input-profile-cover-letter"
+                        />
+                        <p
+                            className="field-hint text-right"
+                            id="profile-cover-letter-hint"
+                        >
+                            {draft.length} / {COVER_LETTER_MAX_LENGTH}
+                        </p>
+                    </div>
+                </FormShell>
+            )}
+            {hasLetter && (
+                <p className="profile-summary whitespace-pre-line">
+                    {profile.coverLetter.trim()}
+                </p>
             )}
         </Section>
     );

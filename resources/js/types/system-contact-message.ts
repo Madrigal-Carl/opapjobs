@@ -9,6 +9,8 @@ export type SystemContactMessageRow = {
     is_applicant: boolean;
     /** Sent about an agency or employer listing. */
     is_listing_report: boolean;
+    /** The reported job post, when sent from its page. */
+    job: { id: number; title: string } | null;
     status: 'new' | 'open' | 'resolved';
     created_at: string;
 };

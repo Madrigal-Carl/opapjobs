@@ -9,7 +9,7 @@ Follow these steps in order to run the project on a new computer. It runs on Doc
 - [Part 5: Run the tests and code checks](#part-5-run-the-tests-and-code-checks)
 - [Other useful commands](#other-useful-commands)
 - [Troubleshooting](#troubleshooting)
-- [Staging and production gaps](#staging-and-production-gaps)
+- [Going live](#going-live)
 
 ## Part 1: Install the tools
 
@@ -400,12 +400,52 @@ Then open the app at your new address, such as <http://localhost:8088>.
 | `535 Username and Password not accepted` from Gmail           | Use an [App Password](#part-4-send-real-email-optional), not your normal password.                                                    |
 | New staff never receive their email                           | Start the [queue worker](#part-4-send-real-email-optional).                                                                           |
 
-## Staging and production gaps
+## Going live
 
-This setup is for development only: Sail runs `php artisan serve` with no TLS, and its database password is public. Before a real deployment, these are still open:
+The Sail setup above is for development only. For a real server, start from the files in `deploy/`. They assume Ubuntu, the code in `/var/www/opapjobs`, PHP 8.5 (with `pgsql`, `zip` and `pcntl`), PostgreSQL, nginx and Supervisor.
 
-- **No superadmin outside `local`.** Only the demo seeder creates one, and there's no agreed way to create the first one yet.
-- **No production container or deployment config.**
-- **No supervised queue worker.** Without one, staff account emails never go out.
-- **No production email provider.** A personal Gmail account has low sending limits.
-- **No backups** for PostgreSQL or `storage/app/private`, where applicant documents are stored.
+1. Copy `deploy/env.production.example` to `.env` and fill in every empty value.
+2. In `php.ini`, set `upload_max_filesize = 12M` and `post_max_size = 64M`.
+3. Install and build:
+
+    ```bash
+    composer install --no-dev --optimize-autoloader
+    php artisan key:generate
+    npm ci && npm run build
+    php artisan migrate --force
+    php artisan db:seed --class=RolesAndPermissionsSeeder --force
+    php artisan db:seed --class=JobCategorySeeder --force
+    php artisan storage:link
+    php artisan optimize
+    chown -R www-data:www-data storage bootstrap/cache
+    chown root:www-data .env && chmod 640 .env
+    ```
+
+4. Create the first superadmin. It asks for a password: `php artisan opap:create-superadmin "Full Name" name@example.com`
+5. Install `deploy/nginx.conf`, `deploy/supervisor.conf` and `deploy/crontab`. Each file says where it goes.
+6. For backups, make `/var/backups/opapjobs` owned by `www-data` and put the database password in that user's `~/.pgpass`. Copy the folder to another machine every day: a backup on the same server doesn't help if the server is lost.
+7. Test a restore before launch, into a spare database:
+
+    ```bash
+    sudo -u postgres createdb --owner=opapjobs opapjobs_restore
+    pg_restore --no-owner --host=127.0.0.1 --username=opapjobs --dbname=opapjobs_restore database.dump
+    ```
+
+    `files.tar.gz` unpacks into `storage/`.
+
+For each update:
+
+```bash
+php artisan optimize:clear
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize
+chown -R www-data:www-data storage bootstrap/cache
+php artisan queue:restart
+php artisan reverb:restart
+```
+
+Never run `key:generate` again: it signs everyone out and makes encrypted data, such as two-factor secrets, unreadable.
+
+Superadmins and agency admins must turn on two-factor sign-in before they can use the dashboard. It's off in `local`; set `REQUIRE_STAFF_TWO_FACTOR=true` to try it.

@@ -20,6 +20,11 @@ class SendRemindersAction
         return $this->reminders->postsClosingSoon();
     }
 
+    public function licencesExpiring(): int
+    {
+        return $this->reminders->licencesExpiring();
+    }
+
     public function unverifiedLicences(): int
     {
         return $this->reminders->unverifiedLicences();

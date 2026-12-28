@@ -12,7 +12,7 @@ abstract class SystemAgencyFormRequest extends FormRequest
 {
     /** The columns this form writes, in table order (audit rows list changes in this order). */
     public const COLUMNS = [
-        'agency_name', 'slug', 'pathway', 'dmw_license_number', 'agency_size', 'headquarters_city', 'about',
+        'agency_name', 'slug', 'pathway', 'dmw_license_number', 'licence_expires_on', 'agency_size', 'headquarters_city', 'about',
         'year_established', 'public_phone', 'public_email', 'public_address', 'facebook_url', 'instagram_url',
         'x_url', 'website_url', 'agency_user_limit',
     ];
@@ -30,6 +30,7 @@ abstract class SystemAgencyFormRequest extends FormRequest
             'slug' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('agencies', 'slug')->ignore($ignore)],
             'pathway' => ['required', Rule::enum(Pathway::class)],
             'dmw_license_number' => ['required', 'string', 'max:60', Rule::unique('agencies', 'dmw_license_number')->ignore($ignore)],
+            'licence_expires_on' => ['nullable', 'date_format:Y-m-d'],
             'headquarters_city' => ['required', 'string', 'max:120'],
             'year_established' => ['nullable', 'integer', 'min:1900', 'max:'.now()->year],
             'agency_size' => ['nullable', 'string', 'max:60'],

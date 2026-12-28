@@ -39,9 +39,12 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int|null $created_by_user_id
  * @property Carbon|null $suspended_at
  * @property Carbon|null $last_login_at
+ * @property Carbon|null $terms_accepted_at
+ * @property string|null $terms_version
+ * @property bool $jobs_for_you_email
  * @property Carbon|null $deleted_at
  */
-#[Fillable(['name', 'email', 'password', 'agency_id', 'created_by_user_id', 'suspended_at', 'last_login_at'])]
+#[Fillable(['name', 'email', 'password', 'agency_id', 'created_by_user_id', 'suspended_at', 'last_login_at', 'terms_accepted_at', 'terms_version'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -61,6 +64,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_confirmed_at' => 'datetime',
             'suspended_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
             'jobs_for_you_email' => 'boolean',
         ];
     }

@@ -19,6 +19,7 @@ class ContactMessageController extends Controller
             $request->validated('name'),
             $request->validated('email'),
             $request->validated('message'),
+            $request->validated('job_post_id') === null ? null : $request->integer('job_post_id'),
         );
 
         Toast::success(__('Message sent. We reply by email.'));

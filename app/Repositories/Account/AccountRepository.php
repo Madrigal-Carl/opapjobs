@@ -132,6 +132,11 @@ class AccountRepository
             ->findOrFail($userId);
     }
 
+    public function findApplicantForUpdate(int $userId): User
+    {
+        return User::query()->role(Role::Applicant->value)->lockForUpdate()->findOrFail($userId);
+    }
+
     public function emailExists(string $email, ?int $excludeUserId = null): bool
     {
         return User::withTrashed()

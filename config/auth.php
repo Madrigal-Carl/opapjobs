@@ -112,6 +112,9 @@ return [
     |
     */
 
+    // Superadmins and agency admins must turn on two-factor sign-in to use the dashboard.
+    'require_staff_two_factor' => env('REQUIRE_STAFF_TWO_FACTOR', ! in_array(env('APP_ENV'), ['local', 'testing'], true)),
+
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];

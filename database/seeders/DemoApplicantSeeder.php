@@ -24,7 +24,7 @@ class DemoApplicantSeeder extends Seeder
         }
 
         DB::transaction(function (): void {
-            $today = CarbonImmutable::now(config('app.timezone'))->startOfDay();
+            $today = CarbonImmutable::now(config('app.local_timezone'))->startOfDay();
             $password = Hash::make('password');
             $locations = ['Quezon City', 'Cebu City', 'Iloilo City', 'Davao City', 'Batangas City', 'Bacolod', 'Manila', 'Pasig'];
             $availabilities = ['immediately', 'within_2_weeks', 'within_1_month', 'more_than_1_month'];

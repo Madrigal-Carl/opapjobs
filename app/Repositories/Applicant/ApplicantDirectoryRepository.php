@@ -133,7 +133,7 @@ class ApplicantDirectoryRepository
         if ($sort !== 'name') {
             // Most time worked first: finished months plus the running stretch up to this month.
             $query->orderByDesc(ApplicantProfile::query()
-                ->selectRaw('experience_months + (case when experience_open_from is null then 0 else ? - experience_open_from end)', [ExperienceSpan::monthIndex(now())])
+                ->selectRaw('experience_months + (case when experience_open_from is null then 0 else ? - experience_open_from end)', [ExperienceSpan::monthIndex(now(config('app.local_timezone')))])
                 ->whereColumn('applicant_profiles.user_id', 'users.id'));
         }
 
@@ -147,7 +147,12 @@ class ApplicantDirectoryRepository
      */
     private function filtered(ApplicantIndexFilters $filters): Builder
     {
-        $query = $this->visible();
+        $query = match ($filters->status) {
+            'suspended' => $this->applicants()->whereNotNull('users.suspended_at'),
+            'hidden' => $this->applicants()->whereNull('users.suspended_at')
+                ->whereDoesntHave('applicantProfile', fn (Builder $profile) => $profile->where('is_visible_to_agencies', true)),
+            default => $this->visible(),
+        };
 
         if ($filters->q !== null) {
             $pattern = $this->likePattern($filters->q);
@@ -169,10 +174,14 @@ class ApplicantDirectoryRepository
     /** @return Builder<User> */
     private function visible(): Builder
     {
-        return User::query()
-            ->role(Role::Applicant->value)
-            ->whereNull('users.deleted_at')
+        return $this->applicants()
             ->whereNull('users.suspended_at')
             ->whereHas('applicantProfile', fn (Builder $profile) => $profile->where('is_visible_to_agencies', true));
+    }
+
+    /** @return Builder<User> */
+    private function applicants(): Builder
+    {
+        return User::query()->role(Role::Applicant->value);
     }
 }

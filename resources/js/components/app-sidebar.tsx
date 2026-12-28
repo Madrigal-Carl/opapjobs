@@ -4,6 +4,7 @@ import {
     Building2,
     CalendarClock,
     ClipboardList,
+    Factory,
     FileCog,
     FileText,
     Globe,
@@ -29,6 +30,7 @@ import {
     agencyProfile,
     applications,
     applicants,
+    employers,
     jobs,
     overview,
     schedule,
@@ -52,6 +54,12 @@ const allNavItems: NavItem[] = [
         href: jobs(),
         icon: BriefcaseBusiness,
         permissions: ['view jobs'],
+    },
+    {
+        title: 'Employers',
+        href: employers(),
+        icon: Factory,
+        permissions: ['managejob'],
     },
     {
         title: 'Applications',
@@ -223,10 +231,18 @@ export function AppSidebar() {
               'Job posts',
               'Schedule',
               'Applicants',
+              'Employers',
               'Accounts',
               'Agency profile',
           ]
-        : ['Overview', 'Applications', 'Schedule', 'Job posts', 'Applicants'];
+        : [
+              'Overview',
+              'Applications',
+              'Schedule',
+              'Job posts',
+              'Applicants',
+              'Employers',
+          ];
     // Items missing from the order list go last, never first.
     const navRank = (title: string) =>
         navOrder.includes(title) ? navOrder.indexOf(title) : navOrder.length;

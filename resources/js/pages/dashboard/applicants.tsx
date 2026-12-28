@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Bookmark,
     CalendarCheck,
@@ -7,10 +7,12 @@ import {
     SearchX,
     ShieldCheck,
     Star,
+    UserCheck,
     UserSearch,
+    UserX,
     Users,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
     DataTable,
     DataTableField,
@@ -25,6 +27,7 @@ import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
+import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { AVAILABILITY_LABELS, type Availability } from '@/data/system/types';
 import { useServerTable } from '@/hooks/use-server-table';
 import { formatMonths } from '@/lib/format';
@@ -32,6 +35,7 @@ import { setApplicantSaved } from '@/lib/saved-applicants';
 import { cn } from '@/lib/utils';
 import { applicants } from '@/routes/dashboard';
 import { applicants as systemApplicants } from '@/routes/dashboard/system';
+import { status as applicantStatus } from '@/routes/dashboard/system/applicants';
 import { show as applicantShow } from '@/routes/dashboard/applicants';
 import type { Paginated } from '@/types/pagination';
 
@@ -54,12 +58,15 @@ type Filters = {
     q: string | null;
     availability: string | null;
     sort: SortValue;
+    /** Superadmin only: profiles agencies can't see. */
+    status: 'hidden' | 'suspended' | null;
 };
 
 const DEFAULT_FILTERS: Filters = {
     q: null,
     availability: null,
     sort: 'experience',
+    status: null,
 };
 const TABLE_PROPS = ['applicants', 'filters'];
 
@@ -160,15 +167,17 @@ export default function DashboardApplicants({
 }) {
     const { auth } = usePage().props;
     // A superadmin works from the console's list, not the Agency one.
-    const listRoute = auth.permissions.includes('view system overview')
-        ? systemApplicants
-        : applicants;
+    const isConsoleUser = auth.permissions.includes('view system overview');
+    const listRoute = isConsoleUser ? systemApplicants : applicants;
+    const [changing, setChanging] = useState<ApplicantRow | null>(null);
+    const [saving, setSaving] = useState(false);
     // Stable identity: the table re-syncs whenever this object changes.
     const serverFilters = useMemo<Filters>(
         () => ({
             q: filters.q ?? null,
             availability: filters.availability ?? null,
             sort: filters.sort ?? 'experience',
+            status: filters.status ?? null,
         }),
         [filters],
     );
@@ -193,7 +202,21 @@ export default function DashboardApplicants({
 
     const isFiltered =
         Boolean((table.values.q ?? '').trim()) ||
-        table.values.availability !== null;
+        table.values.availability !== null ||
+        table.values.status !== null;
+    const isSuspendedList = serverFilters.status === 'suspended';
+
+    const changeStatus = (applicant: ApplicantRow) =>
+        router.patch(
+            applicantStatus(applicant.id).url,
+            { status: isSuspendedList ? 'active' : 'suspended' },
+            {
+                preserveScroll: true,
+                onStart: () => setSaving(true),
+                onSuccess: () => setChanging(null),
+                onFinish: () => setSaving(false),
+            },
+        );
 
     return (
         <>
@@ -209,7 +232,7 @@ export default function DashboardApplicants({
                                 className="size-3"
                                 aria-hidden="true"
                             />
-                            Verified profiles
+                            Shared profiles
                         </span>
                     }
                 />
@@ -273,45 +296,77 @@ export default function DashboardApplicants({
 
                         return (
                             <div className="flex gap-2">
-                                <Link
-                                    href={applicantShow(applicant.id, {
-                                        query: listQuery,
-                                    })}
-                                    aria-label={`View ${applicant.name}'s profile`}
-                                    title="View profile"
-                                    data-testid={`button-view-applicant-${applicant.id}`}
-                                    className={rowIconButtonClasses}
-                                >
-                                    <Eye
-                                        className="size-[18px]"
-                                        strokeWidth={2}
-                                        aria-hidden="true"
-                                    />
-                                </Link>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setApplicantSaved(applicant, !isSaved, [
-                                            'applicants',
-                                            'kpis',
-                                        ])
-                                    }
-                                    aria-pressed={isSaved}
-                                    aria-label={`${isSaved ? 'Unsave' : 'Save'} ${applicant.name}`}
-                                    title={isSaved ? 'Unsave' : 'Save'}
-                                    data-testid={`button-save-applicant-${applicant.id}`}
-                                    className={rowIconButtonClasses}
-                                >
-                                    <Bookmark
-                                        className={cn(
-                                            'size-[18px]',
-                                            isSaved &&
-                                                'fill-[#379F9A] text-[#379F9A]',
+                                {/* Hidden and suspended profiles have no page to open. */}
+                                {serverFilters.status === null && (
+                                    <>
+                                        <Link
+                                            href={applicantShow(applicant.id, {
+                                                query: listQuery,
+                                            })}
+                                            aria-label={`View ${applicant.name}'s profile`}
+                                            title="View profile"
+                                            data-testid={`button-view-applicant-${applicant.id}`}
+                                            className={rowIconButtonClasses}
+                                        >
+                                            <Eye
+                                                className="size-[18px]"
+                                                strokeWidth={2}
+                                                aria-hidden="true"
+                                            />
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setApplicantSaved(
+                                                    applicant,
+                                                    !isSaved,
+                                                    ['applicants', 'kpis'],
+                                                )
+                                            }
+                                            aria-pressed={isSaved}
+                                            aria-label={`${isSaved ? 'Unsave' : 'Save'} ${applicant.name}`}
+                                            title={isSaved ? 'Unsave' : 'Save'}
+                                            data-testid={`button-save-applicant-${applicant.id}`}
+                                            className={rowIconButtonClasses}
+                                        >
+                                            <Bookmark
+                                                className={cn(
+                                                    'size-[18px]',
+                                                    isSaved &&
+                                                        'fill-[#379F9A] text-[#379F9A]',
+                                                )}
+                                                strokeWidth={2}
+                                                aria-hidden="true"
+                                            />
+                                        </button>
+                                    </>
+                                )}
+                                {isConsoleUser && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setChanging(applicant)}
+                                        aria-label={`${isSuspendedList ? 'Restore' : 'Suspend'} ${applicant.name}`}
+                                        title={
+                                            isSuspendedList
+                                                ? 'Restore'
+                                                : 'Suspend'
+                                        }
+                                        data-testid={`button-status-applicant-${applicant.id}`}
+                                        className={rowIconButtonClasses}
+                                    >
+                                        {isSuspendedList ? (
+                                            <UserCheck
+                                                className="size-[18px]"
+                                                aria-hidden="true"
+                                            />
+                                        ) : (
+                                            <UserX
+                                                className="size-[18px]"
+                                                aria-hidden="true"
+                                            />
                                         )}
-                                        strokeWidth={2}
-                                        aria-hidden="true"
-                                    />
-                                </button>
+                                    </button>
+                                )}
                             </div>
                         );
                     }}
@@ -382,6 +437,37 @@ export default function DashboardApplicants({
                                     ]}
                                 />
                             </DataTableField>
+                            {isConsoleUser && (
+                                <DataTableField label="Show">
+                                    <DataTableSelect
+                                        value={table.values.status ?? 'visible'}
+                                        onValueChange={(value) =>
+                                            table.setFilter(
+                                                'status',
+                                                value === 'visible'
+                                                    ? null
+                                                    : (value as Filters['status']),
+                                            )
+                                        }
+                                        ariaLabel="Show applicants by account status"
+                                        options={[
+                                            {
+                                                value: 'visible',
+                                                label: 'Visible to agencies',
+                                            },
+                                            {
+                                                value: 'hidden',
+                                                label: 'Hidden by applicant',
+                                            },
+                                            {
+                                                value: 'suspended',
+                                                label: 'Suspended',
+                                            },
+                                        ]}
+                                        data-testid="select-applicant-status"
+                                    />
+                                </DataTableField>
+                            )}
                             <DataTableRefreshButton
                                 onClick={() => table.reset()}
                             />
@@ -409,6 +495,34 @@ export default function DashboardApplicants({
                     }}
                 />
             </DashboardPage>
+
+            {changing && (
+                <ConfirmDialog
+                    open
+                    onOpenChange={(open) => !open && setChanging(null)}
+                    title={
+                        isSuspendedList
+                            ? `Restore ${changing.name}?`
+                            : `Suspend ${changing.name}?`
+                    }
+                    description={changing.headline ?? 'Applicant account'}
+                    consequences={
+                        isSuspendedList
+                            ? ['They can sign in and apply again.']
+                            : [
+                                  'They are signed out and can’t sign in.',
+                                  'Agencies no longer find their profile.',
+                                  'Applications already sent stay with the agency.',
+                                  'You can restore them at any time.',
+                              ]
+                    }
+                    confirmLabel={isSuspendedList ? 'Restore' : 'Suspend'}
+                    pause={!isSuspendedList}
+                    busy={saving}
+                    onConfirm={() => changeStatus(changing)}
+                    data-testid="dialog-applicant-status"
+                />
+            )}
         </>
     );
 }

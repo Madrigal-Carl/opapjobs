@@ -22,7 +22,7 @@ class DemoJobPostSeeder extends Seeder
         }
 
         DB::transaction(function (): void {
-            $today = CarbonImmutable::now(config('app.timezone'))->startOfDay();
+            $today = CarbonImmutable::now(config('app.local_timezone'))->startOfDay();
             $languages = [];
             $agencies = Agency::whereIn('slug', DemoAgencySeeder::SLUGS)->orderBy('id')->get();
 

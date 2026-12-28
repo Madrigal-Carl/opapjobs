@@ -1,7 +1,8 @@
-import { Clock3, Linkedin, Mail, MapPin, Phone, Youtube } from 'lucide-react';
+import { Clock3, Mail, MapPin, Phone } from 'lucide-react';
 import { Brand } from '@/components/site/brand';
 import { CONTACT_DETAILS } from '@/data/contact';
-import { applications, contact } from '@/routes';
+import { accessibility, applications, contact, privacy, terms } from '@/routes';
+import { index as guidesIndex, show as guide } from '@/routes/guides';
 import { index as agenciesIndex } from '@/routes/agencies';
 import { index as jobsIndex } from '@/routes/jobs';
 
@@ -11,14 +12,20 @@ const linkColumns = [
         links: [
             { label: 'Find a job', href: jobsIndex.url() },
             { label: 'Agencies', href: agenciesIndex.url() },
-            { label: 'Resources', href: '/#resources' },
+            { label: 'Guides', href: guidesIndex.url() },
         ],
     },
     {
         heading: 'For jobseekers',
         links: [
-            { label: 'Applicant guide', href: '/#resources' },
-            { label: 'Know your rights', href: '/#resources' },
+            {
+                label: 'Spot a real offer',
+                href: guide.url('spot-a-real-job-offer'),
+            },
+            {
+                label: 'Know your rights',
+                href: guide.url('placement-fees-and-your-rights'),
+            },
             { label: 'My Jobs', href: applications.url() },
         ],
     },
@@ -26,10 +33,16 @@ const linkColumns = [
         heading: 'About OPAP',
         links: [
             { label: 'Why OPAP', href: '/#trust' },
-            { label: 'Accreditation', href: agenciesIndex.url() },
+
             { label: 'Contact us', href: contact.url() },
         ],
     },
+];
+
+const legalLinks = [
+    { label: 'Privacy', href: privacy.url() },
+    { label: 'Terms', href: terms.url() },
+    { label: 'Accessibility', href: accessibility.url() },
 ];
 
 const trustChips = [
@@ -55,7 +68,7 @@ export function SiteFooter() {
                             testId="link-footer-brand"
                         />
                         <p className="m-0 text-[#B7C6D2]">
-                            Verified work abroad for Filipino jobseekers.
+                            Work abroad for Filipino jobseekers.
                         </p>
                         <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-sm text-white">
                             <li className="flex items-center gap-2.5">
@@ -137,35 +150,17 @@ export function SiteFooter() {
                     ))}
                 </ul>
                 <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-[#2C4A66] pt-5 text-[13px] text-[#B7C6D2]">
-                    <span>© 2025 OPAP Jobs Abroad</span>
+                    <span>© {new Date().getFullYear()} OPAP Jobs Abroad</span>
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                        {['Privacy', 'Terms', 'Accessibility'].map((label) => (
+                        {legalLinks.map(({ label, href }) => (
                             <a
                                 key={label}
-                                href="/#top"
+                                href={href}
                                 className="inline-flex min-h-10 items-center hover:text-white"
                             >
                                 {label}
                             </a>
                         ))}
-                        <span className="ml-2 flex gap-1">
-                            <a
-                                href="/#top"
-                                aria-label="OPAP on LinkedIn"
-                                data-testid="link-social-linkedin"
-                                className="inline-flex size-11 items-center justify-center text-[#7FD0C9] hover:text-white"
-                            >
-                                <Linkedin size={18} aria-hidden="true" />
-                            </a>
-                            <a
-                                href="/#top"
-                                aria-label="OPAP on YouTube"
-                                data-testid="link-social-youtube"
-                                className="inline-flex size-11 items-center justify-center text-[#7FD0C9] hover:text-white"
-                            >
-                                <Youtube size={18} aria-hidden="true" />
-                            </a>
-                        </span>
                     </div>
                 </div>
             </div>

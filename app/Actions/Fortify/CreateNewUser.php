@@ -6,6 +6,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\Role;
 use App\Models\User;
+use App\Support\LegalDocuments;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
@@ -29,7 +30,8 @@ class CreateNewUser implements CreatesNewUsers
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
-        ])->validate();
+            'terms' => ['accepted'],
+        ], ['terms.accepted' => __('Agree to the Terms and the Privacy Policy to continue.')])->validate();
 
         // Every sign-up sends an email. Only real sign-ups count, so mistakes in the form don't use this up.
         $limiterKey = 'sign-up:'.request()->ip();
@@ -45,6 +47,8 @@ class CreateNewUser implements CreatesNewUsers
                 'name' => $input['name'],
                 'email' => $input['email'],
                 'password' => $input['password'],
+                'terms_accepted_at' => now(),
+                'terms_version' => LegalDocuments::VERSION,
             ]);
 
             $user->assignRole(Role::Applicant->value);

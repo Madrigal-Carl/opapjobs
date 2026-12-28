@@ -1,10 +1,11 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Globe, Mail, User } from 'lucide-react';
 import { useState } from 'react';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { PasswordField } from '@/components/ui/password-field';
-import { home, login } from '@/routes';
+import { home, login, privacy, terms } from '@/routes';
 import { store } from '@/routes/register';
 
 type Props = {
@@ -78,7 +79,7 @@ export default function Register({ passwordRules }: Props) {
                         </h1>
                         <p className="mt-3 text-sm leading-6 text-[var(--slate)]">
                             One account to save roles, track applications, and
-                            apply with a verified profile.
+                            apply with one profile.
                         </p>
                     </div>
 
@@ -193,10 +194,27 @@ export default function Register({ passwordRules }: Props) {
                                             data-testid="checkbox-signup-terms"
                                         />
                                         <span>
-                                            I agree to the Terms of Service and
-                                            Privacy Policy
+                                            I agree to the{' '}
+                                            <a
+                                                href={terms.url()}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="font-semibold text-[var(--teal)] underline"
+                                            >
+                                                Terms of Service
+                                            </a>{' '}
+                                            and{' '}
+                                            <a
+                                                href={privacy.url()}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="font-semibold text-[var(--teal)] underline"
+                                            >
+                                                Privacy Policy
+                                            </a>
                                         </span>
                                     </label>
+                                    <InputError message={errors.terms} />
                                 </div>
 
                                 <Button

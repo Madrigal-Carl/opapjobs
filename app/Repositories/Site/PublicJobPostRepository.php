@@ -107,6 +107,17 @@ class PublicJobPostRepository
             ->first();
     }
 
+    /**
+     * A sitemap file holds at most 50,000 links.
+     * shortcut: the newest 45,000 open jobs in one file; split it into several past that.
+     *
+     * @return Collection<int, JobPost>
+     */
+    public function forSitemap(): Collection
+    {
+        return $this->publicJobPosts()->latest('id')->limit(45000)->get(['id', 'updated_at']);
+    }
+
     /** @return Collection<int, JobPost> */
     public function activeForAgency(int $agencyId, int $limit, ?int $excludeId = null): Collection
     {

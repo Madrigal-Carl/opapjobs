@@ -1,13 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import {
-    BadgeCheck,
-    FileQuestion,
-    Landmark,
-    Mail,
-    MapPin,
-    Phone,
-    ShieldCheck,
-} from 'lucide-react';
+import { BadgeCheck, Mail, ShieldCheck } from 'lucide-react';
 
 /**
  * Who to contact, and about what.
@@ -37,7 +29,7 @@ export const CONTACT_DESKS: {
         email: 'verification@opapjobs.ph',
         phone: '+63 2 8123 4570',
         icon: ShieldCheck,
-        blurb: 'Accreditation documents, licence numbers, and listings that look wrong on this site. Include the URL so we can find the record.',
+        blurb: 'Licence numbers, and listings that look wrong on this site. Include the URL so we can find the record.',
     },
     {
         id: 'support',
@@ -60,7 +52,7 @@ export const CONTACT_FAQS: { id: string; question: string; answer: string }[] =
         {
             id: 'manpooling',
             question: 'Why does this job not name a company?',
-            answer: 'It is a manpooling vacancy. The hiring company has not authorised its name to be published, so the listing shows the destination country instead and you are placed through the DMW-accredited agency that posted it. You apply to the agency, not the employer.',
+            answer: 'It is a manpooling vacancy. The hiring company has not authorised its name to be published, so the listing shows the destination country instead and you are placed through the agency that posted it. You apply to the agency, not the employer.',
         },
         {
             id: 'fees',
@@ -80,12 +72,12 @@ export const CONTACT_FAQS: { id: string; question: string; answer: string }[] =
         {
             id: 'verification',
             question: 'How do I know an agency is real?',
-            answer: 'Every listing here comes from an agency that has supplied its accreditation. Open the agency profile from the job page to see its licence number, specialties, and the reviews applicants left. A listing that names no agency, or asks for money, is not one of ours.',
+            answer: 'Open the agency’s profile from the job page. It shows the licence number, whether OPAP has checked that licence, and the reviews applicants left. You can also check the number on dmw.gov.ph. A listing that names no agency, or asks for money, is not one of ours.',
         },
         {
             id: 'data',
             question: 'Who can see my resume?',
-            answer: 'Accredited agencies you apply to. Employers who are not a posting agency cannot browse it. You can turn agency visibility off on your resume page at any time.',
+            answer: 'Agencies on this site, while your profile is visible to them, and any agency you apply to. Employers who are not a posting agency cannot browse it. You can turn agency visibility off on your resume page at any time.',
         },
     ];
 
@@ -96,13 +88,4 @@ export const CONTACT_DETAILS = {
     hours: 'Monday to Friday, 9:00 AM – 5:00 PM PHT',
     email: 'hello@opapjobs.ph',
     phone: '+63 2 8123 4500',
-    emergency: '+63 917 555 0199',
 } as const;
-
-export const CONTACT_ICONS = {
-    address: MapPin,
-    email: Mail,
-    phone: Phone,
-    hours: Landmark,
-    faq: FileQuestion,
-} satisfies Record<string, LucideIcon>;

@@ -16,6 +16,7 @@ import {
     Pause,
     Pencil,
     Play,
+    ShieldX,
     Users,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -62,6 +63,7 @@ import {
     restore as restoreRoute,
     suspend as suspendRoute,
     edit as editRoute,
+    unverify as unverifyRoute,
     verify as verifyRoute,
 } from '@/routes/dashboard/system/agencies';
 import {
@@ -244,7 +246,8 @@ type PendingAction =
     | 'reactivate'
     | 'archive'
     | 'restore'
-    | 'replace-admin';
+    | 'replace-admin'
+    | 'unverify';
 
 function formatDate(value: string | null): string {
     if (value === null) {
@@ -256,6 +259,18 @@ function formatDate(value: string | null): string {
         month: 'short',
         day: 'numeric',
     });
+}
+
+/** A date with no time: read as UTC so no time zone can shift the day. */
+function formatDay(value: string | null): string {
+    return value === null
+        ? 'Not set'
+        : new Date(value).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+              timeZone: 'UTC',
+          });
 }
 
 function SectionTabs({
@@ -314,6 +329,9 @@ export default function SystemAgencyShow({
         : record.suspendedAt
           ? 'suspended'
           : 'active';
+    // Checked once, but the licence has run out since.
+    const licenceExpired =
+        record.verifiedAt !== null && !record.licenceVerified;
     const openPosts = posts.filter((post) => post.status === 'active');
     const weekAhead = new Date(Date.now() + 7 * 86_400_000)
         .toISOString()
@@ -324,10 +342,12 @@ export default function SystemAgencyShow({
     const checks = [
         {
             label: 'DMW licence verified',
-            ok: record.verifiedAt !== null,
-            note: record.verifiedAt
-                ? formatDate(record.verifiedAt)
-                : 'Needs a check',
+            ok: record.licenceVerified,
+            note: licenceExpired
+                ? 'Licence expired'
+                : record.verifiedAt
+                  ? formatDate(record.verifiedAt)
+                  : 'Needs a check',
         },
         {
             label: 'Agency admin assigned',
@@ -430,12 +450,14 @@ export default function SystemAgencyShow({
             reactivate: reactivateRoute,
             archive: archiveRoute,
             restore: restoreRoute,
+            unverify: unverifyRoute,
         };
         const pastTense = {
             suspend: 'suspended',
             reactivate: 'reactivated',
             archive: 'archived',
             restore: 'restored',
+            unverify: 'marked as not verified',
         };
 
         post(
@@ -460,6 +482,22 @@ export default function SystemAgencyShow({
                 confirmLabel: 'Replace admin',
                 destructive: false,
                 testId: 'confirm-agency-replace-admin',
+            };
+        }
+
+        if (pending === 'unverify') {
+            return {
+                title: 'Remove licence verification?',
+                description: `“${record.agencyName}” loses its DMW verified badge.`,
+                consequences: [
+                    'Applicants see “Licence not verified” on its page and jobs.',
+                    'It stays public. Suspend it to hide it.',
+                    'You can mark it verified again.',
+                ],
+                confirmLabel: 'Remove verification',
+                pause: true,
+                destructive: false,
+                testId: 'confirm-agency-unverify',
             };
         }
 
@@ -616,6 +654,19 @@ export default function SystemAgencyShow({
                                               },
                                           ]
                                         : [
+                                              ...(record.verifiedAt !== null
+                                                  ? [
+                                                        {
+                                                            label: 'Remove verification',
+                                                            icon: ShieldX,
+                                                            testId: 'menu-unverify-agency',
+                                                            onSelect: () =>
+                                                                setPending(
+                                                                    'unverify',
+                                                                ),
+                                                        },
+                                                    ]
+                                                  : []),
                                               ...(record.suspendedAt === null
                                                   ? [
                                                         {
@@ -652,6 +703,33 @@ export default function SystemAgencyShow({
                         </>
                     }
                 />
+
+                {licenceExpired && (
+                    <div
+                        role="status"
+                        className="flex flex-wrap items-center gap-3.5 rounded-[10px] border border-[#F4C7C3] bg-[#FEF3F2] px-[18px] py-3.5 text-[#7A271A]"
+                        data-testid="note-licence-expired"
+                    >
+                        <TriangleAlert
+                            className="size-5 shrink-0"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                        />
+                        <span className="flex-[1_1_300px] text-base">
+                            <b>
+                                Licence expired{' '}
+                                {formatDay(record.licenceExpiresOn)}.
+                            </b>{' '}
+                            The verified badge is off until you enter the
+                            renewed date.
+                        </span>
+                        <Button asChild variant="primary" size="lg">
+                            <Link href={editRoute(record.id)}>
+                                Update expiry date
+                            </Link>
+                        </Button>
+                    </div>
+                )}
 
                 {record.verifiedAt === null && (
                     <div
@@ -932,14 +1010,24 @@ export default function SystemAgencyShow({
                                             value: (
                                                 <>
                                                     {record.dmwLicenseNumber}{' '}
-                                                    {record.verifiedAt ===
-                                                        null && (
+                                                    {!record.licenceVerified && (
                                                         <span className="rounded-[5px] bg-[#FDF5E3] px-2 py-0.5 text-xs font-semibold text-[#A86A0C]">
-                                                            Not verified
+                                                            {licenceExpired
+                                                                ? 'Expired'
+                                                                : 'Not verified'}
                                                         </span>
                                                     )}
                                                 </>
                                             ),
+                                        },
+                                        {
+                                            label: 'Licence expires',
+                                            value: formatDay(
+                                                record.licenceExpiresOn,
+                                            ),
+                                            muted:
+                                                record.licenceExpiresOn ===
+                                                null,
                                         },
                                         {
                                             label: 'Pathway',

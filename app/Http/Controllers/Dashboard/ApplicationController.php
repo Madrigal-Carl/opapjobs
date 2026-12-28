@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Actions\Application\ExportApplicationsAction;
 use App\Actions\Application\ListApplicationsAction;
 use App\Actions\Application\ProceedApplicationAction;
 use App\Actions\Application\RejectApplicationAction;
@@ -17,6 +18,7 @@ use App\Http\Requests\Dashboard\RejectApplicationRequest;
 use App\Http\Requests\Dashboard\ScheduleInterviewRequest;
 use App\Http\Resources\ApplicationDetailResource;
 use App\Http\Resources\ApplicationRowResource;
+use App\Support\Csv;
 use App\Support\Toast;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,6 +55,32 @@ class ApplicationController extends Controller
             'kpis' => Inertia::defer(fn (): ?array => $this->list->execute($user, $filters, includeApplications: false, includeKpis: true)['kpis']),
             'canManageApplications' => $user->can(Permission::ManageApplications->value),
         ]);
+    }
+
+    /** The current list as a spreadsheet file, with the same search, stage and sort. */
+    public function export(ApplicationIndexRequest $request, ExportApplicationsAction $action): StreamedResponse
+    {
+        $applications = $action->execute($request->user(), $request->filters(), $request->ip() ?? '0.0.0.0');
+
+        return response()->streamDownload(function () use ($applications): void {
+            $file = fopen('php://output', 'w');
+            assert($file !== false);
+            // The byte order mark makes Excel read ñ and other accents correctly.
+            fwrite($file, "\xEF\xBB\xBF");
+            fputcsv($file, ['Applicant', 'Email', 'Phone', 'Location', 'Job title', 'Job order no.', 'Employer', 'Agency', 'Stage', 'Applied on'], escape: '');
+
+            foreach ($applications as $application) {
+                $post = $application->jobPost;
+                $profile = $application->applicant->applicantProfile;
+                fputcsv($file, array_map(Csv::cell(...), [
+                    $application->applicant->name, $application->applicant->email, $profile?->phone_number, $profile?->current_location,
+                    $post->job_title, $post->job_order_number, $post->employer?->employer_name, $post->agency->agency_name,
+                    $application->stage->label(), $application->submitted_at->setTimezone(config('app.local_timezone'))->format('Y-m-d H:i'),
+                ]), escape: '');
+            }
+
+            fclose($file);
+        }, 'applications-'.now(config('app.local_timezone'))->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function show(Request $request, int $application, ShowApplicationAction $action): Response

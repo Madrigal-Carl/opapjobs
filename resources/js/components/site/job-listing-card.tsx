@@ -1,10 +1,4 @@
-import {
-    ArrowRight,
-    BadgeCheck,
-    Bookmark,
-    Landmark,
-    MapPin,
-} from 'lucide-react';
+import { ArrowRight, Bookmark, Landmark, MapPin } from 'lucide-react';
 import { AppLogo } from '@/components/site/app-logo';
 import { CONFIDENTIAL_EMPLOYER_LABEL } from '@/lib/public-catalog';
 import { cn } from '@/lib/utils';
@@ -48,10 +42,7 @@ export function JobListingCard({
                                 ? 'Landbased'
                                 : 'Seabased'}
                         </span>
-                        <span className="job-verified">
-                            <BadgeCheck size={13} aria-hidden="true" /> Verified
-                            opening
-                        </span>
+
                         {job.employerHidden && (
                             <span
                                 className="job-verified job-verified-manpooling"
@@ -66,9 +57,10 @@ export function JobListingCard({
                         className="job-agency-line"
                         data-testid={`card-employer-${job.id}`}
                     >
-                        <BadgeCheck size={13} aria-hidden="true" />{' '}
                         {!job.employerHidden && job.employer ? (
-                            <>DMW-accredited agency · {job.employer}</>
+                            <>
+                                {job.agency} · {job.employer}
+                            </>
                         ) : job.employerHidden ? (
                             <>
                                 Posted by {job.agency} ·{' '}

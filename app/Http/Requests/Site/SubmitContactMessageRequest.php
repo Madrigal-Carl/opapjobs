@@ -19,6 +19,8 @@ class SubmitContactMessageRequest extends FormRequest
             'name' => $isGuest ? ['nullable', 'string', 'max:255'] : ['exclude'],
             'email' => $isGuest ? ['required', 'string', 'email', 'max:255'] : ['exclude'],
             'message' => ['required', 'string', 'max:5000'],
+            // Sent by "Report this job" on a job's page.
+            'job_post_id' => ['exclude_unless:subject,'.ContactSubject::Listing->value, 'nullable', 'integer', 'exists:job_posts,id'],
         ];
     }
 

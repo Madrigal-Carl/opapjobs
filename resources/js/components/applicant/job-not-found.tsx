@@ -26,16 +26,14 @@ export function JobNotFound({
                 </h1>
                 <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-[var(--slate)]">
                     That listing may have closed, or the link may be incorrect.
-                    Browse the current verified openings to find your next clear
-                    step.
+                    Browse the current openings to find your next clear step.
                 </p>
                 <div className="mt-6 flex flex-col items-center gap-3">
                     <Button asChild data-testid="link-job-not-found-browse">
-                        <a href={jobsIndex.url()}>Browse verified jobs</a>
+                        <a href={jobsIndex.url()}>Browse jobs</a>
                     </Button>
                     <a className="job-detail-back-link" href={jobsIndex.url()}>
-                        <ArrowLeft size={15} aria-hidden="true" /> Back to
-                        verified jobs
+                        <ArrowLeft size={15} aria-hidden="true" /> Back to jobs
                     </a>
                 </div>
             </div>

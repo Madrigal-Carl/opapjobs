@@ -9,6 +9,7 @@ import {
 } from '@/contexts/applications-context';
 import { countryOptions } from '@/data/countries';
 import { homeResources } from '@/data/home-resources';
+import { index as guidesIndex } from '@/routes/guides';
 import { index as agenciesIndex } from '@/routes/agencies';
 import { index as jobsIndex } from '@/routes/jobs';
 import type { Pathway } from '@/types/agency';
@@ -95,11 +96,7 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
 
     return (
         <>
-            <Head title="OPAP Jobs Abroad — Verified overseas work for Filipinos" />
-            <meta
-                name="description"
-                content="Find verified landbased and seabased jobs from DMW-accredited Philippine recruitment agencies."
-            />
+            <Head title="Jobs abroad for Filipinos" />
 
             <section className="hero">
                 <div
@@ -112,9 +109,9 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                     <div className="hero-copy">
                         <h1>Overseas jobs you can verify before you apply.</h1>
                         <p className="hero-lede">
-                            Find verified overseas jobs from DMW-accredited
-                            Philippine recruitment agencies — landbased and
-                            seabased.
+                            Landbased and seabased jobs from Philippine
+                            recruitment agencies, with each agency’s licence
+                            number shown.
                         </p>
                         <form
                             className="hero-search"
@@ -262,9 +259,9 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                             </h2>
                         </div>
                         <p className="section-intro">
-                            Skip the anonymous listings. Explore DMW-accredited
-                            agencies with clear specialties, direct contact
-                            points, and jobs they’re actively filling.
+                            Skip the anonymous listings. Explore agencies with
+                            clear specialties, direct contact points, and jobs
+                            they’re actively filling.
                         </p>
                     </div>
                     <div
@@ -326,7 +323,7 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                                 className="section-intro"
                                 data-testid="text-agencies-empty"
                             >
-                                No accredited agencies on this pathway yet.
+                                No agencies on this pathway yet.
                             </p>
                         )}
                     </div>
@@ -335,7 +332,7 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                         href={agenciesIndex.url()}
                         data-testid="link-view-all-agencies"
                     >
-                        View all accredited agencies <ArrowRight size={17} />
+                        View all agencies <ArrowRight size={17} />
                     </a>
                 </div>
             </section>
@@ -351,9 +348,8 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                             </h2>
                         </div>
                         <p className="section-intro">
-                            See which accredited agencies are actively moving
-                            candidates into interviews and placements across the
-                            world.
+                            See which agencies are actively moving candidates
+                            into interviews and placements across the world.
                         </p>
                     </div>
                     <div
@@ -486,8 +482,8 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                         <span className="results-count">
                             {plural(
                                 stats.jobs[jobPathway],
-                                'verified result',
-                                'verified results',
+                                'result',
+                                'results',
                             )}
                         </span>
                     </div>
@@ -541,10 +537,10 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                         </p>
                         <a
                             className="button-light"
-                            href="#resources"
+                            href={guidesIndex.url()}
                             data-testid="link-verification-guide"
                         >
-                            Explore the field guide <ArrowRight size={17} />
+                            Read our guides <ArrowRight size={17} />
                         </a>
                     </div>
                     <div className="verification-list">
@@ -554,7 +550,7 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                                 <h3>Find the signal</h3>
                                 <p>
                                     Search roles that show their employer,
-                                    location, pay range, and accredited agency.
+                                    location, pay range, and agency.
                                 </p>
                             </div>
                         </div>
@@ -632,10 +628,10 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                     </div>
                     <a
                         className="text-link centered-link"
-                        href="#resources"
+                        href={guidesIndex.url()}
                         data-testid="link-view-all-resources"
                     >
-                        Browse all resources <ArrowRight size={17} />
+                        See all guides <ArrowRight size={17} />
                     </a>
                 </div>
             </section>

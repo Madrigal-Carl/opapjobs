@@ -72,7 +72,7 @@ abstract class JobPostFormRequest extends FormRequest
             'contact_person_name' => ['nullable', 'string', 'max:255'],
             'contact_email' => ['nullable', 'email:rfc', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:255'],
-            'closing_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.now(config('app.timezone'))->toDateString()],
+            'closing_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.now(config('app.local_timezone'))->toDateString()],
             'is_urgent' => ['sometimes', 'boolean'],
             'languages' => ['sometimes', 'array', 'list', 'max:10'],
             'languages.*' => ['array:language,proficiency'],

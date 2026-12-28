@@ -225,6 +225,7 @@ function wizard(
                     documents: [],
                     phone: '',
                     email: 'maria@example.test',
+                    coverLetter: '',
                 },
             }),
         },

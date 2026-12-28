@@ -189,6 +189,7 @@ type AgencyDraft = {
     slug: string;
     pathway: Pathway;
     dmwLicenseNumber: string;
+    licenceExpiresOn: string;
     headquartersCity: string;
     yearEstablished: string;
     agencySize: string;
@@ -220,6 +221,7 @@ function draftFrom(agency: SystemAgency): AgencyDraft {
         slug: agency.slug,
         pathway: agency.pathway,
         dmwLicenseNumber: agency.dmwLicenseNumber,
+        licenceExpiresOn: agency.licenceExpiresOn ?? '',
         headquartersCity: agency.headquartersCity,
         yearEstablished:
             agency.yearEstablished === null
@@ -243,6 +245,7 @@ const EMPTY_DRAFT: AgencyDraft = {
     slug: '',
     pathway: 'landbased',
     dmwLicenseNumber: '',
+    licenceExpiresOn: '',
     headquartersCity: '',
     yearEstablished: '',
     agencySize: '',
@@ -445,6 +448,7 @@ export default function SystemAgencyCreate({
                 'agencyName',
                 'slug',
                 'dmwLicenseNumber',
+                'licenceExpiresOn',
                 'headquartersCity',
                 'yearEstablished',
                 'agencySize',
@@ -500,6 +504,7 @@ export default function SystemAgencyCreate({
                 slug: values.slug.trim(),
                 pathway: values.pathway,
                 dmw_license_number: values.dmwLicenseNumber.trim(),
+                licence_expires_on: optional(values.licenceExpiresOn),
                 headquarters_city: values.headquartersCity.trim(),
                 year_established: optional(values.yearEstablished),
                 agency_size: optional(values.agencySize),
@@ -918,6 +923,31 @@ export default function SystemAgencyCreate({
                                                         : undefined
                                                 }
                                                 data-testid="input-agency-licence"
+                                            />
+                                        </Field>
+                                        <Field
+                                            id="agency-licence-expiry"
+                                            label="Licence expires on"
+                                            hint="The verified badge turns off after this day."
+                                            error={errors.licenceExpiresOn}
+                                        >
+                                            <input
+                                                id="agency-licence-expiry"
+                                                type="date"
+                                                className={inputClass}
+                                                value={values.licenceExpiresOn}
+                                                onChange={(event) =>
+                                                    setField(
+                                                        'licenceExpiresOn',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={
+                                                    errors.licenceExpiresOn
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                data-testid="input-agency-licence-expiry"
                                             />
                                         </Field>
                                         <Field
@@ -1535,7 +1565,7 @@ export default function SystemAgencyCreate({
                                     <span className="rounded-[5px] bg-[#EEF1F3] px-2 py-0.5 text-[13px] font-semibold text-[#3E5466]">
                                         {(
                                             agency
-                                                ? agency.verifiedAt !== null
+                                                ? agency.licenceVerified
                                                 : values.licenceVerified
                                         )
                                             ? 'Verified'

@@ -109,7 +109,7 @@ class JobPostService
         $post = $this->editablePost($user, $id);
 
         if (! $archive && $post->status === JobPostStatus::Closed && $post->closing_date !== null
-            && $post->closing_date->toDateString() < now(config('app.timezone'))->toDateString()) {
+            && $post->closing_date->toDateString() < now(config('app.local_timezone'))->toDateString()) {
             throw new ClosingDatePassedException;
         }
 
@@ -131,12 +131,11 @@ class JobPostService
     /** @return array<string, mixed> */
     public function formDataForAgency(Agency $agency): array
     {
-
         return [
             'agency' => ['id' => $agency->id, 'name' => $agency->agency_name, 'pathway' => $agency->pathway->value],
             'categories' => $this->posts->categoriesForPathway($agency->pathway),
             'employers' => $this->posts->employersForAgency($agency->id),
-            'today' => now(config('app.timezone'))->toDateString(),
+            'today' => now(config('app.local_timezone'))->toDateString(),
             'options' => [
                 'currencies' => array_column(Currency::cases(), 'value'),
                 'contract_types' => array_column(ContractType::cases(), 'value'),

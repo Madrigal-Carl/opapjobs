@@ -80,7 +80,7 @@ class JobPost extends Model
     {
         return [
             'sql' => "CASE WHEN job_posts.status <> 'pending' THEN job_posts.status WHEN job_posts.closing_date < ? THEN 'expired' ELSE 'active' END",
-            'bindings' => [now(config('app.timezone'))->toDateString()],
+            'bindings' => [now(config('app.local_timezone'))->toDateString()],
         ];
     }
 
@@ -91,7 +91,7 @@ class JobPost extends Model
             JobPostStatus::Archived => JobPostDisplayStatus::Archived,
             JobPostStatus::Closed => JobPostDisplayStatus::Closed,
             JobPostStatus::Pending => $this->closing_date !== null
-                && $this->closing_date->toDateString() < now(config('app.timezone'))->toDateString()
+                && $this->closing_date->toDateString() < now(config('app.local_timezone'))->toDateString()
                     ? JobPostDisplayStatus::Expired
                     : JobPostDisplayStatus::Active,
         })->withoutObjectCaching();
@@ -110,7 +110,7 @@ class JobPost extends Model
     {
         $query->where('job_posts.status', JobPostStatus::Pending)
             ->where(fn (Builder $dates) => $dates->whereNull('job_posts.closing_date')
-                ->orWhere('job_posts.closing_date', '>=', now(config('app.timezone'))->toDateString()));
+                ->orWhere('job_posts.closing_date', '>=', now(config('app.local_timezone'))->toDateString()));
     }
 
     /** @param Builder<static> $query */
@@ -118,7 +118,7 @@ class JobPost extends Model
     protected function expired(Builder $query): void
     {
         $query->where('job_posts.status', JobPostStatus::Pending)
-            ->where('job_posts.closing_date', '<', now(config('app.timezone'))->toDateString());
+            ->where('job_posts.closing_date', '<', now(config('app.local_timezone'))->toDateString());
     }
 
     /** @param Builder<static> $query */

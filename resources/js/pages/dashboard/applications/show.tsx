@@ -44,6 +44,7 @@ import {
 } from '@/types/dashboard-application';
 import {
     INTERVIEW_MODE_LABELS,
+    INTERVIEW_REPLY_LABELS,
     formatInterviewTime,
     type DashboardInterview,
 } from '@/types/dashboard-interview';
@@ -569,6 +570,18 @@ function InterviewCard({
                 <div className="flex flex-col gap-0.5">
                     <p className={mutedText}>Notes to the applicant</p>
                     <p className={bodyText}>{interview.notes}</p>
+                </div>
+            )}
+            {interview.applicant_reply && (
+                <div className="flex flex-col gap-0.5">
+                    <p className={mutedText}>
+                        {INTERVIEW_REPLY_LABELS[interview.applicant_reply]}
+                    </p>
+                    {interview.applicant_reply_note && (
+                        <p className={bodyText}>
+                            {interview.applicant_reply_note}
+                        </p>
+                    )}
                 </div>
             )}
             {interview.cancellation_reason && (

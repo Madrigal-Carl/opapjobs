@@ -23,6 +23,7 @@ use App\Http\Controllers\Dashboard\SystemReviewController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\RedirectController;
 use App\Http\Controllers\SavedJobPostController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\ViewController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,15 @@ Route::middleware('redirect.staff')->group(function () {
     Route::get('contact', [ViewController::class, 'contact'])->name('contact');
     Route::post('contact', [ContactMessageController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 });
+
+// Open to everyone, signed in or not: the sign-up form links the first two.
+Route::get('privacy', [ViewController::class, 'privacy'])->name('privacy');
+Route::get('terms', [ViewController::class, 'terms'])->name('terms');
+Route::get('accessibility', [ViewController::class, 'accessibility'])->name('accessibility');
+Route::get('guides', [ViewController::class, 'guides'])->name('guides.index');
+Route::get('guides/{slug}', [ViewController::class, 'guide'])->where('slug', '[a-z0-9-]+')->name('guides.show');
+Route::get('sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('robots.txt', [SitemapController::class, 'robots'])->name('robots');
 
 Route::get('agency/{slug}', [ViewController::class, 'agency'])
     ->where('slug', '[a-z0-9-]+')
@@ -62,6 +72,9 @@ Route::middleware(['auth', 'verified', 'redirect.staff'])->group(function () {
         ->whereNumber('job')->middleware('throttle:10,1')->name('jobs.submit');
     Route::patch('job/{job}/withdraw', [ApplicantApplicationController::class, 'withdraw'])
         ->whereNumber('job')->middleware('throttle:10,1')->name('jobs.withdraw');
+
+    Route::patch('interviews/{interview}/reply', [ApplicantApplicationController::class, 'replyToInterview'])
+        ->whereNumber('interview')->middleware('throttle:10,1')->name('interviews.reply');
 
     Route::get('profile', [ViewController::class, 'profile'])->name('profile');
     Route::put('profile', [ApplicantProfileController::class, 'update'])->middleware('throttle:30,1')->name('profile.save');
@@ -93,7 +106,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])
         ->whereUuid('notification')->name('notifications.read');
 
-    Route::middleware(['dashboard.access', 'agency.changes'])
+    Route::middleware(['dashboard.access', 'staff.two-factor', 'agency.changes'])
         ->prefix('dashboard')
         ->group(function () {
             Route::get('overview', [OverviewController::class, 'index'])->name('dashboard.overview');
@@ -125,9 +138,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::patch('jobs/{jobPost}/archive', [JobPostController::class, 'archive'])->whereNumber('jobPost')->name('dashboard.jobs.archive');
             });
 
-            Route::post('employers', [EmployerController::class, 'store'])
-                ->middleware('can:'.Permission::ManageJob->value)
-                ->name('dashboard.employers.store');
+            Route::middleware('can:'.Permission::ManageJob->value)->group(function () {
+                Route::get('employers', [EmployerController::class, 'index'])->name('dashboard.employers');
+                Route::post('employers', [EmployerController::class, 'store'])->name('dashboard.employers.store');
+                Route::put('employers/{employer}', [EmployerController::class, 'update'])->whereNumber('employer')->name('dashboard.employers.update');
+                Route::patch('employers/{employer}/archive', [EmployerController::class, 'archive'])->whereNumber('employer')->name('dashboard.employers.archive');
+            });
 
             Route::get('jobs', [JobPostController::class, 'index'])
                 ->middleware('can:'.Permission::ViewJobs->value)
@@ -137,6 +153,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->whereNumber('jobPost')
                 ->middleware('can:'.Permission::ViewJobs->value)
                 ->name('dashboard.jobs.show');
+
+            Route::get('applications/export', [ApplicationController::class, 'export'])
+                ->middleware(['can:'.Permission::ViewApplications->value, 'throttle:10,1'])
+                ->name('dashboard.applications.export');
 
             Route::get('applications/{application}', [ApplicationController::class, 'show'])
                 ->whereNumber('application')
@@ -240,6 +260,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::get('agencies/{agency}/edit', [SystemAgencyController::class, 'edit'])->whereNumber('agency')->name('dashboard.system.agencies.edit');
                     Route::post('agencies/{agency}', [SystemAgencyController::class, 'update'])->whereNumber('agency')->name('dashboard.system.agencies.update');
                     Route::post('agencies/{agency}/verify', [SystemAgencyController::class, 'verify'])->whereNumber('agency')->name('dashboard.system.agencies.verify');
+                    Route::post('agencies/{agency}/unverify', [SystemAgencyController::class, 'unverify'])->whereNumber('agency')->name('dashboard.system.agencies.unverify');
                     Route::post('agencies/{agency}/admin', [SystemAgencyController::class, 'changeAdmin'])->whereNumber('agency')->name('dashboard.system.agencies.admin');
                     Route::get('agencies', [SystemAgencyController::class, 'index'])->name('dashboard.system.agencies');
                     Route::post('agencies/archive', [SystemAgencyController::class, 'bulkArchive'])->name('dashboard.system.agencies.bulk-archive');
@@ -264,6 +285,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::get('schedule', [SystemInterviewController::class, 'index'])->name('dashboard.system.schedule');
 
                     Route::get('applicants', [ApplicantController::class, 'index'])->name('dashboard.system.applicants');
+                    Route::patch('applicants/{applicant}/status', [ApplicantController::class, 'status'])->whereNumber('applicant')->name('dashboard.system.applicants.status');
 
                     Route::get('reviews', [SystemReviewController::class, 'index'])->name('dashboard.system.reviews');
                     Route::put('reviews/{review}', [SystemReviewController::class, 'update'])->whereNumber('review')->name('dashboard.system.reviews.update');

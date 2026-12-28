@@ -55,7 +55,7 @@ class SystemAgencyRepository
     {
         return [
             'total' => Agency::query()->count(),
-            'verified' => Agency::query()->whereNotNull('verified_at')->count(),
+            'verified' => Agency::query()->licenceVerified()->count(),
             'suspended' => Agency::query()->whereNotNull('suspended_at')->count(),
             'seatsUsed' => User::query()->role(Role::seatHolders())->whereIn('agency_id', Agency::query()->select('id'))->count(),
             'seatsLimit' => (int) Agency::query()->sum('agency_user_limit'),
