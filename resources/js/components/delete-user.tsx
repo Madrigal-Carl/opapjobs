@@ -39,13 +39,14 @@ export default function DeleteUser({
             <Heading
                 variant="small"
                 title="Delete account"
-                description="Delete your account and all of its resources"
+                description="Erase your profile, files and answers"
             />
             <div className="mt-4 space-y-4">
                 <div className="space-y-0.5 text-red-700">
                     <p className="font-semibold">Warning</p>
                     <p className="text-sm">
-                        Please proceed with caution, this cannot be undone.
+                        You can’t undo this. Download your data first if you
+                        want a copy.
                     </p>
                 </div>
 
@@ -65,8 +66,8 @@ export default function DeleteUser({
                     }}
                     tone="red"
                     icon={UserX}
-                    title="Are you sure you want to delete your account?"
-                    description="Once your account is deleted, all of its resources and data will also be permanently deleted. Please enter your password to confirm you would like to permanently delete your account."
+                    title="Delete your account for good?"
+                    description="Your open applications are withdrawn, and your profile, files and answers are erased. Agencies keep only a record that someone applied. Reviews you wrote stay without your name."
                     width={560}
                     locked={processing}
                     footer={

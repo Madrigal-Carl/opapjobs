@@ -60,6 +60,10 @@ export type SystemAgency = {
     xUrl: string | null;
     websiteUrl: string | null;
     verifiedAt: string | null;
+    /** `YYYY-MM-DD`; null when nobody entered it. */
+    licenceExpiresOn: string | null;
+    /** Checked by OPAP and not expired. */
+    licenceVerified: boolean;
     agencyUserLimit: number;
     suspendedAt: string | null;
     deletedAt: string | null;

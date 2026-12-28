@@ -8,7 +8,9 @@ import type { DashboardApplicationRow } from '@/types/dashboard-application';
 export default function DashboardApplications(
     props: ApplicationsListProps<DashboardApplicationRow>,
 ) {
-    return <ApplicationsList {...props} url={applicationsRoute().url} />;
+    return (
+        <ApplicationsList {...props} url={applicationsRoute().url} canExport />
+    );
 }
 
 DashboardApplications.layout = {

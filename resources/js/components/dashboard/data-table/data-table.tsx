@@ -12,7 +12,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import type { SortDirection } from '@/data/selectors';
+import type { SortDirection } from '@/types/sort';
 import { cn } from '@/lib/utils';
 
 export type DataTableAlign = 'left' | 'right' | 'center';

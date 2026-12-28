@@ -38,6 +38,8 @@ class ApplicantProfileResource extends JsonResource
             'location' => $this->cap($profile?->current_location, 160) ?? '',
             'avatarUrl' => $profile?->avatarUrl() ?? '',
             'summary' => $this->cap($profile?->professional_summary, 5000) ?? '',
+            'availability' => $profile?->availability->value ?? '',
+            'pathway' => $profile?->preferred_pathway->value ?? '',
             'visibleToEmployers' => $profile === null ? true : $profile->is_visible_to_agencies,
             'coverLetter' => $this->cap($profile?->default_cover_letter, 5000) ?? '',
             'experiences' => $this->experiences->map(fn (ApplicantExperience $entry): array => [

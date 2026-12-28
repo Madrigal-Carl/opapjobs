@@ -20,6 +20,7 @@ class SystemContactMessageRowResource extends JsonResource
             'message' => $this->message,
             'is_applicant' => $this->user_id !== null,
             'is_listing_report' => $this->subject === ContactSubject::Listing,
+            'job' => $this->jobPost === null ? null : ['id' => $this->jobPost->id, 'title' => $this->jobPost->job_title],
             'status' => $this->status->value,
             'created_at' => $this->created_at?->toISOString(),
         ];

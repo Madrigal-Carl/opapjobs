@@ -408,12 +408,7 @@ function JobsBrowser({
 
     return (
         <>
-            <Head title="Jobs you can verify before you apply | OPAP Jobs Abroad">
-                <meta
-                    name="description"
-                    content="Browse landbased and seabased openings from DMW-accredited agencies, and see the full job post before you apply."
-                />
-            </Head>
+            <Head title="Find a job abroad" />
 
             <section className="jobs-hero" aria-labelledby="jobs-title">
                 <div className="shell jobs-hero-inner">
@@ -421,9 +416,8 @@ function JobsBrowser({
                         Jobs you can verify before you apply.
                     </h1>
                     <p>
-                        Browse landbased and seabased openings from
-                        DMW-accredited agencies, and see the full job post
-                        before you apply.
+                        Browse landbased and seabased openings from recruitment
+                        agencies, and see the full job post before you apply.
                     </p>
                 </div>
             </section>
@@ -657,7 +651,7 @@ function JobsBrowser({
                                     data-testid="status-jobs-results"
                                 >
                                     <span className="results-count">
-                                        {meta.total} verified{' '}
+                                        {meta.total}{' '}
                                         {meta.total === 1 ? 'role' : 'roles'}{' '}
                                         available
                                     </span>
@@ -686,7 +680,7 @@ function JobsBrowser({
                                         <p>
                                             Try a different keyword or pathway,
                                             or clear the filters to see more
-                                            verified openings.
+                                            openings.
                                         </p>
                                         {hasAnyFilter && (
                                             <button
@@ -756,8 +750,8 @@ function JobsBrowser({
                                                 className="jobs-load-end"
                                                 data-testid="status-jobs-all-loaded"
                                             >
-                                                That is every verified opening
-                                                matching your search.
+                                                That is every opening matching
+                                                your search.
                                             </p>
                                         )}
                                     </>

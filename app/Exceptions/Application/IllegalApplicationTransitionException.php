@@ -23,6 +23,11 @@ class IllegalApplicationTransitionException extends RuntimeException
         return new self(__('Interviews cannot be scheduled for applications in the :stage stage.', ['stage' => $stage->label()]));
     }
 
+    public static function interviewNotAnswerable(): self
+    {
+        return new self(__('This interview can no longer be answered. Please contact the agency.'));
+    }
+
     public static function interviewClosed(InterviewStatus $status): self
     {
         return new self(__('This interview is already marked :status.', ['status' => $status->label()]));

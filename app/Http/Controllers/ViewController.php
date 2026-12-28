@@ -24,6 +24,9 @@ use App\Http\Resources\Site\PublicJobPostCardResource;
 use App\Http\Resources\Site\PublicJobPostDetailResource;
 use App\Http\Resources\Site\PublicJobPostPreviewResource;
 use App\Http\Resources\Site\PublicJobPostQuestionResource;
+use App\Support\LegalDocuments;
+use App\Support\Seo;
+use App\Support\SiteArticles;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -42,7 +45,7 @@ class ViewController extends Controller
             'topHirers' => $byPathway($home['topHirers'], PublicAgencyCardResource::class),
             'jobs' => $byPathway($home['jobs'], PublicJobPostCardResource::class),
             'stats' => $home['stats'],
-        ]);
+        ])->withViewData(['seo' => Seo::page('Jobs abroad for Filipinos', 'Search jobs abroad posted by recruitment agencies, check each agency’s licence and apply for free.')]);
     }
 
     public function agencies(PublicAgencyIndexRequest $request, ListPublicAgenciesAction $action): Response
@@ -58,7 +61,7 @@ class ViewController extends Controller
             ],
             'countryOptions' => $result['countries'],
             'filters' => [...$filters->toArray(), 'page' => $page->currentPage()],
-        ]);
+        ])->withViewData(['seo' => Seo::page('Recruitment agencies', 'Compare agencies that hire Filipinos for work abroad: licence, open jobs and reviews.')]);
     }
 
     public function agency(PublicAgencyShowRequest $request, string $slug, ShowPublicAgencyAction $action): Response
@@ -98,7 +101,7 @@ class ViewController extends Controller
                 'nextPage' => $page->hasMorePages() ? $page->currentPage() + 1 : null, 'total' => $page->total(),
             ],
             'filters' => $filters->toArray(),
-        ]);
+        ])->withViewData(['seo' => Seo::page('Find a job abroad', 'Browse land-based and sea-based jobs abroad for Filipinos. Free to search and apply.')]);
     }
 
     public function job(Request $request, string $job, ShowPublicJobPostAction $action): Response
@@ -109,12 +112,14 @@ class ViewController extends Controller
             return Inertia::render('jobs/show', ['jobPost' => null]);
         }
 
+        $jobPost = PublicJobPostDetailResource::make($result['post'])->resolve($request);
+
         return Inertia::render('jobs/show', [
-            'jobPost' => PublicJobPostDetailResource::make($result['post'])->resolve($request),
+            'jobPost' => $jobPost,
             'agency' => PublicAgencyListedByResource::make($result['agency'])->resolve($request),
             'otherJobsFromAgency' => PublicJobPostCardResource::collection($result['otherJobs'])->resolve($request),
             'relatedJobs' => PublicJobPostCardResource::collection($result['relatedJobs'])->resolve($request),
-        ]);
+        ])->withViewData(['seo' => Seo::job($jobPost)]);
     }
 
     public function jobApply(Request $request, string $job, ShowJobApplicationAction $action): Response
@@ -160,7 +165,43 @@ class ViewController extends Controller
     {
         return Inertia::render('contact', [
             'subjects' => array_map(fn (ContactSubject $subject): array => ['value' => $subject->value, 'label' => $subject->label()], ContactSubject::cases()),
-        ]);
+        ])->withViewData(['seo' => Seo::page('Contact us', 'Ask OPAP about a job, an agency or your account.')]);
+    }
+
+    public function guides(): Response
+    {
+        return Inertia::render('guides', [
+            'guides' => array_map(fn (string $slug): array => ['slug' => $slug, ...SiteArticles::GUIDES[$slug]], array_keys(SiteArticles::GUIDES)),
+        ])->withViewData(['seo' => Seo::page('Guides', 'Short guides to working abroad safely: checking offers, fees and your first month.')]);
+    }
+
+    public function guide(string $slug): Response
+    {
+        abort_unless(isset(SiteArticles::GUIDES[$slug]), 404);
+
+        return $this->article($slug, SiteArticles::GUIDES[$slug]);
+    }
+
+    public function privacy(): Response
+    {
+        return $this->article('privacy', SiteArticles::PAGES['privacy']);
+    }
+
+    public function terms(): Response
+    {
+        return $this->article('terms', SiteArticles::PAGES['terms']);
+    }
+
+    public function accessibility(): Response
+    {
+        return $this->article('accessibility', SiteArticles::PAGES['accessibility']);
+    }
+
+    /** @param  array{title: string, description: string}  $article */
+    private function article(string $slug, array $article): Response
+    {
+        return Inertia::render('article', ['slug' => $slug, ...$article, 'version' => LegalDocuments::VERSION])
+            ->withViewData(['seo' => Seo::page($article['title'], $article['description'])]);
     }
 
     /**

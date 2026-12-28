@@ -100,7 +100,7 @@ class SystemJobPostService
         };
 
         $date = $attributes['closing_date'] ?? null;
-        if ($audit === 'opened' && $date !== null && $date < now(config('app.timezone'))->toDateString()) {
+        if ($audit === 'opened' && $date !== null && $date < now(config('app.local_timezone'))->toDateString()) {
             throw ValidationException::withMessages(['closing_date' => __('Set a new closing date.')]);
         }
 

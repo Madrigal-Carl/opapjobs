@@ -60,3 +60,12 @@ test('superadmins hear about unchecked licences, and nothing when all are checke
     Notification::assertSentTo($superadmin, UnverifiedLicencesNotification::class,
         fn (UnverifiedLicencesNotification $notification) => $notification->toArray($superadmin)['title'] === '1 licence to check');
 });
+
+test('an early morning interview is reminded the day before in the Philippines, not in UTC', function () {
+    $this->travelTo(now('Asia/Manila')->setTime(8, 0)->utc());
+    $application = Application::factory()->for($this->post)->create(['stage' => 'for_interview']);
+    ApplicationInterview::factory()->for($application)->create(['scheduled_at' => now('Asia/Manila')->addDay()->setTime(6, 0)->utc()]);
+    ApplicationInterview::factory()->for($application)->create(['scheduled_at' => now('Asia/Manila')->addDays(2)->setTime(6, 0)->utc()]);
+
+    $this->artisan('opap:interview-reminders')->expectsOutput('1 interviews tomorrow.');
+});

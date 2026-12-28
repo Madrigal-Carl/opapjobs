@@ -19,7 +19,7 @@ class SystemAgencyRowResource extends JsonResource
             'city' => $this->headquarters_city,
             'pathway' => $this->pathway->value,
             'licence' => $this->dmw_license_number,
-            'verified' => $this->verified_at !== null,
+            'verified' => $this->isLicenceVerified(),
             'status' => $this->statusLabel(),
             // From the list query's withCount: agency-role accounts and non-archived posts.
             'staff' => (int) $this->getAttribute('seats_used'),

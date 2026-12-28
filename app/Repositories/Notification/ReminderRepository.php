@@ -40,6 +40,16 @@ class ReminderRepository
 
     public function unverifiedAgencyCount(): int
     {
-        return Agency::query()->whereNull('verified_at')->whereNull('suspended_at')->count();
+        return Agency::query()->licenceNotVerified()->whereNull('suspended_at')->count();
+    }
+
+    /**
+     * Verified agencies whose licence runs out on this date.
+     *
+     * @return Collection<int, Agency>
+     */
+    public function licencesExpiringOn(string $date): Collection
+    {
+        return Agency::query()->whereNotNull('verified_at')->whereDate('licence_expires_on', $date)->get();
     }
 }

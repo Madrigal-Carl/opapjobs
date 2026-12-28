@@ -94,6 +94,13 @@ class SystemAgencyController extends Controller
         return back();
     }
 
+    public function unverify(Request $request, int $agency, ManageAgencyAction $action): RedirectResponse
+    {
+        $action->unverify($request->user(), $agency, $request->ip());
+
+        return back();
+    }
+
     public function changeAdmin(ChangeAgencyAdminRequest $request, int $agency, ManageAgencyAction $action): RedirectResponse
     {
         $action->changeAdmin($request->user(), $agency, $request->integer('user_id'), $request->ip());

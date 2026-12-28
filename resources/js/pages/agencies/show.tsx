@@ -556,7 +556,7 @@ function AgencyProfile({
                                                     </h3>
                                                 </div>
                                                 <span className="font-mono text-xs tracking-[0.1em] text-[var(--slate)] uppercase">
-                                                    {agency.jobs} verified roles
+                                                    {agency.jobs} open roles
                                                 </span>
                                             </div>
                                             <div className="mt-7 space-y-3">
@@ -604,8 +604,8 @@ function AgencyProfile({
                                                         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--slate)]">
                                                             Check back soon or
                                                             explore other
-                                                            verified agencies on
-                                                            OPAP Jobs Abroad.
+                                                            agencies on OPAP
+                                                            Jobs Abroad.
                                                         </p>
                                                     </div>
                                                 )}
@@ -713,7 +713,7 @@ function AgencyProfile({
                                                 </h2>
                                             </div>
                                             <span className="font-mono text-xs tracking-[0.1em] text-[var(--slate)] uppercase">
-                                                {agency.jobs} verified roles
+                                                {agency.jobs} open roles
                                             </span>
                                         </div>
                                         <div className="mt-7 space-y-3">
@@ -758,9 +758,8 @@ function AgencyProfile({
                                                     </h3>
                                                     <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--slate)]">
                                                         Check back soon or
-                                                        explore other verified
-                                                        agencies on OPAP Job
-                                                        Abroad.
+                                                        explore other agencies
+                                                        on OPAP Jobs Abroad.
                                                     </p>
                                                 </div>
                                             )}
@@ -915,7 +914,7 @@ function AgencyProfile({
                                                 Open jobs
                                             </p>
                                             <p className="mt-1 text-sm font-semibold text-[var(--navy)]">
-                                                {agency.jobs} verified roles
+                                                {agency.jobs} open roles
                                             </p>
                                         </div>
                                     </div>

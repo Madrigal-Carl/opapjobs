@@ -239,7 +239,6 @@ test('unexpected service failures never expose their message', function () {
 });
 
 test('today is accepted and optional blank fields are normalized with question defaults', function () {
-    config(['app.timezone' => 'Asia/Manila']);
     $this->travelTo(CarbonImmutable::parse('2026-10-19 00:01:00', 'Asia/Manila'));
     $user = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
     $employer = Employer::factory()->for($user->agency)->create();

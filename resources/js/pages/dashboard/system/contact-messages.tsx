@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { show as showJobPost } from '@/routes/dashboard/system/job-posts';
 import type { StatusPillTone } from '@/components/dashboard/badges';
 import { StatusPill } from '@/components/dashboard/badges';
 import type {
@@ -245,8 +246,21 @@ function MessageDetailSheet({
                         className="mt-0.5 size-5 shrink-0"
                         aria-hidden="true"
                     />
-                    Listing report. Check the job post and agency before you
-                    reply.
+                    {message.job ? (
+                        <span>
+                            Report about{' '}
+                            <a
+                                href={showJobPost(message.job.id).url}
+                                className="font-bold underline"
+                                data-testid="link-reported-job"
+                            >
+                                {message.job.title}
+                            </a>
+                            . Check it before you reply.
+                        </span>
+                    ) : (
+                        'Listing report. Check the job post and agency before you reply.'
+                    )}
                 </p>
             )}
 

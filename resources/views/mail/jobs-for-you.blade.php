@@ -10,7 +10,7 @@ New jobs from the last 7 days that you haven't applied to yet.
 <x-mail::panel>
 **[{{ $job['title'] }}]({{ $job['url'] }})**<br>
 _{{ $job['reason'] }}_<br>
-{{ $job['agency'] }} · {{ $job['verified'] ? 'DMW verified' : 'Licence not checked yet' }}<br>
+{{ $job['agency'] }} · {{ $job['verified'] ? 'DMW verified' : 'Licence not verified' }}<br>
 {{ $job['salary'] }} · {{ $job['location'] }}<br>
 {{ $job['vacancies'] }} {{ $job['vacancies'] === 1 ? 'opening' : 'openings' }}@if ($job['closes']) · Closes {{ $job['closes'] }}@endif<br>
 [View job]({{ $job['url'] }})

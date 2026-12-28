@@ -60,7 +60,7 @@ export function LicenceCard({
                     )}
                 >
                     <Icon size={18} aria-hidden="true" />
-                    {verified ? 'DMW verified' : 'Licence not checked yet'}
+                    {verified ? 'DMW verified' : 'Licence not verified'}
                 </span>
                 <span className="text-sm text-[#3E5466]">
                     Licence {license}
@@ -93,7 +93,7 @@ export function LicenceCard({
                 <h3 className="m-0 font-['Manrope',sans-serif] text-lg font-extrabold tracking-[-0.02em] text-[#183B56]">
                     {verified
                         ? 'DMW licence verified'
-                        : 'Licence not checked by OPAP yet'}
+                        : 'Licence not verified by OPAP'}
                 </h3>
                 <p className="m-0 text-[15px] text-[#3E5466]">
                     {verified

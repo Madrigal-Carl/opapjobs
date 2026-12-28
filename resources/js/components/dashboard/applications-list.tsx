@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import {
     ArrowRight,
     CircleX,
+    Download,
     Eye,
     FileSearch,
     SearchX,
@@ -30,9 +31,13 @@ import { InterviewScheduleDialog } from '@/components/dashboard/interview-schedu
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
 import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
+import { Button } from '@/components/ui/button';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { useServerTable } from '@/hooks/use-server-table';
-import { show as showApplication } from '@/routes/dashboard/applications';
+import {
+    exportMethod as exportApplications,
+    show as showApplication,
+} from '@/routes/dashboard/applications';
 
 import {
     APPLICATION_STAGE_LABELS,
@@ -255,8 +260,11 @@ export function ApplicationsList<Row extends DashboardApplicationRow>({
     filters,
     kpis,
     canManageApplications = false,
+    canExport = false,
 }: ApplicationsListProps<Row> & {
     url: string;
+    /** The export covers one agency's own applications, so the console has none. */
+    canExport?: boolean;
     columns?: Column<Row>[];
     searchPlaceholder?: string;
     emptyMessage?: string;
@@ -277,6 +285,32 @@ export function ApplicationsList<Row extends DashboardApplicationRow>({
                 <PageHeader
                     title="Applications"
                     subtitle="Keep promising applicants informed at every step."
+                    actions={
+                        canExport && (
+                            <Button asChild variant="secondary" size="md">
+                                {/* A plain link: Inertia can't receive a file. */}
+                                <a
+                                    href={
+                                        exportApplications({
+                                            query: {
+                                                q: filters.q || undefined,
+                                                stage:
+                                                    filters.stage ?? undefined,
+                                                sort: filters.sort,
+                                            },
+                                        }).url
+                                    }
+                                    data-testid="button-export-applications"
+                                >
+                                    <Download
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    Export to CSV
+                                </a>
+                            </Button>
+                        )
+                    }
                 />
                 <KpiGrid>
                     <KpiCard

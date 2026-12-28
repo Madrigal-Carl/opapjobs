@@ -23,7 +23,7 @@ class DemoApplicationSeeder extends Seeder
         }
 
         DB::transaction(function (): void {
-            $today = CarbonImmutable::now(config('app.timezone'))->startOfDay();
+            $today = CarbonImmutable::now(config('app.local_timezone'))->startOfDay();
             $curated = DemoApplicantSeeder::applicants();
             $applicants = User::role(Role::Applicant->value)->whereIn('email', array_column($curated, 'email'))->whereHas('applicantProfile')
                 ->with(['applicantProfile', 'documents', 'experiences'])->get()->keyBy('email');

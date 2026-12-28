@@ -12,6 +12,7 @@ use App\Models\JobPost;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -22,17 +23,9 @@ use Illuminate\Support\Str;
  */
 class PlatformOverviewRepository
 {
-    /** Stages in pipeline order; an application that reached one has passed every earlier one. */
-    private const FUNNEL = [
-        ApplicationStage::Reviewed,
-        ApplicationStage::Shortlisted,
-        ApplicationStage::ForInterview,
-        ApplicationStage::Endorsed,
-    ];
-
     private function now(): CarbonImmutable
     {
-        return CarbonImmutable::now(config('app.timezone'));
+        return CarbonImmutable::now(config('app.local_timezone'));
     }
 
     /** @return Builder<ApplicationInterview> */
@@ -52,17 +45,17 @@ class PlatformOverviewRepository
 
         $today = $this->interviews($user)
             ->where('status', InterviewStatus::Scheduled)
-            ->whereBetween('scheduled_at', [$now->startOfDay(), $now->endOfDay()]);
+            ->whereBetween('scheduled_at', [$now->startOfDay()->utc(), $now->endOfDay()->utc()]);
 
         $results = $this->interviews($user)
             ->where('status', InterviewStatus::Scheduled)
-            ->where('scheduled_at', '<', $now->startOfDay());
+            ->where('scheduled_at', '<', $now->startOfDay()->utc());
 
         return [
             'new_applications' => (clone $pending)->count(),
             'oldest_submitted_at' => $this->iso((clone $pending)->min('submitted_at')),
             'interviews_today' => (clone $today)->count(),
-            'next_interview_at' => $this->iso((clone $today)->where('scheduled_at', '>=', $now)->min('scheduled_at')),
+            'next_interview_at' => $this->iso((clone $today)->where('scheduled_at', '>=', $now->utc())->min('scheduled_at')),
             'results_to_record' => (clone $results)->count(),
             'oldest_result_at' => $this->iso((clone $results)->min('scheduled_at')),
             'closing_soon' => JobPost::query()->visibleTo($user)->active()
@@ -82,18 +75,18 @@ class PlatformOverviewRepository
         $start = $this->now()->subDays($days - 1)->startOfDay();
 
         $applications = Application::query()->visibleTo($user)->toBase()
-            ->where('submitted_at', '>=', $start)
-            ->selectRaw('DATE(submitted_at) AS day, COUNT(*) AS total')
-            ->groupByRaw('DATE(submitted_at)')
+            ->where('submitted_at', '>=', $start->utc())
+            ->selectRaw("DATE(submitted_at AT TIME ZONE 'UTC' AT TIME ZONE ?) AS day, COUNT(*) AS total", [config('app.local_timezone')])
+            ->groupBy('day')
             ->pluck('total', 'day');
 
         $endorsed = ApplicationStageHistory::query()
             ->whereIn('application_id', Application::query()->visibleTo($user)->select('applications.id'))
             ->where('to_stage', ApplicationStage::Endorsed)
-            ->where('created_at', '>=', $start)
+            ->where('created_at', '>=', $start->utc())
             ->toBase()
-            ->selectRaw('DATE(created_at) AS day, COUNT(*) AS total')
-            ->groupByRaw('DATE(created_at)')
+            ->selectRaw("DATE(created_at AT TIME ZONE 'UTC' AT TIME ZONE ?) AS day, COUNT(*) AS total", [config('app.local_timezone')])
+            ->groupBy('day')
             ->pluck('total', 'day');
 
         $series = [];
@@ -120,32 +113,24 @@ class PlatformOverviewRepository
     {
         $start = $this->now()->subDays($days - 1)->startOfDay();
 
-        $applications = Application::query()->visibleTo($user)
-            ->where('submitted_at', '>=', $start)
-            ->with('stageHistory:id,application_id,to_stage')
-            ->get(['id', 'stage']);
+        // Each application's furthest stage: its current one or any its history shows.
+        $rank = 'CASE %s WHEN \'reviewed\' THEN 1 WHEN \'shortlisted\' THEN 2 WHEN \'for_interview\' THEN 3 WHEN \'endorsed\' THEN 4 ELSE 0 END';
+        $furthest = Application::query()->visibleTo($user)
+            ->where('submitted_at', '>=', $start->utc())
+            ->selectRaw('GREATEST('.sprintf($rank, 'applications.stage').', (SELECT MAX('.sprintf($rank, 'history.to_stage').') FROM application_stage_history AS history WHERE history.application_id = applications.id)) AS furthest');
 
-        $rank = array_flip(array_map(fn (ApplicationStage $stage): string => $stage->value, self::FUNNEL));
-        $reached = array_fill(0, count(self::FUNNEL), 0);
-
-        foreach ($applications as $application) {
-            $furthest = -1;
-
-            foreach ([$application->stage, ...$application->stageHistory->pluck('to_stage')] as $stage) {
-                $furthest = max($furthest, $rank[$stage?->value] ?? -1);
-            }
-
-            for ($index = 0; $index <= $furthest; $index++) {
-                $reached[$index]++;
-            }
-        }
+        $reached = DB::query()->fromSub($furthest, 'reached')
+            ->selectRaw('furthest, COUNT(*) AS total')
+            ->groupBy('furthest')
+            ->pluck('total', 'furthest');
+        $atLeast = fn (int $rank): int => (int) $reached->filter(fn (mixed $total, int $furthest): bool => $furthest >= $rank)->sum();
 
         return [
-            'applied' => $applications->count(),
-            'reviewed' => $reached[0],
-            'shortlisted' => $reached[1],
-            'interviewed' => $reached[2],
-            'endorsed' => $reached[3],
+            'applied' => $atLeast(0),
+            'reviewed' => $atLeast(1),
+            'shortlisted' => $atLeast(2),
+            'interviewed' => $atLeast(3),
+            'endorsed' => $atLeast(4),
         ];
     }
 
@@ -184,9 +169,9 @@ class PlatformOverviewRepository
 
         $counts = $this->interviews($user)->toBase()
             ->whereNotIn('status', [InterviewStatus::Cancelled->value, InterviewStatus::Rescheduled->value])
-            ->whereBetween('scheduled_at', [$monday, $monday->addDays(4)->endOfDay()])
-            ->selectRaw('DATE(scheduled_at) AS day, COUNT(*) AS total')
-            ->groupByRaw('DATE(scheduled_at)')
+            ->whereBetween('scheduled_at', [$monday->utc(), $monday->addDays(4)->endOfDay()->utc()])
+            ->selectRaw("DATE(scheduled_at AT TIME ZONE 'UTC' AT TIME ZONE ?) AS day, COUNT(*) AS total", [config('app.local_timezone')])
+            ->groupBy('day')
             ->pluck('total', 'day');
 
         $week = [];
@@ -198,7 +183,7 @@ class PlatformOverviewRepository
 
         $today = array_values($this->interviews($user)
             ->whereNotIn('status', [InterviewStatus::Cancelled, InterviewStatus::Rescheduled])
-            ->whereBetween('scheduled_at', [$now->startOfDay(), $now->endOfDay()])
+            ->whereBetween('scheduled_at', [$now->startOfDay()->utc(), $now->endOfDay()->utc()])
             ->with(['application:id,applicant_user_id,job_post_id', 'application.applicant:id,name', 'application.jobPost:id,job_title'])
             ->orderBy('scheduled_at')
             ->get()
@@ -253,31 +238,23 @@ class PlatformOverviewRepository
     {
         $firstWeek = $this->now()->startOfWeek()->subWeeks($weeks - 1);
 
-        $firstMoves = ApplicationStageHistory::query()
+        $averages = ApplicationStageHistory::query()->toBase()
+            ->join('applications', 'applications.id', '=', 'application_stage_history.application_id')
             ->whereIn('application_id', Application::query()->visibleTo($user)->select('applications.id'))
-            ->where('from_stage', ApplicationStage::Pending)
-            ->where('to_stage', '!=', ApplicationStage::Withdrawn)
-            ->where('created_at', '>=', $firstWeek)
-            ->with('application:id,submitted_at')
-            ->get(['id', 'application_id', 'created_at']);
-
-        $buckets = array_fill(0, $weeks, []);
-
-        foreach ($firstMoves as $move) {
-            if ($move->application === null) {
-                continue;
-            }
-
-            $index = (int) floor($firstWeek->diffInDays($move->created_at) / 7);
-            $buckets[min($index, $weeks - 1)][] = $move->application->submitted_at->diffInHours($move->created_at) / 24;
-        }
+            ->where('from_stage', ApplicationStage::Pending->value)
+            ->where('to_stage', '!=', ApplicationStage::Withdrawn->value)
+            ->where('application_stage_history.created_at', '>=', $firstWeek->utc())
+            ->selectRaw('FLOOR(EXTRACT(EPOCH FROM application_stage_history.created_at - ?::timestamp) / 604800)::int AS week', [$firstWeek->utc()])
+            ->selectRaw('AVG(EXTRACT(EPOCH FROM application_stage_history.created_at - applications.submitted_at)) / 86400 AS days')
+            ->groupBy('week')
+            ->pluck('days', 'week');
 
         $series = [];
 
-        foreach ($buckets as $index => $values) {
+        for ($index = 0; $index < $weeks; $index++) {
             $series[] = [
                 'week_start' => $firstWeek->addWeeks($index)->toDateString(),
-                'days' => $values === [] ? null : round(array_sum($values) / count($values), 1),
+                'days' => isset($averages[$index]) ? round((float) $averages[$index], 1) : null,
             ];
         }
 
@@ -296,7 +273,7 @@ class PlatformOverviewRepository
 
         $counts = ApplicationStageHistory::query()->toBase()
             ->whereIn('changed_by_user_id', $members->pluck('id'))
-            ->where('created_at', '>=', $this->now()->startOfWeek())
+            ->where('created_at', '>=', $this->now()->startOfWeek()->utc())
             ->selectRaw('changed_by_user_id, COUNT(*) AS total')
             ->groupBy('changed_by_user_id')
             ->pluck('total', 'changed_by_user_id');

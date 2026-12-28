@@ -33,6 +33,12 @@ $pages = [
     'job profile' => ['jobs.show', 'guest', 'jobs/show', ['job' => '999999']],
     'contact' => ['contact', 'guest', 'contact'],
 
+    'privacy' => ['privacy', 'guest', 'article'],
+    'terms' => ['terms', 'guest', 'article'],
+    'accessibility' => ['accessibility', 'guest', 'article'],
+    'guides' => ['guides.index', 'guest', 'guides'],
+    'guide' => ['guides.show', 'guest', 'article', ['slug' => 'spot-a-real-job-offer']],
+
     'login' => ['login', 'guest', 'auth/login'],
     'register' => ['register', 'guest', 'auth/register'],
     'forgot password' => ['password.request', 'guest', 'auth/forgot-password'],
@@ -48,6 +54,7 @@ $pages = [
     'hiring overview' => ['dashboard.overview', 'agency', 'dashboard/overview/hiring'],
     'dashboard jobs' => ['dashboard.jobs', 'agency', 'dashboard/jobs'],
     'new job post' => ['dashboard.jobs.create', 'agency', 'dashboard/jobs/new'],
+    'employers' => ['dashboard.employers', 'agency', 'dashboard/employers'],
     'dashboard applications' => ['dashboard.applications', 'agency', 'dashboard/applications'],
     'dashboard schedule' => ['dashboard.schedule', 'agency', 'dashboard/schedule'],
     'applicants' => ['dashboard.applicants', 'agency', 'dashboard/applicants'],
@@ -91,6 +98,10 @@ $notPlainPages = [
     'dashboard.system.job-posts.edit', // needs a record: covered by SystemJobPostShowTest
     'dashboard.applications.show', // needs a record: the application flow below
     'dashboard.applications.documents', // a file download: ApplicationShowTest
+    'dashboard.applications.export', // a file download: ExportApplicationsTest
+    'profile.download', // a file download: DownloadMyDataTest
+    'sitemap', // XML: SearchAndErrorPagesTest
+    'robots', // plain text: SearchAndErrorPagesTest
     'profile.avatar', // an image: ApplicantProfileTest
     'notifications.index', // JSON: NotificationBellTest
     'jobs-for-you.stop', // a signed link that redirects: JobsForYouTest
@@ -322,7 +333,7 @@ test('a new applicant registers, verifies, signs out and signs back in', functio
     Notification::fake();
 
     $this->post(route('register.store'), [
-        'name' => 'Maria Santos', 'email' => 'maria@example.test', 'password' => 'password', 'password_confirmation' => 'password',
+        'name' => 'Maria Santos', 'email' => 'maria@example.test', 'password' => 'password', 'password_confirmation' => 'password', 'terms' => '1',
     ])->assertRedirect(route('verification.notice'));
     $user = User::query()->where('email', 'maria@example.test')->sole();
 

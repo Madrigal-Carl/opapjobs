@@ -130,7 +130,7 @@ class SystemAgencyService
         return [
             'agency' => [
                 'slug' => $agency->slug, 'agencyName' => $agency->agency_name, 'pathway' => $agency->pathway->value,
-                'dmwLicenseNumber' => $agency->dmw_license_number, 'verifiedAt' => $agency->verified_at?->format(DATE_ATOM),
+                'dmwLicenseNumber' => $agency->dmw_license_number, 'verifiedAt' => $agency->isLicenceVerified() ? $agency->verified_at?->format(DATE_ATOM) : null,
                 'agencyUserLimit' => $agency->agency_user_limit, 'logoUrl' => $agency->logoUrl(),
                 'about' => $agency->about, 'headquartersCity' => $agency->headquarters_city,
                 'yearEstablished' => $agency->year_established, 'agencySize' => $agency->agency_size,
@@ -182,9 +182,23 @@ class SystemAgencyService
     {
         $agency = $this->agencies->findForUpdate($agencyId);
 
+        if ($agency->isLicenceExpired()) {
+            throw ValidationException::withMessages(['licence_expires_on' => __('This licence has expired. Update its expiry date first.')]);
+        }
+
         if ($agency->verified_at === null) {
             $agency->forceFill(['verified_at' => now()])->save();
             $this->auditLogs->recordAgencyChange($actor, 'verified', $agency, [], $ipAddress);
+        }
+    }
+
+    public function unverify(User $actor, int $agencyId, ?string $ipAddress): void
+    {
+        $agency = $this->agencies->findForUpdate($agencyId);
+
+        if ($agency->verified_at !== null) {
+            $agency->forceFill(['verified_at' => null])->save();
+            $this->auditLogs->recordAgencyChange($actor, 'unverified', $agency, [], $ipAddress);
         }
     }
 
@@ -223,7 +237,8 @@ class SystemAgencyService
                 'publicPhone' => $agency->public_phone, 'publicEmail' => $agency->public_email,
                 'publicAddress' => $agency->public_address, 'facebookUrl' => $agency->facebook_url,
                 'instagramUrl' => $agency->instagram_url, 'xUrl' => $agency->x_url, 'websiteUrl' => $agency->website_url,
-                'verifiedAt' => $iso($agency->verified_at), 'agencyUserLimit' => $agency->agency_user_limit,
+                'verifiedAt' => $iso($agency->verified_at), 'licenceExpiresOn' => $agency->licence_expires_on?->toDateString(),
+                'licenceVerified' => $agency->isLicenceVerified(), 'agencyUserLimit' => $agency->agency_user_limit,
                 'suspendedAt' => $iso($agency->suspended_at), 'deletedAt' => $iso($agency->deleted_at),
                 'createdAt' => $iso($agency->created_at), 'updatedAt' => $iso($agency->updated_at),
             ],
@@ -256,9 +271,10 @@ class SystemAgencyService
                 'text' => sprintf('%s %s %s',
                     $entry->actor->name ?? 'Someone',
                     str_replace('_', ' ', Str::afterLast($entry->action, '.')),
-                    match ($entry->subject_type) {
-                        Agency::class => $agency->agency_name,
-                        JobPost::class => $labels['job_posts'][$entry->subject_id] ?? 'a job post',
+                    match (true) {
+                        $entry->action === 'applications.exported' => 'the applications list',
+                        $entry->subject_type === Agency::class => $agency->agency_name,
+                        $entry->subject_type === JobPost::class => $labels['job_posts'][$entry->subject_id] ?? 'a job post',
                         default => $labels['users'][$entry->subject_id] ?? 'an account',
                     },
                 ),

@@ -174,6 +174,34 @@ class AccountService
         return $user->load('staffProfile');
     }
 
+    /** A suspended applicant is signed out, can't sign in and leaves the agencies' directory. Their applications stay. */
+    public function changeApplicantStatus(User $actor, int $userId, string $status, string $ipAddress): void
+    {
+        $applicant = $this->accounts->findApplicantForUpdate($userId);
+        $suspend = $status === 'suspended';
+
+        if ($suspend === ($applicant->suspended_at !== null)) {
+            return;
+        }
+
+        $applicant->forceFill(['suspended_at' => $suspend ? now() : null])->save();
+        if ($suspend) {
+            $this->accounts->deleteSessionsFor($applicant->id);
+        }
+        $this->auditLogs->log($actor, $suspend ? 'account.suspended' : 'account.reactivated', $applicant, [], $ipAddress);
+    }
+
+    /** The first superadmin on a new server, or another one; run from the command line only. */
+    public function createSuperadmin(string $name, string $email, string $password): User
+    {
+        $user = User::query()->create(['name' => $name, 'email' => mb_strtolower(trim($email)), 'password' => $password]);
+        $user->forceFill(['email_verified_at' => now()])->save();
+        $user->assignRole(Role::Superadmin->value);
+        $this->auditLogs->log($user, 'account.superadmin_created', $user, [], '127.0.0.1');
+
+        return $user;
+    }
+
     public function archive(User $actor, int $userId, string $ipAddress): User
     {
         $user = $this->lockAccount($actor, $userId);

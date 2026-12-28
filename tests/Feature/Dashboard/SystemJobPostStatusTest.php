@@ -36,7 +36,7 @@ test('reopening an expired post needs a new closing date in the future', functio
     $this->actingAs($this->superadmin)->post(statusRoute($post), ['action' => 'reopen', 'closing_date' => $date])
         ->assertInvalid(['closing_date']);
 
-    expect($post->fresh()->closing_date->toDateString())->toBe(now()->subDay()->toDateString());
+    expect($post->fresh()->closing_date->toDateString())->toBe(now(config('app.local_timezone'))->subDay()->toDateString());
 })->with([null, '2000-01-01']);
 
 test('reopening an expired post with a new date sets it', function () {

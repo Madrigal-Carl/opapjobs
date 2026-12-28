@@ -58,6 +58,8 @@ function emptyProfile(owner: ProfileOwner | null): ApplicantProfile {
         skills: [],
         documents: [],
         coverLetter: '',
+        availability: '',
+        pathway: '',
     };
 }
 
@@ -81,6 +83,9 @@ function toPayload(profile: ApplicantProfile) {
         location: profile.location,
         summary: profile.summary,
         is_visible: profile.visibleToEmployers,
+        availability: profile.availability || null,
+        pathway: profile.pathway || null,
+        cover_letter: profile.coverLetter,
         experiences: profile.experiences.map(
             ({ role, company, start, end, location, description }) => ({
                 role,

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { ApplicantScope } from '@/components/applicant/applicant-scope';
+import { InterviewPanel } from '@/components/applicant/interview-panel';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { useApplications } from '@/contexts/applications-context';
@@ -203,7 +204,7 @@ function MyJobsBody(rows: MyJobsProps) {
                                     <p>{tabCopy?.empty}</p>
                                     <Button asChild>
                                         <Link href={jobsIndex.url()}>
-                                            Browse verified jobs
+                                            Browse jobs
                                         </Link>
                                     </Button>
                                 </div>
@@ -374,6 +375,13 @@ function JobCard({ job, tab }: { job: ApplicantJobPost; tab: MyJobsTab }) {
                 ) : (
                     <StageTrack stage={job.applicationStage} />
                 ))}
+
+            {job.interview && (
+                <InterviewPanel
+                    interview={job.interview}
+                    jobTitle={job.title}
+                />
+            )}
 
             <div className="myjobs-card-foot">
                 <p className="myjobs-date">{date}</p>

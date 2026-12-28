@@ -35,7 +35,7 @@ class JobsForYouNotification extends Notification implements ShouldQueue
             'title' => $post->job_title,
             'reason' => $reason,
             'agency' => $post->agency->agency_name,
-            'verified' => $post->agency->verified_at !== null,
+            'verified' => $post->agency->isLicenceVerified(),
             'salary' => PublicDisplay::salary($post->salary_currency?->value, $post->monthly_salary_min, $post->monthly_salary_max),
             'location' => $post->work_location,
             'vacancies' => $post->vacant_positions,

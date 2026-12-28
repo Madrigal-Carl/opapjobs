@@ -164,7 +164,6 @@ test('application pagination returns stable rows metadata and out of range fallb
 });
 
 test('application kpis ignore filters and include all post statuses within the same visibility scope', function () {
-    config(['app.timezone' => 'Asia/Manila']);
     $this->travelTo(CarbonImmutable::parse('2026-10-18 12:00:00', 'Asia/Manila'));
     $agency = Agency::factory()->create();
     $poster = User::factory()->agency()->forAgency($agency)->create();

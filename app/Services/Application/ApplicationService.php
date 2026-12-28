@@ -4,9 +4,11 @@ namespace App\Services\Application;
 
 use App\Enums\ApplicationStage;
 use App\Enums\DataScope;
+use App\Enums\InterviewReply;
 use App\Enums\InterviewStatus;
 use App\Events\ApplicationStageChanged;
 use App\Events\ApplicationWithdrawn;
+use App\Events\InterviewReplied;
 use App\Events\InterviewUpdated;
 use App\Exceptions\Application\IllegalApplicationTransitionException;
 use App\Models\ApplicantDocument;
@@ -22,6 +24,7 @@ use App\Support\DataScopeResolver;
 use App\Support\InterviewIndexFilters;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\LazyCollection;
 use InvalidArgumentException;
 
 /**
@@ -209,6 +212,31 @@ class ApplicationService
         $cancelled = $this->interviews->closeScheduled($application, $applicant, InterviewStatus::Cancelled);
         $this->transition($application, $applicant, ApplicationStage::Withdrawn, null, $ipAddress);
         ApplicationWithdrawn::dispatch($application, $cancelled > 0);
+    }
+
+    /** The applicant confirms, declines or asks to move their own interview. The agency decides what happens next. */
+    public function replyToInterview(User $applicant, int $interviewId, InterviewReply $reply, ?string $note, string $ipAddress): void
+    {
+        $interview = $this->interviews->findOwnForUpdate($applicant, $interviewId);
+        if (! $interview->canBeAnswered()) {
+            throw IllegalApplicationTransitionException::interviewNotAnswerable();
+        }
+
+        $this->interviews->recordReply($interview, $reply, $note);
+        $this->audit->recordInterviewChange($interview, $applicant, 'replied', $ipAddress);
+        InterviewReplied::dispatch($interview, $reply, $note);
+    }
+
+    /**
+     * Every application matching the list's filters. Logged, because it takes applicants' details out of the system.
+     *
+     * @return LazyCollection<int, Application>
+     */
+    public function export(User $user, ApplicationIndexFilters $filters, string $ipAddress): LazyCollection
+    {
+        $this->audit->log($user, 'applications.exported', $user, array_keys(array_filter($filters->toArray())), $ipAddress);
+
+        return $this->applications->exportForUser($user, $filters);
     }
 
     public function document(User $user, int $id, int $documentId): ApplicantDocument

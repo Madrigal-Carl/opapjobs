@@ -217,12 +217,7 @@ export default function AgenciesIndex({
 
     return (
         <>
-            <Head title="Find DMW-Accredited Recruitment Agencies | OPAP Jobs Abroad">
-                <meta
-                    name="description"
-                    content="Browse verified landbased and seabased recruitment agencies accredited for Filipino jobseekers."
-                />
-            </Head>
+            <Head title="Recruitment agencies" />
 
             <section className="agencies-hero" aria-labelledby="agencies-title">
                 <div className="shell agencies-hero-inner">
@@ -232,9 +227,9 @@ export default function AgenciesIndex({
                         <em>you can trust.</em>
                     </h1>
                     <p className="agencies-hero-lede">
-                        Browse DMW-accredited recruitment agencies with clear
-                        specialties, current openings, and direct next steps for
-                        your overseas journey.
+                        Browse recruitment agencies with clear specialties,
+                        current openings, and direct next steps for your
+                        overseas journey.
                     </p>
                 </div>
             </section>
@@ -276,8 +271,8 @@ export default function AgenciesIndex({
                                         onChange={(event) =>
                                             setKeyword(event.target.value)
                                         }
-                                        placeholder="Search DMW-accredited landbased and seabased agencies"
-                                        aria-label="Search DMW-accredited agencies"
+                                        placeholder="Search landbased and seabased agencies"
+                                        aria-label="Search agencies"
                                         data-testid="input-agencies-keyword"
                                     />
                                 </div>
@@ -418,17 +413,17 @@ export default function AgenciesIndex({
                             <SearchX size={34} aria-hidden="true" />
                             <h3>No agencies match your search</h3>
                             <p>Try a different name or country.</p>
-                            <a
-                                href="#"
-                                onClick={(event) => {
-                                    event.preventDefault();
+                            <button
+                                type="button"
+                                className="min-h-12 px-3 font-bold! text-[#1F6F66] underline"
+                                onClick={() => {
                                     setKeyword('');
                                     setCountryQuery('');
                                     update({ q: '', country: '', page: 1 });
                                 }}
                             >
                                 Clear filters
-                            </a>
+                            </button>
                         </div>
                     )}
 

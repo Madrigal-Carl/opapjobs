@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 
 class ApplicationRepository
 {
@@ -83,8 +84,30 @@ class ApplicationRepository
         ];
     }
 
+    /** @return LazyCollection<int, Application> */
+    public function exportForUser(User $user, ApplicationIndexFilters $filters): LazyCollection
+    {
+        return $this->filteredForUser($user, $filters)
+            ->with(['applicant:id,name,email', 'applicant.applicantProfile:user_id,phone_number,current_location', 'jobPost.agency:id,agency_name'])
+            ->lazy(500);
+    }
+
     /** @return LengthAwarePaginator<int, Application> */
     public function paginateForUser(User $user, ApplicationIndexFilters $filters): LengthAwarePaginator
+    {
+        $query = $this->filteredForUser($user, $filters);
+
+        $results = $query->paginate($filters->perPage, page: $filters->page)->withQueryString();
+
+        if ($results->currentPage() > $results->lastPage()) {
+            $results = $query->paginate($filters->perPage, page: $results->lastPage(), total: $results->total())->withQueryString();
+        }
+
+        return $results;
+    }
+
+    /** @return Builder<Application> */
+    private function filteredForUser(User $user, ApplicationIndexFilters $filters): Builder
     {
         // Only a viewer who sees every Agency has an Agency column to fill and search.
         $seesAllAgencies = DataScopeResolver::for($user) === DataScope::All;
@@ -113,23 +136,17 @@ class ApplicationRepository
         };
         $query->orderByDesc('applications.id');
 
-        $results = $query->paginate($filters->perPage, page: $filters->page)->withQueryString();
-
-        if ($results->currentPage() > $results->lastPage()) {
-            $results = $query->paginate($filters->perPage, page: $results->lastPage(), total: $results->total())->withQueryString();
-        }
-
-        return $results;
+        return $query;
     }
 
     /** @return array{total_applicants: int, new_today: int, reviewed: int, shortlisted: int} */
     public function kpisForUser(User $user): array
     {
-        $today = now(config('app.timezone'));
+        $today = now(config('app.local_timezone'));
         $applications = Application::query()->visibleTo($user)->toBase()
             ->selectRaw('COUNT(*) AS total_applicants')
             ->selectRaw('SUM(CASE WHEN submitted_at BETWEEN ? AND ? THEN 1 ELSE 0 END) AS new_today', [
-                $today->copy()->startOfDay(), $today->copy()->endOfDay(),
+                $today->copy()->startOfDay()->utc(), $today->copy()->endOfDay()->utc(),
             ])
             ->selectRaw('SUM(CASE WHEN stage = ? THEN 1 ELSE 0 END) AS reviewed', [ApplicationStage::Reviewed->value])
             ->selectRaw('SUM(CASE WHEN stage = ? THEN 1 ELSE 0 END) AS shortlisted', [ApplicationStage::Shortlisted->value])

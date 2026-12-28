@@ -2,9 +2,11 @@
 
 namespace App\Repositories\Site;
 
+use App\Enums\InterviewStatus;
 use App\Models\ApplicantDocument;
 use App\Models\ApplicantProfile;
 use App\Models\Application;
+use App\Models\ApplicationInterview;
 use App\Models\JobPost;
 use App\Models\JobPostQuestion;
 use App\Models\SavedJobPost;
@@ -63,6 +65,25 @@ class ApplicantRepository
         }
 
         ApplicantProfile::syncExperience($user->id);
+    }
+
+    /**
+     * Adds each applied job's booked interview, if any, as its `bookedInterview` relation.
+     *
+     * @param  Collection<int, JobPost>  $posts
+     * @return Collection<int, JobPost>
+     */
+    public function loadBookedInterviews(Collection $posts, int $userId): Collection
+    {
+        $interviews = ApplicationInterview::query()
+            ->join('applications', 'applications.id', '=', 'application_interviews.application_id')
+            ->where('applications.applicant_user_id', $userId)
+            ->where('application_interviews.status', InterviewStatus::Scheduled->value)
+            ->orderBy('application_interviews.id')
+            ->get(['application_interviews.*', 'applications.job_post_id'])
+            ->keyBy('job_post_id');
+
+        return $posts->each(fn (JobPost $post) => $post->setRelation('bookedInterview', $interviews->get($post->id)));
     }
 
     public function setAvatarPath(User $user, string $path): ?string

@@ -69,6 +69,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Local Timezone
+    |--------------------------------------------------------------------------
+    |
+    | Times are stored in UTC above. "Today", closing dates and daily counts
+    | follow this timezone instead.
+    |
+    */
+
+    'local_timezone' => 'Asia/Manila',
+
+    // Load balancer addresses, comma separated or *, so links stay https and sign-in limits see the real visitor.
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

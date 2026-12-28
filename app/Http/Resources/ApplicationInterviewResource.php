@@ -35,6 +35,8 @@ class ApplicationInterviewResource extends JsonResource
             'notes' => $this->notes,
             'cancellation_reason' => $this->cancellation_reason,
             'status' => $this->status->value,
+            'applicant_reply' => $this->applicant_reply?->value,
+            'applicant_reply_note' => $this->applicant_reply_note,
             'can_update' => $canManage && $this->status === InterviewStatus::Scheduled,
         ];
     }

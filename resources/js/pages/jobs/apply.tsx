@@ -6,6 +6,7 @@ import {
     ChevronRight,
     CircleCheck,
     Info,
+    FileText,
     ShieldCheck,
     Sparkles,
     TriangleAlert,
@@ -196,6 +197,8 @@ function JobApplyBody({
     const [coverFile, setCoverFile] = useState<File | null>(null);
     const submitting = useRef(false);
     const hasLoadedDraft = useRef(false);
+    /** Holds only the default letter; not stored, so a later edit to that letter still counts. */
+    const untouchedDraft = useRef<ApplicationDraftRecord | null>(null);
     const columnRef = useRef<HTMLDivElement>(null);
     const hasMovedFocus = useRef(false);
     const pendingField = useRef<string | null>(null);
@@ -261,7 +264,14 @@ function JobApplyBody({
                   ? 3
                   : 4,
         ) as ApplicationStep;
-        setDraft({ ...stored, furthestStep: validStep });
+        // A new application starts from the applicant's saved cover letter.
+        const loaded = { ...stored, furthestStep: validStep };
+        if (!hasContent) {
+            loaded.coverLetter = profile.coverLetter;
+            untouchedDraft.current = loaded;
+        }
+
+        setDraft(loaded);
         setRestored(hasContent);
 
         /** Reopen at the reached step unless a resume or newly required answer is missing. */
@@ -271,7 +281,14 @@ function JobApplyBody({
 
         hasLoadedDraft.current = true;
         setDraftReady(true);
-    }, [draftKey, required, hasQuestions, resumeFile, missingDocuments.length]);
+    }, [
+        draftKey,
+        required,
+        hasQuestions,
+        resumeFile,
+        missingDocuments.length,
+        profile.coverLetter,
+    ]);
 
     const isFirstWrite = useRef(true);
 
@@ -287,7 +304,7 @@ function JobApplyBody({
             return;
         }
 
-        if (!hasLoadedDraft.current) {
+        if (!hasLoadedDraft.current || draft === untouchedDraft.current) {
             return;
         }
 
@@ -537,10 +554,14 @@ function JobApplyBody({
     };
 
     const startOver = () => {
-        const fresh = newDraftRecord();
+        const fresh = {
+            ...newDraftRecord(),
+            coverLetter: profile.coverLetter,
+        };
 
+        untouchedDraft.current = fresh;
         setDraft(fresh);
-        writeApplicationDraft(draftKey, fresh);
+        writeApplicationDraft(draftKey, newDraftRecord());
         setRestored(false);
         setBlocked([]);
         setSubmitted(false);
@@ -734,9 +755,9 @@ function JobApplyBody({
                                 <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-[#5D7180]">
                                     <span className="inline-flex items-center gap-1.5 font-bold text-[#1F6F66]">
                                         {job.poeaLicenseNo && (
-                                            <CircleCheck
+                                            <FileText
                                                 size={17}
-                                                aria-label="Verified"
+                                                aria-hidden="true"
                                             />
                                         )}
                                         {job.agency}
@@ -1362,7 +1383,7 @@ function ApplyRail({
                     />
                     <div className="flex flex-col gap-0.5">
                         <p className="m-0 font-bold text-[#102A43]">
-                            Verified agency
+                            Agency licence on file
                         </p>
                         <p className="m-0 text-[15px] text-[#17334B]">
                             {job.agency}

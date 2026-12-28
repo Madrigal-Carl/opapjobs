@@ -44,7 +44,7 @@ class DemoPublicCatalogSeeder extends Seeder
         }
 
         DB::transaction(function (): void {
-            $today = CarbonImmutable::now(config('app.timezone'))->startOfDay();
+            $today = CarbonImmutable::now(config('app.local_timezone'))->startOfDay();
             $now = CarbonImmutable::now();
             $password = Hash::make('password');
             $superadmin = User::withTrashed()->where('email', 'superadmin@example.test')->first()
@@ -363,7 +363,7 @@ class DemoPublicCatalogSeeder extends Seeder
 
     private function printSummary(): void
     {
-        $today = CarbonImmutable::now(config('app.timezone'))->toDateString();
+        $today = CarbonImmutable::now(config('app.local_timezone'))->toDateString();
         $public = Agency::query()->whereNull('suspended_at')->selectRaw('pathway, COUNT(*) AS total')->groupBy('pathway')->pluck('total', 'pathway');
         $active = JobPost::query()->active()->count();
         $notActive = JobPost::query()->count() - $active;

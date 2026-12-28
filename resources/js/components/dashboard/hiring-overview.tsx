@@ -59,7 +59,9 @@ export function HiringOverview({ data }: { data: HiringOverviewData }) {
             : hour < 18
               ? 'Good afternoon'
               : 'Good evening';
-    const todayIso = now.toLocaleDateString('en-CA');
+    const todayIso = now.toLocaleDateString('en-CA', {
+        timeZone: 'Asia/Manila',
+    });
 
     const setPeriod = (period: number) =>
         router.get(

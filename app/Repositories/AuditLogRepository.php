@@ -33,7 +33,7 @@ class AuditLogRepository
         ]);
     }
 
-    /** @param 'scheduled'|'rescheduled'|'status_changed' $action */
+    /** @param 'scheduled'|'rescheduled'|'status_changed'|'replied' $action */
     public function recordInterviewChange(ApplicationInterview $interview, User $actor, string $action, string $ipAddress): void
     {
         AuditLog::query()->create([

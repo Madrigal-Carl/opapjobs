@@ -31,12 +31,7 @@ export default function Contact({ subjects }: { subjects: ContactSubject[] }) {
 
     return (
         <>
-            <Head>
-                <title>
-                    Contact OPAP Jobs Abroad — applications, agencies and
-                    support
-                </title>
-            </Head>
+            <Head title="Contact us" />
 
             <section className="contact-body">
                 <div className="shell">
@@ -152,12 +147,12 @@ export default function Contact({ subjects }: { subjects: ContactSubject[] }) {
                                     Ready to look at real openings?
                                 </p>
                                 <p className="contact-cta-body">
-                                    Every listing here names the accredited
-                                    agency handling it.
+                                    Every listing here names the agency handling
+                                    it.
                                 </p>
                                 <Button asChild size="sm">
                                     <a href={jobsIndex.url()}>
-                                        Browse verified jobs{' '}
+                                        Browse jobs{' '}
                                         <ChevronRight
                                             size={14}
                                             aria-hidden="true"

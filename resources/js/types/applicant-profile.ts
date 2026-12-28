@@ -1,3 +1,6 @@
+import type { Availability } from '@/data/system/types';
+import type { Pathway } from './agency';
+
 /**
  * Applicant-side resume shapes.
  *
@@ -82,7 +85,11 @@ export type ApplicantProfile = {
     certifications: ResumeCertification[];
     skills: ResumeSkill[];
     documents: ResumeDocument[];
+    /** The letter each new application starts from. */
     coverLetter: string;
+    /** Empty until the applicant chooses one. */
+    availability: Availability | '';
+    pathway: Pathway | '';
 };
 
 /** The signed-in Inertia user, narrowed to what the mock profile needs. */

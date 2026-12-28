@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\Pathway;
 use Database\Factories\AgencyFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +17,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property Pathway $pathway
  * @property Carbon|null $verified_at
+ * @property Carbon|null $licence_expires_on The licence is valid through this day, Philippine time
  * @property Carbon|null $suspended_at
  */
 class Agency extends Model
@@ -28,7 +31,7 @@ class Agency extends Model
         'slug', 'agency_name', 'pathway', 'dmw_license_number', 'agency_size',
         'headquarters_city', 'about', 'logo_path', 'year_established',
         'public_phone', 'public_email', 'public_address', 'facebook_url',
-        'instagram_url', 'x_url', 'website_url', 'verified_at',
+        'instagram_url', 'x_url', 'website_url', 'verified_at', 'licence_expires_on',
         'agency_user_limit', 'admin_user_id', 'suspended_at', 'created_by_user_id',
     ];
 
@@ -39,6 +42,7 @@ class Agency extends Model
             'year_established' => 'integer',
             'agency_user_limit' => 'integer',
             'verified_at' => 'datetime',
+            'licence_expires_on' => 'date',
             'suspended_at' => 'datetime',
         ];
     }
@@ -88,6 +92,42 @@ class Agency extends Model
     public function applications(): HasManyThrough
     {
         return $this->hasManyThrough(Application::class, JobPost::class);
+    }
+
+    /** OPAP checked the DMW licence and it hasn't expired. */
+    public function isLicenceVerified(): bool
+    {
+        return $this->verified_at !== null && ! $this->isLicenceExpired();
+    }
+
+    public function isLicenceExpired(): bool
+    {
+        return $this->licence_expires_on !== null && $this->licence_expires_on->toDateString() < self::licenceDay();
+    }
+
+    /** @param Builder<$this> $query */
+    #[Scope]
+    protected function licenceVerified(Builder $query): void
+    {
+        $query->whereNotNull('agencies.verified_at')->where(fn (Builder $date) => $date
+            ->whereNull('agencies.licence_expires_on')->orWhere('agencies.licence_expires_on', '>=', self::licenceDay()));
+    }
+
+    /**
+     * Never checked, or checked but expired since.
+     *
+     * @param  Builder<$this>  $query
+     */
+    #[Scope]
+    protected function licenceNotVerified(Builder $query): void
+    {
+        $query->where(fn (Builder $either) => $either
+            ->whereNull('agencies.verified_at')->orWhere('agencies.licence_expires_on', '<', self::licenceDay()));
+    }
+
+    private static function licenceDay(): string
+    {
+        return now(config('app.local_timezone'))->toDateString();
     }
 
     /** `archived`, `suspended` or `active`, in that order of precedence. */

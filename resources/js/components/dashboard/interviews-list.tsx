@@ -35,6 +35,7 @@ import { useServerTable } from '@/hooks/use-server-table';
 import { show as showApplication } from '@/routes/dashboard/applications';
 import {
     INTERVIEW_MODE_LABELS,
+    INTERVIEW_REPLY_LABELS,
     formatInterviewTime,
     type DashboardInterviewFilters,
     type DashboardInterviewKpis,
@@ -129,7 +130,19 @@ export const interviewColumns: Column<DashboardInterviewRow>[] = [
         key: 'status',
         header: 'Status',
         width: '11%',
-        cell: ({ status }) => <InterviewStatusBadge status={status} />,
+        cell: ({ status, applicant_reply, applicant_reply_note }) => (
+            <>
+                <InterviewStatusBadge status={status} />
+                {applicant_reply && status === 'scheduled' && (
+                    <span
+                        className="mt-1 block text-xs text-[#5D7180]"
+                        title={applicant_reply_note ?? undefined}
+                    >
+                        {INTERVIEW_REPLY_LABELS[applicant_reply]}
+                    </span>
+                )}
+            </>
+        ),
     },
 ];
 

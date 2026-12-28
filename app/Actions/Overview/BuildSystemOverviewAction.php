@@ -13,6 +13,7 @@ use App\Models\Application;
 use App\Models\AuditLog;
 use App\Models\JobPost;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -39,6 +40,45 @@ class BuildSystemOverviewAction
      */
     public function execute(): array
     {
+        // The counts scan whole tables, so they refresh every five minutes; the parts people act on stay live.
+        $counts = Cache::remember('overview.system.'.now(config('app.local_timezone'))->toDateString(), now()->addMinutes(5), fn (): array => $this->counts());
+        $suspendedWithLivePosts = Agency::query()->whereNotNull('suspended_at')->whereHas('jobPosts', fn ($query) => $query->active());
+
+        return [
+            ...$counts,
+            'attention' => [
+                'unverified_agencies' => Agency::query()->licenceNotVerified()->count(),
+                'suspended_with_live_posts' => (clone $suspendedWithLivePosts)->count(),
+                'suspended_example' => (clone $suspendedWithLivePosts)->value('agency_name'),
+                'expired_posts' => JobPost::query()->expired()->count(),
+                'suspended_users' => User::query()->whereNotNull('suspended_at')->count(),
+            ],
+            'recent' => array_values(AuditLog::query()->with('actor:id,name')->latest('created_at')->latest('id')->limit(4)->get()
+                ->map(fn (AuditLog $entry): array => [
+                    'id' => $entry->id,
+                    'action' => Str::headline(Str::afterLast($entry->action, '.')),
+                    'subject' => Str::headline(class_basename($entry->subject_type)),
+                    'subject_id' => $entry->subject_id,
+                    'actor' => $entry->actor?->name,
+                    'change' => $this->describeChange($entry->changes),
+                    'created_at' => $entry->created_at->toIso8601String(),
+                ])->all()),
+        ];
+    }
+
+    /**
+     * @return array{
+     *     agencies: array{total: int, active: int, suspended: int},
+     *     users: array{total: int, active: int, suspended: int, roles: array<string, int>},
+     *     job_posts: array{total: int, active: int, expired: int, closed: int, pathways: array<string, int>},
+     *     applications: array{total: int, interview: int, hired: int, not_selected: int, withdrawn: int, stages: array<string, int>},
+     *     agency_totals: array<string, int|float|null>,
+     *     agency_rows: list<array<string, mixed>>,
+     *     applicants: array{total: int, pathways: array<string, int>, availability: array<string, int>}
+     * }
+     */
+    private function counts(): array
+    {
         $status = JobPost::displayStatusExpression();
         $postStatuses = JobPost::query()->notArchived()
             ->selectRaw("{$status['sql']} as display_status, count(*) as total", $status['bindings'])
@@ -50,20 +90,23 @@ class BuildSystemOverviewAction
         $roles = DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
             ->where('model_has_roles.model_type', (new User)->getMorphClass())
             ->selectRaw('roles.name, count(*) as total')->groupBy('roles.name')->pluck('total', 'name');
-        $suspendedWithLivePosts = Agency::query()->whereNotNull('suspended_at')->whereHas('jobPosts', $livePosts);
 
-        $agencies = Agency::query()
+        $agencies = Agency::query()->toBase()
+            ->selectRaw('COUNT(*) AS total, COUNT(suspended_at) AS suspended, COALESCE(SUM(agency_user_limit), 0) AS seats')
+            ->first();
+        $listedAgencies = Agency::query()->select('id');
+        $busiest = Agency::query()
             ->withCount(['staffUsers', 'applications', 'reviews', 'jobPosts' => fn ($query) => $query->notArchived()])
             ->withCount(['jobPosts as active_posts_count' => $livePosts])
             ->withAvg('reviews', 'rating')
-            ->orderBy('agency_name')
-            ->get();
+            ->orderByDesc('applications_count')->orderBy('agency_name')
+            ->limit(8)->get();
 
         return [
             'agencies' => [
-                'total' => $agencies->count(),
-                'active' => $agencies->whereNull('suspended_at')->count(),
-                'suspended' => $agencies->whereNotNull('suspended_at')->count(),
+                'total' => (int) $agencies->total,
+                'active' => $agencies->total - $agencies->suspended,
+                'suspended' => (int) $agencies->suspended,
             ],
             'users' => [
                 'total' => User::query()->count(),
@@ -90,23 +133,16 @@ class BuildSystemOverviewAction
                     ->reject(fn (ApplicationStage $stage): bool => in_array($stage, [ApplicationStage::NotSelected, ApplicationStage::Withdrawn], true))
                     ->mapWithKeys(fn (ApplicationStage $stage): array => [$stage->value => (int) ($stages[$stage->value] ?? 0)])->all(),
             ],
-            'attention' => [
-                'unverified_agencies' => $agencies->whereNull('verified_at')->count(),
-                'suspended_with_live_posts' => (clone $suspendedWithLivePosts)->count(),
-                'suspended_example' => (clone $suspendedWithLivePosts)->value('agency_name'),
-                'expired_posts' => (int) ($postStatuses['expired'] ?? 0),
-                'suspended_users' => User::query()->whereNotNull('suspended_at')->count(),
-            ],
             'agency_totals' => [
-                'staff' => (int) $agencies->sum('staff_users_count'),
-                'seats' => (int) $agencies->sum('agency_user_limit'),
-                'active_posts' => (int) $agencies->sum('active_posts_count'),
-                'posts' => (int) $agencies->sum('job_posts_count'),
-                'applications' => (int) $agencies->sum('applications_count'),
+                'staff' => User::query()->whereIn('agency_id', $listedAgencies)->count(),
+                'seats' => (int) $agencies->seats,
+                'active_posts' => JobPost::query()->active()->whereIn('agency_id', $listedAgencies)->count(),
+                'posts' => JobPost::query()->notArchived()->whereIn('agency_id', $listedAgencies)->count(),
+                'applications' => Application::query()->whereHas('jobPost', fn ($query) => $query->whereIn('agency_id', $listedAgencies))->count(),
                 'rating' => ($average = AgencyReview::query()->avg('rating')) !== null ? round((float) $average, 1) : null,
-                'reviews' => (int) $agencies->sum('reviews_count'),
+                'reviews' => AgencyReview::query()->whereIn('agency_id', $listedAgencies)->count(),
             ],
-            'agency_rows' => array_values($agencies->sortByDesc('applications_count')->take(8)->map(fn (Agency $agency): array => [
+            'agency_rows' => array_values($busiest->map(fn (Agency $agency): array => [
                 'id' => $agency->id,
                 'name' => $agency->agency_name,
                 'city' => $agency->headquarters_city,
@@ -121,38 +157,23 @@ class BuildSystemOverviewAction
                 'reviews' => $agency->reviews_count,
             ])->all()),
             'applicants' => $this->applicants(),
-            'recent' => array_values(AuditLog::query()->with('actor:id,name')->latest('created_at')->latest('id')->limit(4)->get()
-                ->map(fn (AuditLog $entry): array => [
-                    'id' => $entry->id,
-                    'action' => Str::headline(Str::afterLast($entry->action, '.')),
-                    'subject' => Str::headline(class_basename($entry->subject_type)),
-                    'subject_id' => $entry->subject_id,
-                    'actor' => $entry->actor?->name,
-                    'change' => $this->describeChange($entry->changes),
-                    'created_at' => $entry->created_at->toIso8601String(),
-                ])->all()),
         ];
     }
 
     /** @return array{total: int, pathways: array<string, int>, availability: array<string, int>} */
     private function applicants(): array
     {
-        $profiles = ApplicantProfile::query()->get(['preferred_pathway', 'availability']);
+        $pathways = ApplicantProfile::query()->toBase()
+            ->selectRaw("COALESCE(preferred_pathway, 'none') AS value, COUNT(*) AS total")->groupBy('value')->pluck('total', 'value');
+        $availability = ApplicantProfile::query()->toBase()
+            ->selectRaw("COALESCE(availability, 'none') AS value, COUNT(*) AS total")->groupBy('value')->pluck('total', 'value');
 
         return [
-            'total' => $profiles->count(),
-            'pathways' => [
-                ...collect(Pathway::cases())->mapWithKeys(fn (Pathway $pathway): array => [
-                    $pathway->value => $profiles->where('preferred_pathway', $pathway)->count(),
-                ])->all(),
-                'none' => $profiles->whereNull('preferred_pathway')->count(),
-            ],
-            'availability' => [
-                ...collect(Availability::cases())->mapWithKeys(fn (Availability $availability): array => [
-                    $availability->value => $profiles->where('availability', $availability)->count(),
-                ])->all(),
-                'none' => $profiles->whereNull('availability')->count(),
-            ],
+            'total' => (int) $pathways->sum(),
+            'pathways' => collect([...array_column(Pathway::cases(), 'value'), 'none'])
+                ->mapWithKeys(fn (string $value): array => [$value => (int) ($pathways[$value] ?? 0)])->all(),
+            'availability' => collect([...array_column(Availability::cases(), 'value'), 'none'])
+                ->mapWithKeys(fn (string $value): array => [$value => (int) ($availability[$value] ?? 0)])->all(),
         ];
     }
 

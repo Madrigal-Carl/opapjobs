@@ -23,7 +23,7 @@ class PublicAgencyProfileResource extends PublicAgencyCardResource
             'headquartersCity' => $this->cap($this->headquarters_city, 120),
             'about' => $this->cap($this->about, 5000),
             'yearEstablished' => $year,
-            'yearsInOperation' => $year === null ? null : max(0, (int) now(config('app.timezone'))->year - $year),
+            'yearsInOperation' => $year === null ? null : max(0, (int) now(config('app.local_timezone'))->year - $year),
             'size' => $this->cap($this->agency_size, 120),
             'contact' => [
                 'phone' => $this->cap($this->getAttribute('public_phone'), 60),

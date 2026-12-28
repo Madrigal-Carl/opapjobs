@@ -574,7 +574,7 @@ export default function AgencyProfilePage({
                                     >
                                         {agency.verifiedAt
                                             ? 'DMW verified'
-                                            : 'Licence not checked yet'}
+                                            : 'Licence not verified'}
                                     </span>
                                     <span className="rounded-full bg-[#E8EEF3] px-2.5 py-1 text-[13px] font-semibold text-[#183B56]">
                                         {pathway}
@@ -616,7 +616,7 @@ export default function AgencyProfilePage({
                                     >
                                         {agency.verifiedAt
                                             ? `Verified ${dateFormat.format(new Date(agency.verifiedAt))}`
-                                            : 'Not verified yet'}
+                                            : 'Not verified'}
                                     </span>
                                 </dd>
                                 <dt>Pathway</dt>

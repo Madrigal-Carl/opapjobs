@@ -36,8 +36,8 @@ class PublicAgencyCardResource extends JsonResource
             'hiredCount' => (int) $this->getAttribute('hired_count'),
             'rating' => $reviewCount === 0 || $average === null ? null : round((float) $average, 1),
             'reviewCount' => $reviewCount,
-            'verified' => $this->verified_at !== null,
-            'verifiedAt' => $this->verified_at?->toIso8601String(),
+            'verified' => $this->isLicenceVerified(),
+            'verifiedAt' => $this->isLicenceVerified() ? $this->verified_at?->toIso8601String() : null,
             'topHirer' => (bool) $this->getAttribute('is_top_hirer'),
             'logoUrl' => $this->logoUrl(),
         ];

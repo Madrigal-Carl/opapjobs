@@ -140,7 +140,6 @@ test('job rows count only hired applicants against the original vacancies', func
 });
 
 test('display status filtering respects manual status and app timezone dates', function () {
-    config(['app.timezone' => 'Asia/Manila']);
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-18 23:59:59', 'Asia/Manila'));
 
     try {

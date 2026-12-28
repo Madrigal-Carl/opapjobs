@@ -1,5 +1,9 @@
 import type { Pathway } from './agency';
 import type {
+    InterviewModeValue,
+    InterviewReplyValue,
+} from './dashboard-interview';
+import type {
     ContractDuration,
     EducationLevel,
     GenderRequirement,
@@ -143,4 +147,22 @@ export type ApplicantJobPost = PublicJobPostCard & {
     appliedAt: string | null;
     /** Set on the Saved tab. */
     savedAt: string | null;
+    /** The booked interview, on the Applied tab. */
+    interview: ApplicantInterview | null;
+};
+
+export type ApplicantInterview = {
+    id: number;
+    scheduledAt: string;
+    timezone: string;
+    durationMinutes: number | null;
+    mode: InterviewModeValue;
+    location: string | null;
+    meetingLink: string | null;
+    interviewerName: string | null;
+    contact: string | null;
+    notes: string | null;
+    reply: InterviewReplyValue | null;
+    replyNote: string | null;
+    canReply: boolean;
 };

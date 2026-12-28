@@ -61,6 +61,12 @@ class PublicJobPostService
     }
 
     /** @return Collection<int, JobPost> */
+    public function forSitemap(): Collection
+    {
+        return $this->posts->forSitemap();
+    }
+
+    /** @return Collection<int, JobPost> */
     public function forAgency(int $agencyId): Collection
     {
         return $this->posts->activeForAgency($agencyId, PublicAgencyRules::AGENCY_PROFILE_JOBS_LIMIT);

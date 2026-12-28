@@ -23,7 +23,7 @@ class DemoContactMessageSeeder extends Seeder
         }
 
         DB::transaction(function (): void {
-            $now = CarbonImmutable::now(config('app.timezone'));
+            $now = CarbonImmutable::now(config('app.local_timezone'));
             $superadminId = User::role('superadmin')->value('id');
             $applicants = User::query()
                 ->whereIn('email', array_column(DemoApplicantSeeder::applicants(), 'email'))

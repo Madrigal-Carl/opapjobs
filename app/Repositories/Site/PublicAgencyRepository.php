@@ -25,7 +25,7 @@ class PublicAgencyRepository
 
     private const CARD_COLUMNS = [
         'agencies.id', 'agencies.slug', 'agencies.agency_name', 'agencies.pathway', 'agencies.dmw_license_number',
-        'agencies.headquarters_city', 'agencies.verified_at', 'agencies.deleted_at', 'agencies.logo_path', 'agencies.updated_at',
+        'agencies.headquarters_city', 'agencies.verified_at', 'agencies.licence_expires_on', 'agencies.deleted_at', 'agencies.logo_path', 'agencies.updated_at',
     ];
 
     private const PROFILE_COLUMNS = [
@@ -93,7 +93,7 @@ class PublicAgencyRepository
     public function newest(Pathway $pathway, int $limit): Collection
     {
         return $this->cards()->where('agencies.pathway', $pathway->value)
-            ->orderByRaw('CASE WHEN agencies.verified_at IS NULL THEN 1 ELSE 0 END')
+            ->orderByRaw('CASE WHEN agencies.verified_at IS NULL OR agencies.licence_expires_on < ? THEN 1 ELSE 0 END', [now(config('app.local_timezone'))->toDateString()])
             ->orderByDesc('agencies.verified_at')
             ->orderByDesc('agencies.id')
             ->limit($limit)->get();

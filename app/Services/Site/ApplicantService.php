@@ -146,7 +146,7 @@ class ApplicantService
     public function myJobs(int $userId): array
     {
         return [
-            'applied' => $this->posts->appliedBy($userId),
+            'applied' => $this->applicant->loadBookedInterviews($this->posts->appliedBy($userId), $userId),
             'saved' => $this->posts->savedBy($userId),
         ];
     }
@@ -167,6 +167,9 @@ class ApplicantService
             'phone_number' => $data['phone'] ?? null,
             'current_location' => $data['location'] ?? null,
             'professional_summary' => $data['summary'] ?? null,
+            'default_cover_letter' => $data['cover_letter'] ?? null,
+            'availability' => $data['availability'] ?? null,
+            'preferred_pathway' => $data['pathway'] ?? null,
             'is_visible_to_agencies' => $data['is_visible'],
         ], [
             'experiences' => array_map(fn (array $row): array => [

@@ -1,11 +1,11 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { Mail, User } from 'lucide-react';
+import { Download, Mail, User } from 'lucide-react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
-import { edit } from '@/routes/profile';
+import { download, edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 import type { Auth } from '@/types';
 
@@ -104,6 +104,20 @@ export default function Profile({
                         </>
                     )}
                 </Form>
+            </section>
+
+            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
+                <Heading
+                    variant="small"
+                    title="Download my data"
+                    description="A ZIP file with your profile, applications, messages and uploaded files. We ask for your password first."
+                />
+                <Button asChild variant="secondary" className="mt-4">
+                    {/* A plain link: Inertia can't receive a file. */}
+                    <a href={download.url()} data-testid="link-download-data">
+                        <Download size={17} aria-hidden="true" /> Download
+                    </a>
+                </Button>
             </section>
 
             <DeleteUser blockedReason={deleteBlockedReason} />
