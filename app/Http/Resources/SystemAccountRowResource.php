@@ -22,6 +22,7 @@ class SystemAccountRowResource extends AccountRowResource
             'role' => $user->roles->first()?->name,
             'agency' => ['id' => $user->agency->id, 'name' => $user->agency->agency_name],
             'is_agency_admin' => $isAgencyAdmin,
+            'two_factor_enabled' => $user->hasEnabledTwoFactorAuthentication(),
             // Who can take over before this admin is suspended.
             'admin_candidates' => $isAgencyAdmin
                 ? $user->agency->staffUsers->map(fn (User $staff): array => ['id' => $staff->id, 'name' => $staff->name])->values()->all()

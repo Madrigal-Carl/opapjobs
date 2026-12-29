@@ -23,6 +23,8 @@ export type AccountRow = {
     agency?: { id: number; name: string };
     /** The agency's one admin, who can't be suspended or archived until someone takes over. */
     is_agency_admin?: boolean;
+    /** Only then can a superadmin reset it. */
+    two_factor_enabled?: boolean;
     /** Active staff of the same agency who can take over from its admin. */
     admin_candidates?: { id: number; name: string }[];
     created_by?: string | null;

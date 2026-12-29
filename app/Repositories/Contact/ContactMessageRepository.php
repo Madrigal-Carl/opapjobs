@@ -5,6 +5,7 @@ namespace App\Repositories\Contact;
 use App\Enums\ContactMessageStatus;
 use App\Enums\ContactSubject;
 use App\Models\ContactMessage;
+use App\Models\User;
 use App\Repositories\Site\Concerns\SearchesPublicText;
 use App\Support\ContactMessageIndexFilters;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,7 +18,7 @@ class ContactMessageRepository
     /** @return LengthAwarePaginator<int, ContactMessage> */
     public function paginate(ContactMessageIndexFilters $filters): LengthAwarePaginator
     {
-        $query = ContactMessage::query()->with('jobPost:id,job_title');
+        $query = ContactMessage::query()->with(['jobPost:id,job_title', 'replies.user:id,name']);
 
         if ($filters->status !== 'all') {
             $query->where('status', $filters->status);
@@ -69,6 +70,11 @@ class ContactMessageRepository
     public function findForUpdate(int $id): ContactMessage
     {
         return ContactMessage::query()->lockForUpdate()->findOrFail($id);
+    }
+
+    public function addReply(ContactMessage $message, User $author, string $body): void
+    {
+        $message->replies()->create(['user_id' => $author->id, 'body' => $body]);
     }
 
     /** @param array<string, mixed> $attributes */

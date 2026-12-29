@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 /**
  * The page's query string as every `useUrlState` call last left it. It is
@@ -77,23 +77,4 @@ export function useUrlState<T extends string | number>(
     );
 
     return [value, update] as const;
-}
-
-/**
- * Back to page 1 when a filter changes, but not on load, so a `?page=` from
- * the URL survives the first render.
- */
-export function useResetPageOnChange(
-    filters: unknown[],
-    setPage: (page: number) => void,
-) {
-    const key = JSON.stringify(filters);
-    const previous = useRef(key);
-
-    useEffect(() => {
-        if (key !== previous.current) {
-            previous.current = key;
-            setPage(1);
-        }
-    }, [key, setPage]);
 }

@@ -85,7 +85,7 @@ class ApplicationController extends Controller
 
     public function show(Request $request, int $application, ShowApplicationAction $action): Response
     {
-        $shown = $action->execute($request->user(), $application);
+        $shown = $action->execute($request->user(), $application, $request->ip());
 
         return Inertia::render('dashboard/applications/show', [
             'application' => (new ApplicationDetailResource($shown['application']))->resolve($request),
@@ -142,7 +142,7 @@ class ApplicationController extends Controller
 
     public function document(Request $request, int $application, int $document, ShowApplicationDocumentAction $action): StreamedResponse
     {
-        $file = $action->execute($request->user(), $application, $document);
+        $file = $action->execute($request->user(), $application, $document, $request->ip());
         abort_unless(Storage::disk('local')->exists($file->storage_path), 404);
 
         return Storage::disk('local')->download($file->storage_path, $file->original_file_name);

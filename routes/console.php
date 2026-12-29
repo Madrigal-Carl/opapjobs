@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Health\SendAlertAction;
+use App\Actions\Maintenance\CleanUpAction;
 use App\Actions\Notification\SendRemindersAction;
 use App\Actions\Site\SendJobsForYouAction;
 use App\Services\Account\AccountService;
@@ -10,6 +12,7 @@ use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -40,6 +43,24 @@ Artisan::command('opap:create-superadmin {name} {email}', function (AccountServi
     return 0;
 })->purpose('Create a superadmin account; the password is asked for, never passed as an argument');
 
+Artisan::command('opap:reset-two-factor {email}', function (AccountService $accounts, string $email) {
+    if (! $this->confirm("Check who is asking first. Reset two-factor sign-in for {$email}?")) {
+        return 1;
+    }
+
+    try {
+        DB::transaction(fn () => $accounts->resetTwoFactorByEmail($email));
+    } catch (ValidationException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+
+    $this->info('Two-factor sign-in reset. They sign in with their password and set it up again.');
+
+    return 0;
+})->purpose('Reset two-factor sign-in for someone who lost their phone and recovery codes');
+
 Artisan::command('opap:jobs-for-you', function (SendJobsForYouAction $action) {
     $this->info($action->execute().' Jobs for you emails sent.');
 })->purpose('Email opted-in applicants up to 6 new jobs from the last 7 days');
@@ -64,6 +85,15 @@ Artisan::command('opap:prune-notifications', function (SendRemindersAction $acti
     $this->info($action->pruneNotifications().' old notifications deleted.');
 })->purpose('Delete bell notifications older than 90 days');
 
+Artisan::command('opap:clean-up', function (CleanUpAction $action) {
+    ['messages' => $messages, 'log_entries' => $entries, 'files' => $files] = $action->execute();
+    $this->info("{$messages} old messages, {$entries} sign-in and viewing records and {$files} removed files deleted.");
+})->purpose('Delete old Contact Us messages, sign-in and viewing records and files applicants removed');
+
+Artisan::command('opap:health-alert', function (SendAlertAction $action) {
+    $this->info($action->healthProblems().' new problems sent to superadmins.');
+})->purpose('Email superadmins when a System health check needs attention');
+
 // The app clock runs on UTC; these run on Philippine time.
 Schedule::command('opap:jobs-for-you')->weeklyOn(1, '00:00')->timezone(config('app.local_timezone'))->withoutOverlapping()->onOneServer();
 Schedule::command('opap:interview-reminders')->dailyAt('08:00')->timezone(config('app.local_timezone'))->onOneServer();
@@ -71,3 +101,6 @@ Schedule::command('opap:closing-soon')->dailyAt('08:00')->timezone(config('app.l
 Schedule::command('opap:unverified-licences')->weeklyOn(1, '09:00')->timezone(config('app.local_timezone'))->onOneServer();
 Schedule::command('opap:licence-expiry')->dailyAt('08:00')->timezone(config('app.local_timezone'))->onOneServer();
 Schedule::command('opap:prune-notifications')->dailyAt('03:00')->timezone(config('app.local_timezone'))->onOneServer();
+Schedule::command('opap:clean-up')->dailyAt('03:30')->timezone(config('app.local_timezone'))->onOneServer();
+Schedule::command('opap:health-alert')->everyTenMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('queue:prune-failed --hours=720')->dailyAt('03:00')->timezone(config('app.local_timezone'))->onOneServer();

@@ -29,7 +29,7 @@ test('lists messages newest first with the row fields and the counts', function 
             ->where('messages.data.0.status', 'new')
             ->where('messages.data.1.id', $older->id)
             ->where('messages.data.1.is_listing_report', true)
-            ->has('messages.data.0', fn (Assert $row) => $row->hasAll(['id', 'name', 'email', 'message', 'is_applicant', 'is_listing_report', 'job', 'status', 'created_at']))
+            ->has('messages.data.0', fn (Assert $row) => $row->hasAll(['id', 'name', 'email', 'message', 'is_applicant', 'is_listing_report', 'job', 'status', 'created_at', 'can_reply', 'replies']))
             ->where('newContactMessages', 2)
             ->missing('kpis')
             ->loadDeferredProps(fn (Assert $reload) => $reload

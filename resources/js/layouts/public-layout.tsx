@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site/site-footer';
 import { SiteHeader } from '@/components/site/site-header';
+import { SiteNotice } from '@/components/site/site-notice';
 
 type PublicLayoutProps = {
     children: ReactNode;
@@ -28,6 +29,7 @@ export default function PublicLayout({
             <SiteHeader />
             {children}
             {footer && <SiteFooter />}
+            <SiteNotice />
         </main>
     );
 }

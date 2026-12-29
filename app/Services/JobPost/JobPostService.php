@@ -54,11 +54,12 @@ class JobPostService
         return $post;
     }
 
-    private function validateSelections(StoreJobPostData $data, Agency $agency): void
+    /** An edited post may keep the subcategory it already has, even after that was archived. */
+    private function validateSelections(StoreJobPostData $data, Agency $agency, ?int $currentSubcategoryId = null): void
     {
         $subcategory = $this->posts->findSubcategoryWithCategory($data->attributes['job_subcategory_id']);
-        if ($subcategory === null || $subcategory->category === null || $subcategory->category->trashed()
-            || $subcategory->category->pathway !== $agency->pathway) {
+        if ($subcategory === null || $subcategory->category === null || $subcategory->category->pathway !== $agency->pathway
+            || ($subcategory->id !== $currentSubcategoryId && ($subcategory->trashed() || $subcategory->category->trashed()))) {
             throw new PathwayMismatchException;
         }
 
@@ -85,7 +86,7 @@ class JobPostService
     {
         $post = $this->editablePost($user, $id);
 
-        return [...$this->formDataForAgency($post->agency), 'jobPost' => $this->posts->formValues($post)];
+        return [...$this->formDataForAgency($post->agency, $post->job_subcategory_id), 'jobPost' => $this->posts->formValues($post)];
     }
 
     public function update(User $user, int $id, UpdateJobPostData $data): JobPost
@@ -95,7 +96,7 @@ class JobPostService
 
     public function updatePost(User $user, JobPost $post, UpdateJobPostData $data): JobPost
     {
-        $this->validateSelections($data, $post->agency);
+        $this->validateSelections($data, $post->agency, $post->job_subcategory_id);
         $this->posts->update($post, $data->attributes);
         $this->posts->syncLanguages($post, $data->languages);
         $this->posts->syncQuestions($post, $data->questions);
@@ -129,11 +130,11 @@ class JobPostService
     }
 
     /** @return array<string, mixed> */
-    public function formDataForAgency(Agency $agency): array
+    public function formDataForAgency(Agency $agency, ?int $currentSubcategoryId = null): array
     {
         return [
             'agency' => ['id' => $agency->id, 'name' => $agency->agency_name, 'pathway' => $agency->pathway->value],
-            'categories' => $this->posts->categoriesForPathway($agency->pathway),
+            'categories' => $this->posts->categoriesForPathway($agency->pathway, $currentSubcategoryId),
             'employers' => $this->posts->employersForAgency($agency->id),
             'today' => now(config('app.local_timezone'))->toDateString(),
             'options' => [

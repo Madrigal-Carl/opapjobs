@@ -75,17 +75,17 @@ $pages = [
     'console reviews' => ['dashboard.system.reviews', 'superadmin', 'dashboard/system/reviews'],
     'console contact us' => ['dashboard.system.contact-messages', 'superadmin', 'dashboard/system/contact-messages'],
     'console categories' => ['dashboard.system.categories', 'superadmin', 'dashboard/system/categories'],
-    'console fields' => ['dashboard.system.fields', 'superadmin', 'dashboard/system/fields'],
-    'console content' => ['dashboard.system.content', 'superadmin', 'dashboard/system/content'],
     'console audit log' => ['dashboard.system.audit-log', 'superadmin', 'dashboard/system/audit-log'],
+    'console superadmins' => ['dashboard.system.superadmins', 'superadmin', 'dashboard/system/superadmins'],
+    'console watchlist' => ['dashboard.system.watchlist', 'superadmin', 'dashboard/system/watchlist'],
+    'console health' => ['dashboard.system.health', 'superadmin', 'dashboard/system/health'],
 ];
 
 /** GET routes of this application that are no plain page, and where they are exercised. */
 $notPlainPages = [
-    'dashboard.system.overview', // not working yet: the route renders a React page that does not exist
-    'dashboard.system.settings', // not working yet: the route renders a React page that does not exist
     'dashboard', // redirects by role: RedirectControllerTest
     'dashboard.jobs.duplicates', // JSON: JobPostDuplicatesTest
+    'dashboard.system.audit-log.export', // a file download: SystemAuditLogTest
     'dashboard.system.job-posts.duplicates', // JSON: SystemJobPostShowTest
     'dashboard.jobs.edit', // needs a record: the job post flow below
     'dashboard.jobs.show', // needs a record: the job post flow below

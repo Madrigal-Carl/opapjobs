@@ -12,7 +12,7 @@ readonly class ApplicantIndexFilters
         public ?string $q = null,
         public ?string $availability = null,
         public string $sort = 'experience',
-        /** Superadmins only: accounts agencies can't see, because the applicant hid them or OPAP suspended them. */
+        /** Superadmins only: accounts agencies can't see, because the applicant hid them or OPAP suspended them, and ones with an unconfirmed email. */
         public ?string $status = null,
         public int $perPage = 10,
         public int $page = 1,
@@ -29,7 +29,7 @@ readonly class ApplicantIndexFilters
             q: is_string($q) && trim($q) !== '' ? trim($q) : null,
             availability: Availability::tryFrom((string) $availability)?->value,
             sort: in_array($sort, ['experience', 'name', 'saved'], true) ? $sort : 'experience',
-            status: in_array($status, ['hidden', 'suspended'], true) && $request->user()?->can(Permission::ViewSystemOverview->value) ? $status : null,
+            status: in_array($status, ['hidden', 'suspended', 'unverified'], true) && $request->user()?->can(Permission::ViewSystemOverview->value) ? $status : null,
             page: max(1, (int) $request->input('page', 1)),
         );
     }

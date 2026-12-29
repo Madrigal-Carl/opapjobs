@@ -56,9 +56,13 @@ class ApplicationService
         ];
     }
 
-    public function show(User $user, int $id): Application
+    /** Who opened it is recorded: the page shows the applicant's details, letter and answers. */
+    public function show(User $user, int $id, ?string $ipAddress): Application
     {
-        return $this->applications->findVisibleOrFail($user, $id);
+        $application = $this->applications->findVisibleOrFail($user, $id);
+        $this->audit->recordView($user, 'application.viewed', $application, $ipAddress);
+
+        return $application;
     }
 
     /**
@@ -239,7 +243,7 @@ class ApplicationService
         return $this->applications->exportForUser($user, $filters);
     }
 
-    public function document(User $user, int $id, int $documentId): ApplicantDocument
+    public function document(User $user, int $id, int $documentId, ?string $ipAddress): ApplicantDocument
     {
         $application = $this->applications->findVisibleOrFail($user, $id);
         $document = $this->applications->findVisibleDocument($application, $documentId);
@@ -247,6 +251,9 @@ class ApplicationService
         if ($document === null) {
             throw (new ModelNotFoundException)->setModel(ApplicantDocument::class, [$documentId]);
         }
+
+        // The type, not the file's name: people put their own name in it.
+        $this->audit->record($user, 'application.document_opened', $application, ['document' => $document->document_type->value], $ipAddress);
 
         return $document;
     }

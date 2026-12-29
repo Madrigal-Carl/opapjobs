@@ -7,12 +7,14 @@ import {
     Pause,
     Pencil,
     SearchX,
+    ShieldOff,
     UserCheck,
     UserRoundPlus,
     Users,
     UserX,
 } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { AccountStatusBadge } from '@/components/dashboard/badges';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 import { KpiCard, KpiGrid } from '@/components/dashboard/kpi-card';
@@ -47,6 +49,7 @@ import {
     status as accountStatusRoute,
 } from '@/routes/dashboard/accounts';
 import { accounts as systemAccounts } from '@/routes/dashboard/system';
+import { resetTwoFactor as resetTwoFactorRoute } from '@/routes/dashboard/system/accounts';
 import {
     ACCOUNT_ROLE_LABELS,
     type AccountAgency,
@@ -136,6 +139,7 @@ function AccountRowMenu({
     noun,
     onView,
     onEdit,
+    onResetTwoFactor,
     onArchive,
     onRestore,
 }: {
@@ -143,6 +147,7 @@ function AccountRowMenu({
     noun: 'staff' | 'account';
     onView: () => void;
     onEdit: () => void;
+    onResetTwoFactor: () => void;
     onArchive: () => void;
     onRestore: () => void;
 }) {
@@ -169,6 +174,15 @@ function AccountRowMenu({
             testId: `button-edit-staff-${account.id}`,
             onSelect: onEdit,
         });
+
+        if (account.two_factor_enabled) {
+            actions.push({
+                label: 'Reset two-factor',
+                icon: ShieldOff,
+                testId: `button-reset-two-factor-${account.id}`,
+                onSelect: onResetTwoFactor,
+            });
+        }
 
         if (!account.is_agency_admin) {
             actions.push({
@@ -236,6 +250,9 @@ export default function DashboardAccounts({
     const [toSuspend, setToSuspend] = useState<AccountRow | null>(null);
     const [toArchive, setToArchive] = useState<AccountRow | null>(null);
     const [toRestore, setToRestore] = useState<AccountRow | null>(null);
+    const [toResetTwoFactor, setToResetTwoFactor] = useState<AccountRow | null>(
+        null,
+    );
     const [busyId, setBusyId] = useState<number | null>(null);
 
     const isFiltered =
@@ -248,15 +265,21 @@ export default function DashboardAccounts({
         url: string,
         data: Record<string, string>,
         onSuccess: () => void,
+        method: 'patch' | 'post' = 'patch',
     ) => {
         if (busyId !== null || !canManageAccounts) {
             return;
         }
 
         setBusyId(account.id);
-        router.patch(url, data, {
+        router[method](url, data, {
             preserveScroll: true,
             onSuccess,
+            onError: ({ two_factor }) => {
+                if (two_factor) {
+                    toast.error(two_factor);
+                }
+            },
             onFinish: () => setBusyId(null),
         });
     };
@@ -371,6 +394,9 @@ export default function DashboardAccounts({
                                     noun={noun}
                                     onView={() => setViewing(account)}
                                     onEdit={() => setForm({ account })}
+                                    onResetTwoFactor={() =>
+                                        setToResetTwoFactor(account)
+                                    }
                                     onArchive={() => setToArchive(account)}
                                     onRestore={() => setToRestore(account)}
                                 />
@@ -560,6 +586,36 @@ export default function DashboardAccounts({
                         archiveAccountRoute(toArchive.id).url,
                         {},
                         () => setToArchive(null),
+                    )
+                }
+            />
+            <ConfirmDialog
+                open={toResetTwoFactor !== null}
+                onOpenChange={(open) => {
+                    if (!open && busyId === null) {
+                        setToResetTwoFactor(null);
+                    }
+                }}
+                title="Reset two-factor sign-in?"
+                description={`First call ${toResetTwoFactor?.name ?? 'this person'} on a number you already know, and make sure it’s really them asking.`}
+                consequences={[
+                    'They are signed out everywhere.',
+                    'They sign in with their password and set up two-factor again.',
+                    'They get an email saying it was reset.',
+                ]}
+                confirmLabel="Reset two-factor"
+                tone="amber"
+                icon={ShieldOff}
+                busy={busyId !== null}
+                data-testid="dialog-reset-two-factor"
+                onConfirm={() =>
+                    toResetTwoFactor &&
+                    change(
+                        toResetTwoFactor,
+                        resetTwoFactorRoute(toResetTwoFactor.id).url,
+                        {},
+                        () => setToResetTwoFactor(null),
+                        'post',
                     )
                 }
             />

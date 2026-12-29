@@ -13,6 +13,7 @@ use App\Notifications\AgencyProfileChangedNotification;
 use App\Repositories\Agency\SystemAgencyRepository;
 use App\Repositories\AuditLogRepository;
 use App\Support\AgencyIndexFilters;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,13 @@ use RuntimeException;
 class SystemAgencyService
 {
     public const STATUS_VERBS = ['suspend', 'reactivate', 'archive', 'restore'];
+
+    /** The watchlist: a licence this close to its end, or a rating this low from at least this many people. */
+    public const WATCH_LICENCE_DAYS = 30;
+
+    public const WATCH_MIN_REVIEWS = 3;
+
+    public const WATCH_RATING_BELOW = 3.0;
 
     public function __construct(
         private SystemAgencyRepository $agencies,
@@ -270,7 +278,9 @@ class SystemAgencyService
                 },
                 'text' => sprintf('%s %s %s',
                     $entry->actor->name ?? 'Someone',
-                    str_replace('_', ' ', Str::afterLast($entry->action, '.')),
+                    $entry->action === 'account.two_factor_reset'
+                        ? 'reset two-factor sign-in for'
+                        : str_replace('_', ' ', Str::afterLast($entry->action, '.')),
                     match (true) {
                         $entry->action === 'applications.exported' => 'the applications list',
                         $entry->subject_type === Agency::class => $agency->agency_name,
@@ -280,6 +290,40 @@ class SystemAgencyService
                 ),
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * Agencies OPAP should look at, the ones with the most reasons first.
+     *
+     * @return list<array{id: int, name: string, reasons: list<array{kind: 'licence'|'reports'|'rating', text: string}>}>
+     */
+    public function watchlist(): array
+    {
+        $today = CarbonImmutable::parse(now(config('app.local_timezone'))->toDateString());
+
+        return array_values($this->agencies->forWatchlist()->map(function (Agency $agency) use ($today): array {
+            $reasons = [];
+            $expires = $agency->licence_expires_on;
+
+            if ($expires !== null && $expires->lte($today->addDays(self::WATCH_LICENCE_DAYS))) {
+                $reasons[] = ['kind' => 'licence', 'text' => $agency->isLicenceExpired()
+                    ? __('Licence expired on :date', ['date' => $expires->format('M j, Y')])
+                    : __('Licence expires on :date', ['date' => $expires->format('M j, Y')])];
+            }
+
+            if (($reports = (int) $agency->getAttribute('open_reports')) > 0) {
+                $reasons[] = ['kind' => 'reports', 'text' => trans_choice('{1} 1 open job report|[2,*] :count open job reports', $reports)];
+            }
+
+            $rating = (float) $agency->getAttribute('reviews_avg_rating');
+            $reviews = (int) $agency->getAttribute('reviews_count');
+            if ($reviews >= self::WATCH_MIN_REVIEWS && $rating < self::WATCH_RATING_BELOW) {
+                $reasons[] = ['kind' => 'rating', 'text' => __('Rated :rating of 5 by :count people', ['rating' => number_format($rating, 1), 'count' => $reviews])];
+            }
+
+            return ['id' => $agency->id, 'name' => $agency->agency_name, 'reasons' => $reasons];
+        })->filter(fn (array $agency): bool => $agency['reasons'] !== [])
+            ->sortByDesc(fn (array $agency): int => count($agency['reasons']))->all());
     }
 
     private function storeLogo(Agency $agency, UploadedFile $logo): string

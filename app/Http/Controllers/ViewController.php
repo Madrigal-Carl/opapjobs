@@ -203,29 +203,4 @@ class ViewController extends Controller
         return Inertia::render('article', ['slug' => $slug, ...$article, 'version' => LegalDocuments::VERSION])
             ->withViewData(['seo' => Seo::page($article['title'], $article['description'])]);
     }
-
-    /**
-     * Super Admin console. Each screen reads and writes mock data held in
-     * the browser, so these methods only pick the component and pass the
-     * route id through — there is no query, service or policy behind them.
-     */
-    public function systemCategories(): Response
-    {
-        return Inertia::render('dashboard/system/categories');
-    }
-
-    public function systemFields(): Response
-    {
-        return Inertia::render('dashboard/system/fields');
-    }
-
-    public function systemContent(): Response
-    {
-        return Inertia::render('dashboard/system/content');
-    }
-
-    public function systemAuditLog(): Response
-    {
-        return Inertia::render('dashboard/system/audit-log');
-    }
 }

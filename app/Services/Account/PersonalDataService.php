@@ -77,7 +77,7 @@ class PersonalDataService
             'agency_reviews' => $user->reviewsWritten()->with('agency')->get()->map(fn ($review): array => [
                 'agency' => $review->agency?->agency_name, 'rating' => $review->rating, 'review' => $review->review_text,
             ])->all(),
-            'messages_to_opap' => $this->personalData->messages($user)->map(fn (ContactMessage $message): array => ['sent' => $message->created_at?->toIso8601String(), 'message' => $message->message])->all(),
+            'messages_to_opap' => $this->personalData->messages($user)->map(fn (ContactMessage $message): array => ['sent' => $message->created_at?->toIso8601String(), 'message' => $message->message, 'replies' => $message->replies->pluck('body')->all()])->all(),
         ];
     }
 

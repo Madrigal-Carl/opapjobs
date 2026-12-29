@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\Permission;
 use App\Models\ApplicantSkill;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -31,6 +32,7 @@ class ApplicantRowResource extends JsonResource
             'availability' => $profile?->availability?->value,
             'experience_months' => $profile?->experienceMonths() ?? 0,
             'skills' => $this->skills->take(3)->map(fn (ApplicantSkill $skill): string => $skill->skill_name)->values()->all(),
+            'email' => $this->when($request->user()?->can(Permission::ViewSystemOverview->value) === true, $this->email),
             // From the directory query's withExists: saved by the signed-in staff member.
             'is_saved' => (bool) $this->getAttribute('is_saved'),
         ];

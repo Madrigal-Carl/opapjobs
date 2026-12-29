@@ -1,18 +1,19 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Activity,
     BriefcaseBusiness,
     Building2,
     CalendarClock,
     ClipboardList,
     Factory,
-    FileCog,
-    FileText,
     Globe,
     History,
     Inbox,
     LayoutGrid,
     MessageSquareText,
+    ShieldAlert,
     ShieldCheck,
+    UserCog,
     UserRound,
     UserSearch,
     Users,
@@ -159,6 +160,13 @@ const systemNavItems: NavItem[] = [
         group: 'Manage',
         permissions: ['view system overview'],
     },
+    {
+        title: 'Superadmins',
+        href: system.superadmins(),
+        icon: UserCog,
+        group: 'Manage',
+        permissions: ['view system overview'],
+    },
 
     // Configure
     {
@@ -168,22 +176,15 @@ const systemNavItems: NavItem[] = [
         group: 'Configure',
         permissions: ['view system overview'],
     },
-    {
-        title: 'Fields and options',
-        href: system.fields(),
-        icon: FileCog,
-        group: 'Configure',
-        permissions: ['view system overview'],
-    },
-    {
-        title: 'Site content',
-        href: system.content(),
-        icon: FileText,
-        group: 'Configure',
-        permissions: ['view system overview'],
-    },
 
     // Monitor
+    {
+        title: 'Agency watchlist',
+        href: system.watchlist(),
+        icon: ShieldAlert,
+        group: 'Monitor',
+        permissions: ['view system overview'],
+    },
     {
         title: 'Contact Us',
         href: system.contactMessages(),
@@ -195,6 +196,13 @@ const systemNavItems: NavItem[] = [
         title: 'Audit log',
         href: system.auditLog(),
         icon: History,
+        group: 'Monitor',
+        permissions: ['view system overview'],
+    },
+    {
+        title: 'System health',
+        href: system.health(),
+        icon: Activity,
         group: 'Monitor',
         permissions: ['view system overview'],
     },

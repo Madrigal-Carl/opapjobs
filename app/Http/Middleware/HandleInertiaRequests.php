@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Actions\Contact\ListContactMessagesAction;
+use App\Actions\Notice\ChangeSiteNoticeAction;
 use App\Actions\Notification\ListNotificationsAction;
 use App\Actions\Site\GetApplicantActivityAction;
 use App\Enums\Permission;
@@ -59,6 +60,7 @@ class HandleInertiaRequests extends Middleware
             'unreadNotifications' => fn (): ?int => $request->user() === null
                 ? null
                 : app(ListNotificationsAction::class)->unreadCount($request->user()),
+            'siteNotice' => fn (): ?array => app(ChangeSiteNoticeAction::class)->current(),
             // Unread Contact Us messages, for the superadmin sidebar's count.
             'newContactMessages' => fn (): ?int => $request->user()?->can(Permission::ViewSystemOverview->value)
                 ? app(ListContactMessagesAction::class)->countNew()

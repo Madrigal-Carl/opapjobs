@@ -11,8 +11,8 @@ class ShowApplicationDocumentAction
 {
     public function __construct(private ApplicationService $service) {}
 
-    public function execute(User $user, int $application, int $document): ApplicantDocument
+    public function execute(User $user, int $application, int $document, ?string $ipAddress): ApplicantDocument
     {
-        return DB::transaction(fn (): ApplicantDocument => $this->service->document($user, $application, $document));
+        return DB::transaction(fn (): ApplicantDocument => $this->service->document($user, $application, $document, $ipAddress));
     }
 }

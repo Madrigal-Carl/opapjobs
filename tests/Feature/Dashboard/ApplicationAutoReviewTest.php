@@ -51,7 +51,7 @@ function expectAutoReviewSkipped(Application $application, ApplicationStage $sta
 {
     expect($application->fresh()->stage)->toBe($stage)
         ->and($application->stageHistory()->count())->toBe(0)
-        ->and(AuditLog::query()->count())->toBe(0);
+        ->and(AuditLog::query()->changesOnly()->count())->toBe(0);
 }
 
 test('the agency poster auto-reviews a pending application without a toast', function () {

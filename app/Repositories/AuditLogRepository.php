@@ -10,6 +10,7 @@ use App\Models\ApplicationInterview;
 use App\Models\AuditLog;
 use App\Models\JobPost;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 
 class AuditLogRepository
 {
@@ -97,6 +98,35 @@ class AuditLogRepository
             'subject_id' => $review->id,
             'changes' => $changes,
             'ip_address' => $ipAddress,
+            'created_at' => now(),
+        ]);
+    }
+
+    /** Someone opened personal data. One entry an hour is enough: reloads and tab changes ask for the page again. */
+    public function recordView(User $actor, string $action, Model $subject, ?string $ipAddress = null): void
+    {
+        $recent = AuditLog::query()->where('actor_user_id', $actor->id)->where('action', $action)
+            ->where('subject_type', $subject::class)->where('subject_id', $subject->getKey())
+            ->where('created_at', '>', now()->subHour())->exists();
+
+        if (! $recent) {
+            $this->record($actor, $action, $subject, [], $ipAddress);
+        }
+    }
+
+    /**
+     * @param  ?User  $actor  Null when nobody knows who it was, as for a failed sign-in.
+     * @param  array<string, mixed>  $changes
+     */
+    public function record(?User $actor, string $action, Model $subject, array $changes = [], ?string $ipAddress = null): void
+    {
+        AuditLog::query()->create([
+            'actor_user_id' => $actor?->id,
+            'action' => $action,
+            'subject_type' => $subject::class,
+            'subject_id' => $subject->getKey(),
+            'changes' => $changes,
+            'ip_address' => $ipAddress ?? '0.0.0.0',
             'created_at' => now(),
         ]);
     }

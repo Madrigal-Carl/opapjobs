@@ -49,7 +49,7 @@ class SystemJobPostService
         $post = $this->editablePost($id);
 
         return [
-            ...$this->jobPosts->formDataForAgency($post->agency),
+            ...$this->jobPosts->formDataForAgency($post->agency, $post->job_subcategory_id),
             'jobPost' => $this->posts->formValues($post),
             'agencyLocked' => [
                 'id' => $post->agency->id, 'name' => $post->agency->agency_name, 'pathway' => $post->agency->pathway->value,

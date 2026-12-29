@@ -16,10 +16,16 @@ use App\Http\Controllers\Dashboard\JobPostController;
 use App\Http\Controllers\Dashboard\OverviewController;
 use App\Http\Controllers\Dashboard\SystemAgencyController;
 use App\Http\Controllers\Dashboard\SystemApplicationController;
+use App\Http\Controllers\Dashboard\SystemAuditLogController;
+use App\Http\Controllers\Dashboard\SystemCategoryController;
 use App\Http\Controllers\Dashboard\SystemContactMessageController;
+use App\Http\Controllers\Dashboard\SystemHealthController;
 use App\Http\Controllers\Dashboard\SystemInterviewController;
 use App\Http\Controllers\Dashboard\SystemJobPostController;
+use App\Http\Controllers\Dashboard\SystemNoticeController;
 use App\Http\Controllers\Dashboard\SystemReviewController;
+use App\Http\Controllers\Dashboard\SystemSubcategoryController;
+use App\Http\Controllers\Dashboard\SystemSuperadminController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\RedirectController;
 use App\Http\Controllers\SavedJobPostController;
@@ -247,8 +253,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             /**
              * Super Admin console. Every screen is gated on the one
-             * superadmin-only capability (docs §2.3). Agencies read and write
-             * the database; the other pages still run on mock data in the browser.
+             * superadmin-only capability (docs §2.3).
              */
             Route::prefix('system')
                 ->middleware('can:'.Permission::ViewSystemOverview->value)
@@ -270,6 +275,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     Route::post('agencies/{agency}/restore', [SystemAgencyController::class, 'restore'])->whereNumber('agency')->name('dashboard.system.agencies.restore');
 
                     Route::get('accounts', [AccountController::class, 'index'])->name('dashboard.system.accounts');
+                    Route::post('accounts/{account}/reset-two-factor', [AccountController::class, 'resetTwoFactor'])->whereNumber('account')->name('dashboard.system.accounts.reset-two-factor');
+
+                    // These accounts can do everything, so a borrowed browser isn't enough to add one.
+                    Route::middleware('password.confirm')->group(function () {
+                        Route::get('superadmins', [SystemSuperadminController::class, 'index'])->name('dashboard.system.superadmins');
+                        Route::post('superadmins', [SystemSuperadminController::class, 'store'])->middleware('throttle:10,1')->name('dashboard.system.superadmins.store');
+                        Route::patch('superadmins/{superadmin}/status', [SystemSuperadminController::class, 'status'])->whereNumber('superadmin')->name('dashboard.system.superadmins.status');
+                    });
 
                     Route::get('job-posts/new', [SystemJobPostController::class, 'create'])->name('dashboard.system.job-posts.create');
                     Route::get('job-posts/duplicates', [SystemJobPostController::class, 'duplicates'])->name('dashboard.system.job-posts.duplicates');
@@ -286,6 +299,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                     Route::get('applicants', [ApplicantController::class, 'index'])->name('dashboard.system.applicants');
                     Route::patch('applicants/{applicant}/status', [ApplicantController::class, 'status'])->whereNumber('applicant')->name('dashboard.system.applicants.status');
+                    Route::post('applicants/{applicant}/verification-email', [ApplicantController::class, 'resendVerification'])->whereNumber('applicant')->middleware('throttle:10,1')->name('dashboard.system.applicants.verification-email');
 
                     Route::get('reviews', [SystemReviewController::class, 'index'])->name('dashboard.system.reviews');
                     Route::put('reviews/{review}', [SystemReviewController::class, 'update'])->whereNumber('review')->name('dashboard.system.reviews.update');
@@ -293,14 +307,28 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                     Route::get('contact-messages', [SystemContactMessageController::class, 'index'])->name('dashboard.system.contact-messages');
                     Route::post('contact-messages/{message}/status', [SystemContactMessageController::class, 'status'])->whereNumber('message')->name('dashboard.system.contact-messages.status');
+                    Route::post('contact-messages/{message}/reply', [SystemContactMessageController::class, 'reply'])->whereNumber('message')->middleware('throttle:20,1')->name('dashboard.system.contact-messages.reply');
 
-                    Route::get('categories', [ViewController::class, 'systemCategories'])->name('dashboard.system.categories');
+                    Route::get('watchlist', [SystemAgencyController::class, 'watchlist'])->name('dashboard.system.watchlist');
 
-                    Route::get('fields', [ViewController::class, 'systemFields'])->name('dashboard.system.fields');
+                    Route::get('categories', [SystemCategoryController::class, 'index'])->name('dashboard.system.categories');
+                    Route::post('categories', [SystemCategoryController::class, 'store'])->name('dashboard.system.categories.store');
+                    Route::put('categories/{category}', [SystemCategoryController::class, 'update'])->whereNumber('category')->name('dashboard.system.categories.update');
+                    Route::post('categories/{category}/archive', [SystemCategoryController::class, 'archive'])->whereNumber('category')->name('dashboard.system.categories.archive');
+                    Route::post('categories/{category}/restore', [SystemCategoryController::class, 'restore'])->whereNumber('category')->name('dashboard.system.categories.restore');
+                    Route::post('categories/{category}/subcategories', [SystemSubcategoryController::class, 'store'])->whereNumber('category')->name('dashboard.system.subcategories.store');
+                    Route::put('subcategories/{subcategory}', [SystemSubcategoryController::class, 'update'])->whereNumber('subcategory')->name('dashboard.system.subcategories.update');
+                    Route::post('subcategories/{subcategory}/archive', [SystemSubcategoryController::class, 'archive'])->whereNumber('subcategory')->name('dashboard.system.subcategories.archive');
+                    Route::post('subcategories/{subcategory}/restore', [SystemSubcategoryController::class, 'restore'])->whereNumber('subcategory')->name('dashboard.system.subcategories.restore');
 
-                    Route::get('content', [ViewController::class, 'systemContent'])->name('dashboard.system.content');
+                    Route::get('audit-log', [SystemAuditLogController::class, 'index'])->name('dashboard.system.audit-log');
+                    Route::get('audit-log/export', [SystemAuditLogController::class, 'export'])->middleware('throttle:10,1')->name('dashboard.system.audit-log.export');
 
-                    Route::get('audit-log', [ViewController::class, 'systemAuditLog'])->name('dashboard.system.audit-log');
+                    Route::get('health', [SystemHealthController::class, 'index'])->name('dashboard.system.health');
+                    Route::put('notice', [SystemNoticeController::class, 'update'])->name('dashboard.system.notice.update');
+                    Route::delete('notice', [SystemNoticeController::class, 'destroy'])->name('dashboard.system.notice.destroy');
+                    Route::post('health/failed-jobs/{uuid}/retry', [SystemHealthController::class, 'retry'])->whereUuid('uuid')->name('dashboard.system.health.retry');
+                    Route::delete('health/failed-jobs/{uuid}', [SystemHealthController::class, 'destroy'])->whereUuid('uuid')->name('dashboard.system.health.destroy');
                 });
         });
 });

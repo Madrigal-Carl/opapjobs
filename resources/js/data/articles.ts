@@ -145,7 +145,7 @@ export const ARTICLES: Record<string, ArticleSection[]> = {
                 'Your profile: photo, phone, location, work history, education, licences, skills, resumé, cover letter, when you can start and the work you want.',
                 'Your applications: the resumé, letter, documents and answers you sent, their stage and any interviews.',
                 'Messages you send us and reviews you write.',
-                'Security records: sign-ins that are still active and important changes, with the internet (IP) address used.',
+                'Security records: when an account signs in or someone tries a wrong password, who opened an applicant’s profile or files, and important changes, with the internet (IP) address used.',
             ],
         },
         {
@@ -168,7 +168,8 @@ export const ARTICLES: Record<string, ArticleSection[]> = {
             heading: 'How long we keep it',
             paragraphs: [
                 'We keep your data while you have an account. When you delete your account, we withdraw your open applications and erase your profile, files, letters and answers.',
-                'We keep a record that someone applied to a job and how far they got, without your name. Reviews stay without your name, and messages you sent us stay without your name or email. Agency and OPAP notifications may still show your name for up to 90 days. Our security log keeps the internet (IP) address used for changes, linked to an account number but not to your name. Copies in backups go when those backups expire.',
+                'We keep a record that someone applied to a job and how far they got, without your name. Reviews stay without your name, and messages you sent us stay without your name or email. Agency and OPAP notifications may still show your name for up to 90 days. Our security log keeps the internet (IP) address used, linked to an account number but not to your name. We delete the record of sign-ins and opened profiles after 12 months, and keep the record of changes. Copies in backups go when those backups expire.',
+                'We delete messages 24 months after they are resolved. A file you remove from your profile stays with the applications you sent it with. We delete it 24 months after you removed it, once those applications have ended.',
                 'An agency that already saved your resumé or details outside this site is responsible for them. Ask that agency to delete them.',
             ],
         },

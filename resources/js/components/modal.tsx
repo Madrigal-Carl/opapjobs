@@ -447,7 +447,7 @@ export function ModalDetails({
 }) {
     return (
         <dl
-            className="m-0 grid overflow-hidden rounded-xl border border-[#E6ECEE]"
+            className="m-0 grid shrink-0 overflow-hidden rounded-xl border border-[#E6ECEE]"
             style={{ gridTemplateColumns: `${labelWidth}px 1fr` }}
         >
             {rows.map((row, index) => (

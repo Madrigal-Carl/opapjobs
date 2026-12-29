@@ -3,6 +3,7 @@ import {
     Bookmark,
     CalendarCheck,
     Eye,
+    MailCheck,
     Route,
     SearchX,
     ShieldCheck,
@@ -13,6 +14,7 @@ import {
     Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import {
     DataTable,
     DataTableField,
@@ -35,7 +37,10 @@ import { setApplicantSaved } from '@/lib/saved-applicants';
 import { cn } from '@/lib/utils';
 import { applicants } from '@/routes/dashboard';
 import { applicants as systemApplicants } from '@/routes/dashboard/system';
-import { status as applicantStatus } from '@/routes/dashboard/system/applicants';
+import {
+    status as applicantStatus,
+    verificationEmail,
+} from '@/routes/dashboard/system/applicants';
 import { show as applicantShow } from '@/routes/dashboard/applicants';
 import type { Paginated } from '@/types/pagination';
 
@@ -52,6 +57,8 @@ type ApplicantRow = {
     experience_months: number;
     skills: string[];
     is_saved: boolean;
+    /** Superadmin only. */
+    email?: string;
 };
 
 type Filters = {
@@ -59,7 +66,7 @@ type Filters = {
     availability: string | null;
     sort: SortValue;
     /** Superadmin only: profiles agencies can't see. */
-    status: 'hidden' | 'suspended' | null;
+    status: 'hidden' | 'suspended' | 'unverified' | null;
 };
 
 const DEFAULT_FILTERS: Filters = {
@@ -105,13 +112,23 @@ const columns: Column<ApplicantRow>[] = [
         key: 'applicant',
         header: 'Applicant name',
         width: '17%',
-        cell: ({ name }) => (
-            <span
-                className="block truncate font-bold text-[#102A43]"
-                title={name}
-            >
-                {name}
-            </span>
+        cell: ({ name, email }) => (
+            <>
+                <span
+                    className="block truncate font-bold text-[#102A43]"
+                    title={name}
+                >
+                    {name}
+                </span>
+                {email && (
+                    <span
+                        className="block truncate text-sm text-[#5D7180]"
+                        title={email}
+                    >
+                        {email}
+                    </span>
+                )}
+            </>
         ),
     },
     {
@@ -205,6 +222,22 @@ export default function DashboardApplicants({
         table.values.availability !== null ||
         table.values.status !== null;
     const isSuspendedList = serverFilters.status === 'suspended';
+
+    const resendEmail = (applicant: ApplicantRow) =>
+        router.post(
+            verificationEmail(applicant.id).url,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+                onError: (errors) => {
+                    if (errors.email) {
+                        toast.error(errors.email);
+                    }
+                },
+            },
+        );
 
     const changeStatus = (applicant: ApplicantRow) =>
         router.patch(
@@ -341,6 +374,22 @@ export default function DashboardApplicants({
                                         </button>
                                     </>
                                 )}
+                                {serverFilters.status === 'unverified' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => resendEmail(applicant)}
+                                        disabled={saving}
+                                        aria-label={`Resend confirmation email to ${applicant.name}`}
+                                        title="Resend confirmation email"
+                                        data-testid={`button-resend-applicant-${applicant.id}`}
+                                        className={rowIconButtonClasses}
+                                    >
+                                        <MailCheck
+                                            className="size-[18px]"
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                )}
                                 {isConsoleUser && (
                                     <button
                                         type="button"
@@ -462,6 +511,10 @@ export default function DashboardApplicants({
                                             {
                                                 value: 'suspended',
                                                 label: 'Suspended',
+                                            },
+                                            {
+                                                value: 'unverified',
+                                                label: 'Unconfirmed',
                                             },
                                         ]}
                                         data-testid="select-applicant-status"

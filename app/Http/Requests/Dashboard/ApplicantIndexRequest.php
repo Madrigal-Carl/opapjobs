@@ -21,7 +21,7 @@ class ApplicantIndexRequest extends FormRequest
             'q' => ['nullable', 'string', 'max:100'],
             'availability' => ['nullable', Rule::enum(Availability::class)],
             'sort' => ['nullable', 'in:experience,name,saved'],
-            'status' => ['nullable', 'in:hidden,suspended'],
+            'status' => ['nullable', 'in:hidden,suspended,unverified'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }

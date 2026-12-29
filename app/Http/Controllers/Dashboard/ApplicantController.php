@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\Applicant\ChangeApplicantStatusAction;
 use App\Actions\Applicant\ListApplicantsAction;
+use App\Actions\Applicant\ResendVerificationEmailAction;
 use App\Actions\Applicant\SetSavedApplicantAction;
 use App\Actions\Applicant\ShowApplicantPhotoAction;
 use App\Actions\Applicant\ShowApplicantProfileAction;
@@ -51,7 +52,7 @@ class ApplicantController extends Controller
     {
         // Invalid list values fall back to the defaults instead of failing the page.
         $filters = ApplicantIndexFilters::fromRequest($request);
-        $shown = $action->execute($request->user(), $applicant, $filters);
+        $shown = $action->execute($request->user(), $applicant, $filters, $request->ip());
         abort_if($shown === null, 404);
 
         return Inertia::render('dashboard/applicants/show', [
@@ -76,6 +77,14 @@ class ApplicantController extends Controller
         $status = (string) $request->validated('status');
         $action->execute($request->user(), $applicant, $status, $request->ip() ?? '0.0.0.0');
         Toast::success($status === 'suspended' ? __('Applicant suspended.') : __('Applicant can sign in again.'));
+
+        return back();
+    }
+
+    public function resendVerification(Request $request, int $applicant, ResendVerificationEmailAction $action): RedirectResponse
+    {
+        $action->execute($request->user(), $applicant, $request->ip() ?? '0.0.0.0');
+        Toast::success(__('Confirmation email sent.'));
 
         return back();
     }

@@ -28,7 +28,7 @@ class AccountRepository
                 'agency:id,agency_name,admin_user_id,deleted_at', 'creator:id,name', 'roles:id,name',
                 'agency.staffUsers' => fn ($staff) => $staff->whereNull('suspended_at')
                     ->whereIn('users.id', User::query()->role(Role::Agency->value)->select('users.id'))->orderBy('name'),
-                'auditLogs' => fn ($logs) => $logs->latest()->latest('id')->limit(3),
+                'auditLogs' => fn ($logs) => $logs->changesOnly()->latest()->latest('id')->limit(3),
             ]);
 
             if ($filters->role !== null) {
@@ -137,6 +137,11 @@ class AccountRepository
         return User::query()->role(Role::Applicant->value)->lockForUpdate()->findOrFail($userId);
     }
 
+    public function findByEmailForUpdate(string $email): ?User
+    {
+        return User::query()->whereRaw('lower(email) = ?', [mb_strtolower(trim($email))])->lockForUpdate()->first();
+    }
+
     public function emailExists(string $email, ?int $excludeUserId = null): bool
     {
         return User::withTrashed()
@@ -153,6 +158,13 @@ class AccountRepository
     public function anotherSuperadminExists(int $exceptUserId): bool
     {
         return User::query()->role(Role::Superadmin->value)->whereNull('suspended_at')->whereKeyNot($exceptUserId)->exists();
+    }
+
+    /** @return Collection<int, User> */
+    public function superadmins(bool $lock = false): Collection
+    {
+        return User::query()->role(Role::Superadmin->value)->orderBy('id')
+            ->when($lock, fn (Builder $query) => $query->lockForUpdate())->get();
     }
 
     public function deleteSessionsFor(int $userId): void

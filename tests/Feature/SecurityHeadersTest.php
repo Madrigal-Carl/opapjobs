@@ -72,6 +72,8 @@ test('error pages keep the CSP when debug is off', function () {
 });
 
 test('the bell can reach Reverb on another host and port', function () {
+    // A running `npm run dev` would add its own addresses.
+    Vite::useHotFile(storage_path('no-dev-server'));
     config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.options' => [
         'host' => 'ws.example.test', 'port' => 8443, 'scheme' => 'https', 'useTLS' => true,
     ]]);

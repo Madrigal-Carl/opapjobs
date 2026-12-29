@@ -2,11 +2,14 @@
 
 namespace App\Repositories\Agency;
 
+use App\Enums\ContactMessageStatus;
+use App\Enums\ContactSubject;
 use App\Enums\Role;
 use App\Models\Agency;
 use App\Models\AgencyReview;
 use App\Models\Application;
 use App\Models\AuditLog;
+use App\Models\ContactMessage;
 use App\Models\JobPost;
 use App\Models\User;
 use App\Repositories\Site\Concerns\SearchesPublicText;
@@ -150,7 +153,7 @@ class SystemAgencyRepository
             'applicationCount' => Application::query()->whereIn('job_post_id', $postIds)->count(),
             'rating' => $average === null ? null : round((float) $average, 1),
             'reviews' => AgencyReview::query()->where('agency_id', $agency->id)->latest('created_at')->latest('id')->get(),
-            'activity' => AuditLog::query()->with('actor:id,name')
+            'activity' => AuditLog::query()->changesOnly()->with('actor:id,name')
                 ->where(fn (Builder $query) => $query
                     ->where(fn (Builder $own) => $own->where('subject_type', Agency::class)->where('subject_id', $agency->id))
                     ->orWhere(fn (Builder $jobs) => $jobs->where('subject_type', JobPost::class)->whereIn('subject_id', $postIds))
@@ -173,6 +176,25 @@ class SystemAgencyRepository
             'job_posts' => JobPost::query()->whereKey($ids(JobPost::class))->pluck('job_title', 'id')->all(),
             'users' => User::withTrashed()->whereKey($ids(User::class))->pluck('name', 'id')->all(),
         ];
+    }
+
+    /**
+     * Agencies still working on the site, with what the watchlist looks at. Hidden reviews don't count.
+     * shortcut: reads every agency, fine for a few hundred; filter in SQL past a few thousand.
+     *
+     * @return Collection<int, Agency>
+     */
+    public function forWatchlist(): Collection
+    {
+        return Agency::query()->whereNull('suspended_at')->orderBy('agency_name')
+            ->select(['id', 'agency_name', 'licence_expires_on'])
+            ->withCount('reviews')->withAvg('reviews', 'rating')
+            ->selectSub(ContactMessage::query()->selectRaw('count(*)')
+                ->join('job_posts', 'job_posts.id', '=', 'contact_messages.job_post_id')
+                ->whereColumn('job_posts.agency_id', 'agencies.id')
+                ->where('contact_messages.subject', ContactSubject::Listing)
+                ->where('contact_messages.status', '<>', ContactMessageStatus::Resolved), 'open_reports')
+            ->get();
     }
 
     /** @return Builder<Agency> */
