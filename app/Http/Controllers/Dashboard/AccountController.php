@@ -6,6 +6,7 @@ use App\Actions\Account\ArchiveAccountAction;
 use App\Actions\Account\ChangeAccountStatusAction;
 use App\Actions\Account\ListAccountAgenciesAction;
 use App\Actions\Account\ListAccountsAction;
+use App\Actions\Account\ResetTwoFactorAction;
 use App\Actions\Account\RestoreAccountAction;
 use App\Actions\Account\StoreAccountAction;
 use App\Actions\Account\UpdateAccountAction;
@@ -124,6 +125,14 @@ class AccountController extends Controller
     {
         $action->execute($request->user(), $account, $request->ip() ?? '0.0.0.0');
         Toast::success(__('Staff account archived.'));
+
+        return back();
+    }
+
+    public function resetTwoFactor(Request $request, int $account, ResetTwoFactorAction $action): RedirectResponse
+    {
+        $action->execute($request->user(), $account, $request->ip() ?? '0.0.0.0');
+        Toast::success(__('Two-factor sign-in reset.'));
 
         return back();
     }

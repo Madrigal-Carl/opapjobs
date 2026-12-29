@@ -28,12 +28,13 @@ export const InlineAddRow = forwardRef<
         label: string;
         value: string;
         error: string | null;
+        saving?: boolean;
         onChange: (value: string) => void;
         onSave: () => void;
         onCancel: () => void;
     }
 >(function InlineAddRow(
-    { label, value, error, onChange, onSave, onCancel },
+    { label, value, error, saving = false, onChange, onSave, onCancel },
     ref,
 ) {
     return (
@@ -41,12 +42,17 @@ export const InlineAddRow = forwardRef<
             data-testid="inline-add-row"
             className="rounded-lg border border-[var(--teal)] bg-[var(--teal-light)]/40 p-2.5"
         >
-            <Label className="mb-1.5 block text-[11px] font-semibold tracking-[0.06em] text-[var(--slate)] uppercase">
+            <Label
+                htmlFor="inline-add-input"
+                className="mb-1.5 block text-[15px] font-semibold text-[#17334B]"
+            >
                 {label}
             </Label>
             <Input
                 ref={ref}
+                id="inline-add-input"
                 value={value}
+                maxLength={255}
                 aria-invalid={error !== null}
                 aria-describedby={error ? 'inline-add-error' : undefined}
                 placeholder={label}
@@ -67,7 +73,7 @@ export const InlineAddRow = forwardRef<
                 <p
                     id="inline-add-error"
                     role="alert"
-                    className="mt-1.5 text-xs font-medium text-[var(--danger)]"
+                    className="mt-1.5 text-[15px] font-medium text-[var(--danger)]"
                 >
                     {error}
                 </p>
@@ -76,7 +82,8 @@ export const InlineAddRow = forwardRef<
                 <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="md"
+                    disabled={saving}
                     onClick={onCancel}
                     data-testid="inline-add-cancel"
                 >
@@ -85,11 +92,12 @@ export const InlineAddRow = forwardRef<
                 <Button
                     type="button"
                     variant="primary"
-                    size="sm"
+                    size="md"
+                    disabled={saving}
                     onClick={onSave}
                     data-testid="inline-add-save"
                 >
-                    Add
+                    {saving ? 'Adding…' : 'Add'}
                 </Button>
             </div>
         </div>
@@ -148,39 +156,53 @@ export function ArchivedSection({
 export function ArchivedRow({
     name,
     usage,
+    error,
+    saving = false,
     onRestore,
 }: {
     name: string;
     usage: number;
+    /** Why the last restore was refused. */
+    error?: string | null;
+    saving?: boolean;
     onRestore: () => void;
 }) {
     return (
         <li
             data-testid="archived-row"
-            className="flex items-center gap-3 rounded-md px-2 py-1.5 opacity-70"
+            className="flex flex-wrap items-center gap-x-3 rounded-md px-2 py-1.5"
         >
             <Archive
                 className="size-4 shrink-0 text-[var(--slate)]"
                 aria-hidden="true"
             />
-            <span className="min-w-0 flex-1 truncate text-sm text-[var(--navy)]">
+            <span className="min-w-0 flex-1 text-[15px] break-words text-[#5D7180]">
                 {name}
             </span>
             {usage > 0 && (
-                <span className="shrink-0 text-xs text-[var(--slate)]">
+                <span className="shrink-0 text-sm text-[var(--slate)]">
                     {usage} job {usage === 1 ? 'post' : 'posts'}
                 </span>
             )}
             <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="md"
+                disabled={saving}
                 onClick={onRestore}
                 data-testid="archived-restore"
             >
                 <ArchiveRestore className="size-4" aria-hidden="true" />
                 Restore
             </Button>
+            {error && (
+                <p
+                    role="alert"
+                    className="w-full pb-1.5 text-[15px] font-medium text-[var(--danger)]"
+                >
+                    {error}
+                </p>
+            )}
         </li>
     );
 }
@@ -191,6 +213,7 @@ type RenameableRowProps = {
     editing: boolean;
     editName: string;
     editError: string | null;
+    saving?: boolean;
     onStartEdit: () => void;
     onEditChange: (value: string) => void;
     onCommitEdit: () => void;
@@ -218,6 +241,7 @@ export function RenameableBody({
     editing,
     editName,
     editError,
+    saving = false,
     onStartEdit,
     onEditChange,
     onCommitEdit,
@@ -228,13 +252,17 @@ export function RenameableBody({
 }: RenameableRowProps) {
     if (editing) {
         return (
-            <div className="min-w-0 flex-1" data-testid="row-rename">
+            <div className="min-w-0 flex-1 py-2" data-testid="row-rename">
                 <Input
                     placeholder="Enter a name"
                     autoFocus
                     value={editName}
+                    maxLength={255}
                     aria-invalid={editError !== null}
                     aria-label="Name"
+                    aria-describedby={
+                        editError ? 'row-rename-error' : undefined
+                    }
                     onChange={(event) => onEditChange(event.target.value)}
                     onKeyDown={(event) => {
                         if (event.key === 'Enter') {
@@ -246,18 +274,40 @@ export function RenameableBody({
                             onCancelEdit();
                         }
                     }}
-                    onBlur={onCommitEdit}
                     data-testid="row-rename-input"
-                    className="h-10 text-[15px]!"
+                    className="h-11 text-[15px]!"
                 />
                 {editError && (
                     <p
+                        id="row-rename-error"
                         role="alert"
-                        className="mt-1 text-xs font-medium text-[var(--danger)]"
+                        className="mt-1 text-[15px] font-medium text-[var(--danger)]"
                     >
                         {editError}
                     </p>
                 )}
+                <div className="mt-2 flex justify-end gap-2">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="md"
+                        disabled={saving}
+                        onClick={onCancelEdit}
+                        data-testid="row-rename-cancel"
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="primary"
+                        size="md"
+                        disabled={saving}
+                        onClick={onCommitEdit}
+                        data-testid="row-rename-save"
+                    >
+                        {saving ? 'Saving…' : 'Save'}
+                    </Button>
+                </div>
             </div>
         );
     }
@@ -298,7 +348,7 @@ export function RenameableBody({
             type="button"
             onClick={onStartEdit}
             data-testid="row-rename-trigger"
-            className="min-w-0 flex-1 cursor-pointer truncate rounded text-left text-[15px]! text-[#17334B] transition-colors hover:text-[var(--teal-ink)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
+            className="min-h-11 min-w-0 flex-1 cursor-pointer rounded text-left text-[15px]! break-words text-[#17334B] transition-colors hover:text-[var(--teal-ink)] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none"
         >
             {name}
         </button>
@@ -316,7 +366,7 @@ export function RowActions({
     onArchive: () => void;
 }) {
     const buttonClass =
-        'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#5D7180] hover:bg-[#EEF2F4] hover:text-[#102A43] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none';
+        'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#5D7180] hover:bg-[#EEF2F4] hover:text-[#102A43] focus-visible:ring-2 focus-visible:ring-[var(--teal)]/40 focus-visible:outline-none';
 
     return (
         <>
@@ -381,7 +431,7 @@ export function SearchBox({
 /** Plain usage count, e.g. "2 posts", so archive impact is visible. */
 export function UsageCount({ count, noun }: { count: number; noun: string }) {
     return (
-        <span className="ml-auto shrink-0 text-xs whitespace-nowrap text-[#5D7180]">
+        <span className="ml-auto shrink-0 text-sm whitespace-nowrap text-[#5D7180]">
             {count} {noun}
             {count === 1 ? '' : 's'}
         </span>

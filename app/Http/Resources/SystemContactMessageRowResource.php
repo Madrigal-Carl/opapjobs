@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Enums\ContactSubject;
 use App\Models\ContactMessage;
+use App\Models\ContactMessageReply;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,6 +24,11 @@ class SystemContactMessageRowResource extends JsonResource
             'job' => $this->jobPost === null ? null : ['id' => $this->jobPost->id, 'title' => $this->jobPost->job_title],
             'status' => $this->status->value,
             'created_at' => $this->created_at?->toISOString(),
+            'can_reply' => $this->canBeAnswered(),
+            'replies' => $this->replies->map(fn (ContactMessageReply $reply): array => [
+                'id' => $reply->id, 'author' => $reply->user?->name, 'body' => $reply->body,
+                'created_at' => $reply->created_at?->toISOString(),
+            ])->all(),
         ];
     }
 }

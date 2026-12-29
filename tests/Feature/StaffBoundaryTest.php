@@ -28,9 +28,11 @@ dataset('consoleUrls', [
     'applicants' => '/dashboard/system/applicants',
     'reviews' => '/dashboard/system/reviews',
     'categories' => '/dashboard/system/categories',
-    'fields' => '/dashboard/system/fields',
-    'content' => '/dashboard/system/content',
     'audit log' => '/dashboard/system/audit-log',
+    'audit log export' => '/dashboard/system/audit-log/export',
+    'superadmins' => '/dashboard/system/superadmins',
+    'watchlist' => '/dashboard/system/watchlist',
+    'health' => '/dashboard/system/health',
 ]);
 
 /**
@@ -48,7 +50,9 @@ it('forbids staff from every console screen', function (string $role, string $ur
 
 /** Staff have dashboard access, so the console must still render for them. */
 it('lets a superadmin reach every console screen', function (string $url): void {
+    // The superadmins page also asks for the password again.
     $this->actingAs(User::factory()->superadmin()->create())
+        ->withSession(['auth.password_confirmed_at' => time()])
         ->get($url)
         ->assertOk();
 })->with('consoleUrls');

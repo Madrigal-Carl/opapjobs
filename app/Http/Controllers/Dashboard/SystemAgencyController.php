@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\Agency\ChangeAgencyStatusAction;
 use App\Actions\Agency\CreateSystemAgencyAction;
+use App\Actions\Agency\ListAgencyWatchlistAction;
 use App\Actions\Agency\ListSystemAgenciesAction;
 use App\Actions\Agency\ManageAgencyAction;
 use App\Actions\Agency\ShowSystemAgencyAction;
@@ -61,6 +62,11 @@ class SystemAgencyController extends Controller
         );
 
         return to_route('dashboard.system.agencies.show', $agency->id);
+    }
+
+    public function watchlist(ListAgencyWatchlistAction $action): Response
+    {
+        return Inertia::render('dashboard/system/watchlist', ['agencies' => $action->execute()]);
     }
 
     public function show(int $agency, ShowSystemAgencyAction $action): Response

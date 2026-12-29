@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Health\SendAlertAction;
 use App\Exceptions\Account\AccountException;
 use App\Exceptions\JobPost\AgencyUnavailableException;
 use App\Exceptions\JobPost\JobPostException;
@@ -66,6 +67,11 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Null keeps the normal logging.
+        $exceptions->report(fn (Throwable $exception) => app(SendAlertAction::class)->error($exception, request()->route() === null
+            ? 'A background task or an unknown address'
+            : request()->method().' /'.ltrim(request()->route()->uri(), '/')));
+
         $isJobForm = fn (Request $request): bool => $request->routeIs(
             'dashboard.jobs.create', 'dashboard.jobs.store', 'dashboard.jobs.edit', 'dashboard.jobs.update',
             'dashboard.jobs.status', 'dashboard.jobs.archive', 'dashboard.jobs.duplicates', 'dashboard.employers*',

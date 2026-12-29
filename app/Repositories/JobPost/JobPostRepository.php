@@ -154,7 +154,7 @@ class JobPostRepository
 
     public function findSubcategoryWithCategory(int $id): ?JobSubcategory
     {
-        return JobSubcategory::query()->with('category')->find($id);
+        return JobSubcategory::withTrashed()->with('category')->find($id);
     }
 
     public function findEmployerForAgency(int $id, int $agencyId): ?Employer
@@ -162,11 +162,22 @@ class JobPostRepository
         return Employer::query()->where('agency_id', $agencyId)->find($id);
     }
 
-    /** @return list<array{id: int, name: string, subcategories: list<array{id: int, name: string}>}> */
-    public function categoriesForPathway(Pathway $pathway): array
+    /**
+     * Active categories only, plus the subcategory an edited post already uses even when it or its category is archived.
+     *
+     * @return list<array{id: int, name: string, subcategories: list<array{id: int, name: string}>}>
+     */
+    public function categoriesForPathway(Pathway $pathway, ?int $currentSubcategoryId = null): array
     {
-        return array_values(JobCategory::query()->where('pathway', $pathway)->orderBy('sort_order')->orderBy('id')
-            ->with(['subcategories' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
+        return array_values(JobCategory::withTrashed()->where('pathway', $pathway)
+            ->where(fn (Builder $query) => $query->whereNull('job_categories.deleted_at')
+                ->orWhereIn('id', JobSubcategory::withTrashed()->select('job_category_id')->whereKey($currentSubcategoryId)))
+            ->orderBy('sort_order')->orderBy('id')
+            ->with(['subcategories' => fn ($query) => $query->withTrashed()
+                ->where(fn (Builder $selectable) => $selectable->whereKey($currentSubcategoryId)
+                    ->orWhere(fn (Builder $active) => $active->whereNull('job_subcategories.deleted_at')
+                        ->whereIn('job_category_id', JobCategory::query()->select('id'))))
+                ->orderBy('sort_order')->orderBy('id')])
             ->get()->map(fn (JobCategory $category): array => [
                 'id' => $category->id, 'name' => $category->category_name,
                 'subcategories' => array_values($category->subcategories->map(fn (JobSubcategory $subcategory): array => [

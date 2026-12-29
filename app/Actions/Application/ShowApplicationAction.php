@@ -14,10 +14,10 @@ class ShowApplicationAction
     /**
      * @return array{application: Application, neighbours: array{previous: int|null, next: int|null}}
      */
-    public function execute(User $user, int $id): array
+    public function execute(User $user, int $id, ?string $ipAddress): array
     {
-        return DB::transaction(function () use ($user, $id): array {
-            $application = $this->service->show($user, $id);
+        return DB::transaction(function () use ($user, $id, $ipAddress): array {
+            $application = $this->service->show($user, $id, $ipAddress);
 
             return [
                 'application' => $application,

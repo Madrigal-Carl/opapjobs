@@ -8,6 +8,7 @@ use Database\Factories\ContactMessageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -39,6 +40,18 @@ class ContactMessage extends Model
     public function jobPost(): BelongsTo
     {
         return $this->belongsTo(JobPost::class);
+    }
+
+    /** An erased account leaves a placeholder address that no mail server answers. */
+    public function canBeAnswered(): bool
+    {
+        return ! str_ends_with($this->email, '@deleted.invalid');
+    }
+
+    /** @return HasMany<ContactMessageReply, $this> */
+    public function replies(): HasMany
+    {
+        return $this->hasMany(ContactMessageReply::class)->orderBy('id');
     }
 
     /** @return BelongsTo<User, $this> */

@@ -422,6 +422,7 @@ The Sail setup above is for development only. For a real server, start from the 
     ```
 
 4. Create the first superadmin. It asks for a password: `php artisan opap:create-superadmin "Full Name" name@example.com`
+   If a superadmin later loses their phone and recovery codes, run `php artisan opap:reset-two-factor name@example.com`. They keep their password and set up two-factor again.
 5. Install `deploy/nginx.conf`, `deploy/supervisor.conf` and `deploy/crontab`. Each file says where it goes.
 6. For backups, make `/var/backups/opapjobs` owned by `www-data` and put the database password in that user's `~/.pgpass`. Copy the folder to another machine every day: a backup on the same server doesn't help if the server is lost.
 7. Test a restore before launch, into a spare database:
@@ -436,7 +437,7 @@ The Sail setup above is for development only. For a real server, start from the 
 For each update:
 
 ```bash
-php artisan optimize:clear
+php artisan optimize:clear --except=cache
 composer install --no-dev --optimize-autoloader
 npm ci && npm run build
 php artisan migrate --force

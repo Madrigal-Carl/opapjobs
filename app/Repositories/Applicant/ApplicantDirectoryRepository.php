@@ -148,6 +148,7 @@ class ApplicantDirectoryRepository
     private function filtered(ApplicantIndexFilters $filters): Builder
     {
         $query = match ($filters->status) {
+            'unverified' => $this->applicants()->whereNull('users.email_verified_at'),
             'suspended' => $this->applicants()->whereNotNull('users.suspended_at'),
             'hidden' => $this->applicants()->whereNull('users.suspended_at')
                 ->whereDoesntHave('applicantProfile', fn (Builder $profile) => $profile->where('is_visible_to_agencies', true)),
@@ -157,8 +158,10 @@ class ApplicantDirectoryRepository
         if ($filters->q !== null) {
             $pattern = $this->likePattern($filters->q);
 
-            $query->where(function (Builder $sub) use ($pattern): void {
+            $query->where(function (Builder $sub) use ($pattern, $filters): void {
                 $this->whereContains($sub, 'users.name', $pattern);
+                // Only superadmins can ask for a status, and people write to them about an email address.
+                $sub->when($filters->status !== null, fn (Builder $byEmail) => $this->orWhereContains($byEmail, 'users.email', $pattern));
                 $sub->orWhereHas('applicantProfile', fn (Builder $profile) => $this->whereContains($profile, 'applicant_profiles.headline', $pattern))
                     ->orWhereHas('skills', fn (Builder $skills) => $this->whereContains($skills, 'applicant_skills.skill_name', $pattern));
             });

@@ -1,16 +1,16 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
     Check,
     CircleCheck,
     Clock,
     Eye,
     Inbox,
-    Mail,
     MessageSquare,
     RotateCcw,
     SearchX,
     ShieldAlert,
 } from 'lucide-react';
+import type { FormEvent } from 'react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { show as showJobPost } from '@/routes/dashboard/system/job-posts';
@@ -33,17 +33,23 @@ import { DashboardPage } from '@/components/dashboard/page';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { rowIconButtonClasses } from '@/components/dashboard/row-icon-button';
 import {
+    ModalAction,
     ModalCancel,
     ModalCaption,
     ModalDetails,
+    ModalField,
     ModalPerson,
+    modalTextareaClasses,
 } from '@/components/modal';
 import { EntitySheet } from '@/components/system/entity-sheet';
 import { KpiCard, KpiGrid } from '@/components/system/system-kpi-card';
-import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { useServerTable } from '@/hooks/use-server-table';
 import * as system from '@/routes/dashboard/system';
-import { status as messageStatus } from '@/routes/dashboard/system/contact-messages';
+import {
+    reply as replyToMessage,
+    status as messageStatus,
+} from '@/routes/dashboard/system/contact-messages';
 import type { Paginated } from '@/types/pagination';
 import type {
     SystemContactMessageFilters,
@@ -53,7 +59,7 @@ import type {
 
 /**
  * Contact Us: every message sent from the public Contact us page. Opening a
- * new message marks it Open; the superadmin replies by email, then marks it
+ * new message marks it Open; the superadmin replies here, then marks it
  * resolved.
  */
 
@@ -148,6 +154,16 @@ function MessageDetailSheet({
 }) {
     const created = new Date(message.created_at);
     const resolved = message.status === 'resolved';
+    const form = useForm({ body: '' });
+
+    function sendReply(event: FormEvent) {
+        event.preventDefault();
+        form.post(replyToMessage({ message: message.id }).url, {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => form.reset(),
+        });
+    }
 
     return (
         <EntitySheet
@@ -183,20 +199,17 @@ function MessageDetailSheet({
                         )}
                         {resolved ? 'Reopen' : 'Mark resolved'}
                     </ModalCancel>
-                    <Button
-                        asChild
-                        variant="primary"
-                        size="lg"
-                        className="text-base! font-semibold"
-                    >
-                        <a
-                            href={`mailto:${message.email}?subject=${encodeURIComponent('Your message to OPAP Jobs Abroad')}`}
-                            data-testid="link-reply-message"
+                    {message.can_reply && (
+                        <ModalAction
+                            type="submit"
+                            form="form-reply"
+                            busy={form.processing}
+                            disabled={busy}
+                            data-testid="button-send-reply"
                         >
-                            <Mail aria-hidden="true" />
-                            Reply by email
-                        </a>
-                    </Button>
+                            Send reply
+                        </ModalAction>
+                    )}
                 </>
             }
         >
@@ -270,6 +283,61 @@ function MessageDetailSheet({
                     {message.message}
                 </p>
             </div>
+
+            {message.replies.length > 0 && (
+                <div data-testid="message-replies">
+                    <ModalCaption>Replies</ModalCaption>
+                    <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                        {message.replies.map((sent) => (
+                            <li
+                                key={sent.id}
+                                className="rounded-xl border border-[#CFE6E3] bg-[#EEF8F7] px-4 py-3 text-[15px] leading-normal text-[#17334B]"
+                            >
+                                <p className="m-0 break-words whitespace-pre-line">
+                                    {sent.body}
+                                </p>
+                                <p className="m-0 mt-2 text-sm text-[#5D7180]">
+                                    {sent.author ?? 'OPAP'} ·{' '}
+                                    {receivedDate.format(
+                                        new Date(sent.created_at),
+                                    )}{' '}
+                                    ·{' '}
+                                    {receivedTime.format(
+                                        new Date(sent.created_at),
+                                    )}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            {message.can_reply ? (
+                <form id="form-reply" onSubmit={sendReply} noValidate>
+                    <ModalField
+                        label="Your reply"
+                        htmlFor="reply-body"
+                        hint="We email it and keep a copy here."
+                        error={form.errors.body}
+                    >
+                        <Textarea
+                            id="reply-body"
+                            maxLength={5000}
+                            value={form.data.body}
+                            onChange={(event) =>
+                                form.setData('body', event.target.value)
+                            }
+                            aria-invalid={Boolean(form.errors.body)}
+                            className={modalTextareaClasses}
+                            data-testid="input-reply"
+                        />
+                    </ModalField>
+                </form>
+            ) : (
+                <p className="m-0 text-[15px] text-[#5D7180]">
+                    This person deleted their account, so you can’t reply.
+                </p>
+            )}
         </EntitySheet>
     );
 }
@@ -404,7 +472,7 @@ export default function SystemContactMessages({
             <DashboardPage>
                 <PageHeader
                     title="Contact Us"
-                    subtitle="Sent from the Contact us page. Reply by email, then mark resolved."
+                    subtitle="Sent from the Contact us page. Reply here, then mark resolved."
                     data-testid="header-contact-messages"
                 />
 

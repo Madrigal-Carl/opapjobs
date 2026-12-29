@@ -4,13 +4,14 @@ namespace App\Services\Applicant;
 
 use App\Models\User;
 use App\Repositories\Applicant\ApplicantDirectoryRepository;
+use App\Repositories\AuditLogRepository;
 use App\Support\ApplicantIndexFilters;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class ApplicantDirectoryService
 {
-    public function __construct(private ApplicantDirectoryRepository $directory) {}
+    public function __construct(private ApplicantDirectoryRepository $directory, private AuditLogRepository $audit) {}
 
     /** @return LengthAwarePaginator<int, User> */
     public function list(User $viewer, ApplicantIndexFilters $filters): LengthAwarePaginator
@@ -26,15 +27,21 @@ class ApplicantDirectoryService
 
     /**
      * The profile with its neighbours and saved state, or null when the
-     * applicant hides it, is archived or suspended, or is not an applicant.
+     * applicant hides it, is archived or suspended, or is not an applicant. Who opened it is recorded.
      *
      * @return array{profile: User, neighbours: array{previous: int|null, next: int|null}, saved: bool}|null
      */
-    public function show(User $viewer, int $userId, ApplicantIndexFilters $filters): ?array
+    public function show(User $viewer, int $userId, ApplicantIndexFilters $filters, ?string $ipAddress): ?array
     {
         $profile = $this->directory->profile($userId);
 
-        return $profile === null ? null : [
+        if ($profile === null) {
+            return null;
+        }
+
+        $this->audit->recordView($viewer, 'applicant.viewed', $profile, $ipAddress);
+
+        return [
             'profile' => $profile,
             'neighbours' => $this->directory->neighbourIds($viewer->id, $userId, $filters),
             'saved' => $this->directory->isSaved($viewer->id, $userId),

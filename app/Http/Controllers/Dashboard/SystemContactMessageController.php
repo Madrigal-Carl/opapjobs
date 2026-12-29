@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\Contact\ChangeContactMessageStatusAction;
 use App\Actions\Contact\ListContactMessagesAction;
+use App\Actions\Contact\ReplyToContactMessageAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\ChangeContactMessageStatusRequest;
+use App\Http\Requests\Dashboard\ReplyToContactMessageRequest;
 use App\Http\Requests\Dashboard\SystemContactMessageIndexRequest;
 use App\Http\Resources\SystemContactMessageRowResource;
 use App\Support\Toast;
@@ -38,13 +40,21 @@ class SystemContactMessageController extends Controller
     public function status(ChangeContactMessageStatusRequest $request, int $message, ChangeContactMessageStatusAction $action): RedirectResponse
     {
         $change = (string) $request->validated('action');
-        $action->execute($request->user(), $message, $change);
+        $action->execute($request->user(), $message, $change, $request->ip());
 
         match ($change) {
             'resolve' => Toast::success(__('Message marked resolved.')),
             'reopen' => Toast::success(__('Message reopened.')),
             default => null,
         };
+
+        return back();
+    }
+
+    public function reply(ReplyToContactMessageRequest $request, int $message, ReplyToContactMessageAction $action): RedirectResponse
+    {
+        $action->execute($request->user(), $message, $request->validated('body'), $request->ip());
+        Toast::success(__('Reply sent.'));
 
         return back();
     }

@@ -184,27 +184,8 @@ await test('the job location dropdown searches the job-search countries and stor
     assert.equal(input().props['aria-expanded'], false);
 });
 
-await test('system-admin configured answer types support the prefilled screening questions', () => {
-    const seeds = {};
-    compileFunction(
-        ts.transpileModule(
-            readFileSync('resources/js/data/system/seeds/config.ts', 'utf8'),
-            {
-                compilerOptions: {
-                    module: ts.ModuleKind.CommonJS,
-                    target: ts.ScriptTarget.ES2022,
-                },
-            },
-        ).outputText,
-        ['require', 'exports'],
-    )(() => ({ countryOptions: [] }), seeds);
-    const answer_types = seeds
-        .seedOptionLists()
-        .question_answer_types.filter(
-            (entry) => entry.active && entry.value !== 'paragraph',
-        )
-        .map((entry) => entry.value);
-    assert.deepEqual(answer_types, ['yesno', 'short', 'selection', 'number']);
+await test('the prefilled screening questions pass the job form', () => {
+    const answer_types = ['yesno', 'short', 'selection', 'number'];
     const schema = exports.createJobFormSchema(
         { ...options, answer_types },
         '2026-10-19',

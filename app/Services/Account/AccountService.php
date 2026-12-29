@@ -13,6 +13,7 @@ use App\Exceptions\Account\AgencyRequiredException;
 use App\Exceptions\Account\DuplicateAccountEmailException;
 use App\Models\Agency;
 use App\Models\User;
+use App\Notifications\TwoFactorResetNotification;
 use App\Repositories\Account\AccountRepository;
 use App\Repositories\AuditLogRepository;
 use App\Services\Agency\SystemAgencyService;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AccountService
 {
@@ -191,7 +193,20 @@ class AccountService
         $this->auditLogs->log($actor, $suspend ? 'account.suspended' : 'account.reactivated', $applicant, [], $ipAddress);
     }
 
-    /** The first superadmin on a new server, or another one; run from the command line only. */
+    /** For an applicant who never got the first email. The address stays theirs to correct after signing in. */
+    public function resendVerificationEmail(User $actor, int $userId, string $ipAddress): void
+    {
+        $applicant = $this->accounts->findApplicantForUpdate($userId);
+
+        if ($applicant->hasVerifiedEmail()) {
+            throw ValidationException::withMessages(['email' => __('This applicant already confirmed their email.')]);
+        }
+
+        $applicant->sendEmailVerificationNotification();
+        $this->auditLogs->log($actor, 'account.verification_resent', $applicant, [], $ipAddress);
+    }
+
+    /** The first superadmin on a new server; run from the command line only. */
     public function createSuperadmin(string $name, string $email, string $password): User
     {
         $user = User::query()->create(['name' => $name, 'email' => mb_strtolower(trim($email)), 'password' => $password]);
@@ -200,6 +215,21 @@ class AccountService
         $this->auditLogs->log($user, 'account.superadmin_created', $user, [], '127.0.0.1');
 
         return $user;
+    }
+
+    /** For staff who lost their phone and recovery codes. Superadmins are outside the account scope, so they use the command. */
+    public function resetTwoFactor(User $actor, int $userId, string $ipAddress): void
+    {
+        $this->clearTwoFactor($actor, $this->lockAccount($actor, $userId), $ipAddress);
+    }
+
+    /** Any account, a locked-out superadmin's included; run from the command line only. */
+    public function resetTwoFactorByEmail(string $email): void
+    {
+        $user = $this->accounts->findByEmailForUpdate($email)
+            ?? throw ValidationException::withMessages(['email' => __('No account uses that email.')]);
+
+        $this->clearTwoFactor($user, $user, '127.0.0.1');
     }
 
     public function archive(User $actor, int $userId, string $ipAddress): User
@@ -253,6 +283,22 @@ class AccountService
         $this->accounts->lockAgencyWithTrashed($agencyId ?? $this->accounts->agencyIdOf($userId));
 
         return $this->accounts->findVisibleForUpdate($agencyId, $userId, $archived);
+    }
+
+    /** The password stays, so the person signs in with it and sets up two-factor again. */
+    private function clearTwoFactor(User $actor, User $user, string $ipAddress): void
+    {
+        if (! $user->hasEnabledTwoFactorAuthentication()) {
+            throw ValidationException::withMessages(['two_factor' => __('Two-factor sign-in is not on for this account.')]);
+        }
+
+        $user->forceFill([
+            'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null,
+            'remember_token' => null,
+        ])->save();
+        $this->accounts->deleteSessionsFor($user->id);
+        $this->auditLogs->log($actor, 'account.two_factor_reset', $user, [], $ipAddress);
+        $user->notify(new TwoFactorResetNotification);
     }
 
     private function ensureFreeSeat(Agency $agency, ?string $field = null): void

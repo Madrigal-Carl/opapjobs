@@ -158,7 +158,7 @@
 }
 
 .desktop-nav > a,
-.nav-link-button,
+.desktop-nav .nav-link-button,
 .nav-signin {
     color: rgba(255, 255, 255, 0.82);
     font-size: 13px;
@@ -424,13 +424,13 @@
 
 .hero-photo,
 .signin-photo {
-    --hero-photo: url('/images/hero-900.jpg');
+    --hero-photo: url('../../public/images/hero-900.jpg');
 }
 
 @media (min-width: 640px) {
     .hero-photo,
     .signin-photo {
-        --hero-photo: url('/images/hero-1800.jpg');
+        --hero-photo: url('../../public/images/hero-1800.jpg');
     }
 }
 

@@ -13,6 +13,11 @@ class JobCategorySeeder extends Seeder
      */
     public function run(): void
     {
+        // Superadmins rename and archive these, so a second run would bring the old names back.
+        if (JobCategory::withTrashed()->exists()) {
+            return;
+        }
+
         $categories = [
             'landbased' => [
                 'Construction' => [

@@ -53,7 +53,7 @@ class BuildSystemOverviewAction
                 'expired_posts' => JobPost::query()->expired()->count(),
                 'suspended_users' => User::query()->whereNotNull('suspended_at')->count(),
             ],
-            'recent' => array_values(AuditLog::query()->with('actor:id,name')->latest('created_at')->latest('id')->limit(4)->get()
+            'recent' => array_values(AuditLog::query()->changesOnly()->with('actor:id,name')->latest('created_at')->latest('id')->limit(4)->get()
                 ->map(fn (AuditLog $entry): array => [
                     'id' => $entry->id,
                     'action' => Str::headline(Str::afterLast($entry->action, '.')),

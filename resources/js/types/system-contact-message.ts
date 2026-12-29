@@ -13,6 +13,14 @@ export type SystemContactMessageRow = {
     job: { id: number; title: string } | null;
     status: 'new' | 'open' | 'resolved';
     created_at: string;
+    /** False once the sender deleted their account. */
+    can_reply: boolean;
+    replies: {
+        id: number;
+        author: string | null;
+        body: string;
+        created_at: string;
+    }[];
 };
 
 export type SystemContactMessageFilters = {

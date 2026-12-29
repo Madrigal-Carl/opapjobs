@@ -13,7 +13,8 @@ env_value() {
 }
 
 mkdir -p "$BACKUP_DIR"
-stamp="$(date +%Y-%m-%d_%H%M%S)"
+# UTC, because System health reads the time from this name.
+stamp="$(date -u +%Y-%m-%d_%H%M%S)"
 work="$BACKUP_DIR/.$stamp.partial"
 mkdir "$work"
 trap 'rm -rf "$work"' EXIT

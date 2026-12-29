@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Globe, Mail } from 'lucide-react';
 import { useState } from 'react';
+import { SiteNotice } from '@/components/site/site-notice';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { PasswordField } from '@/components/ui/password-field';
@@ -25,6 +26,7 @@ export default function Login({ status, canResetPassword }: Props) {
     return (
         <main className="signin-page min-h-screen bg-[var(--cream)] text-[var(--ink)] lg:flex">
             <Head title="Sign in" />
+            <SiteNotice />
             <section
                 className="signin-photo relative flex min-h-[30vh] flex-1 items-end overflow-hidden px-6 py-7 text-white sm:px-10 sm:py-9 lg:sticky lg:top-0 lg:h-screen lg:w-1/2 lg:self-start lg:px-12 lg:py-12"
                 role="img"

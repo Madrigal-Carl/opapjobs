@@ -82,6 +82,12 @@ return [
     // Load balancer addresses, comma separated or *, so links stay https and sign-in limits see the real visitor.
     'trusted_proxies' => env('TRUSTED_PROXIES'),
 
+    // Where deploy/backup.sh saves backups; System health reads the folder names only.
+    'backup_dir' => env('BACKUP_DIR'),
+
+    // Superadmins get site alerts anyway; this address also gets them when the database is down.
+    'alert_email' => env('ALERT_EMAIL'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
