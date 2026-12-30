@@ -6,7 +6,6 @@ import {
     CalendarClock,
     ClipboardList,
     Factory,
-    Globe,
     History,
     Inbox,
     LayoutGrid,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import { AppLogo } from '@/components/site/app-logo';
 import {
     Sidebar,
     SidebarContent,
@@ -279,13 +279,7 @@ export function AppSidebar() {
                     prefetch
                     className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-white group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
                 >
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#F3B344]">
-                        <Globe
-                            className="size-[18px] text-[#102A43]"
-                            strokeWidth={1.8}
-                            aria-hidden="true"
-                        />
-                    </span>
+                    <AppLogo className="size-8 rounded-lg" />
                     <span className="truncate text-[18px] font-bold group-data-[collapsible=icon]:hidden">
                         OPAP Jobs Abroad
                     </span>

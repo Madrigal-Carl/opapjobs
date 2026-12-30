@@ -84,7 +84,8 @@ export const CONTACT_FAQS: { id: string; question: string; answer: string }[] =
 /** The published details shown in the footer and on this page. */
 export const CONTACT_DETAILS = {
     office: 'OPAP Jobs Abroad — Overseas Manpower Advisory Office',
-    address: 'Taft Avenue, Malate, Manila, Philippines 1000',
+    address:
+        '1440 Unit 4, Mezzanine Floor, Plaridel Masonic Temple, San Marcelino Street 73, Ermita – Barangay 670, District V, City of Manila, NCR 1000',
     hours: 'Monday to Friday, 9:00 AM – 5:00 PM PHT',
     email: 'hello@opapjobs.ph',
     phone: '+63 2 8123 4500',

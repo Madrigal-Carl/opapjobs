@@ -44,8 +44,7 @@ export function ListedBy({
                     <AgencyLogo
                         logoUrl={agency.logoUrl}
                         name={agency.name}
-                        className="inline-flex size-[52px] shrink-0 items-center justify-center rounded-lg bg-[#102A43]"
-                        tone="amber"
+                        className="inline-flex size-[52px] shrink-0 items-center justify-center rounded-lg"
                     />
                     <div>
                         <h2

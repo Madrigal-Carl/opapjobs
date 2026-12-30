@@ -1,4 +1,5 @@
-import { BadgeCheck, Globe, Star, UsersRound } from 'lucide-react';
+import { BadgeCheck, Star, UsersRound } from 'lucide-react';
+import AppLogoIcon from '@/components/app-logo-icon';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Agency } from '@/types/agency';
 
@@ -40,10 +41,7 @@ export function AgencyListedByCard({ agency }: { agency: Agency }) {
                                 className="size-full object-contain p-1"
                             />
                         ) : (
-                            <Globe
-                                className="size-7 text-[var(--slate)]"
-                                aria-hidden="true"
-                            />
+                            <AppLogoIcon className="size-full object-contain p-1" />
                         )}
                     </div>
                     <div className="min-w-0">

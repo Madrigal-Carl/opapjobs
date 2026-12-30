@@ -1,25 +1,26 @@
-import { Globe } from 'lucide-react';
+import AppLogoIcon from '@/components/app-logo-icon';
+import { cn } from '@/lib/utils';
 
 type AppLogoProps = {
-    /** Avatar container classes from the call site, so each keeps its own sizing. */
+    /** Tile classes from the call site, so each keeps its own sizing. */
     className?: string;
-    /** Tint for the mark: amber on the navy tiles, navy on the light ones. */
-    tone?: 'amber' | 'navy';
 };
 
 /**
- * The OPAP mark, centered inside an avatar container.
- *
- * The job catalogue ships no real agency or employer logos, so every agency and
- * job avatar renders the app's own mark instead of requesting a missing image.
+ * The OPAP icon on a white tile, so its navy parts stay visible on navy
+ * backgrounds. Also stands in for any agency without an uploaded logo.
  */
-export function AppLogo({ className, tone = 'amber' }: AppLogoProps) {
+export function AppLogo({ className }: AppLogoProps) {
     return (
         <span
-            className={`app-logo-mark app-logo-mark-${tone}${className ? ` ${className}` : ''}`}
+            className={cn(
+                'app-logo-mark',
+                className,
+                'border border-[#DBE3E5] bg-white!',
+            )}
             aria-hidden="true"
         >
-            <Globe strokeWidth={1.8} />
+            <AppLogoIcon />
         </span>
     );
 }

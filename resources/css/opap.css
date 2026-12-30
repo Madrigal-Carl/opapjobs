@@ -91,9 +91,10 @@
     color: #fff;
 }
 
-.brand-globe {
-    flex: 0 0 auto;
-    color: var(--amber);
+.brand-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
 }
 
 .brand-name {
@@ -470,6 +471,7 @@
 }
 
 .signin-photo {
+    gap: 32px;
     background-image: var(--hero-photo);
     background-position: 58% center;
     background-size: cover;
@@ -941,11 +943,9 @@
     align-items: center;
     justify-content: center;
     border-radius: 3px;
-    background: var(--navy-deep);
 }
 
-/* OPAP mark used inside every agency/job avatar. The catalogue has no real
-   agency logos, so the app's own mark is centered in the avatar instead. */
+/* OPAP icon tile, also used by every agency/job avatar without a logo. */
 .app-logo-mark {
     display: flex;
     flex: 0 0 auto;
@@ -953,17 +953,9 @@
     justify-content: center;
 }
 
-.app-logo-mark svg {
-    width: 50%;
-    height: 50%;
-}
-
-.app-logo-mark-amber {
-    color: var(--amber);
-}
-
-.app-logo-mark-navy {
-    color: var(--navy);
+.app-logo-mark img {
+    width: 82%;
+    height: 82%;
 }
 
 .agency-logo {
@@ -1531,10 +1523,6 @@
 .brand-footer {
     color: #fff;
     font-size: 20px;
-}
-
-.brand-footer .brand-globe {
-    color: var(--amber);
 }
 
 .footer-brand p {

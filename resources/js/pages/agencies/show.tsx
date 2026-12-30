@@ -247,8 +247,7 @@ function AgencyProfile({
                                 <AgencyLogo
                                     logoUrl={agency.logoUrl}
                                     name={agency.name}
-                                    className="aspect-square w-[clamp(72px,8vw,104px)] shrink-0 rounded-xl bg-[#102A43]"
-                                    tone="amber"
+                                    className="aspect-square w-[clamp(72px,8vw,104px)] shrink-0 rounded-xl"
                                 />
                                 <div className="flex flex-[1_1_380px] flex-col gap-2.5">
                                     <div className="flex flex-wrap gap-2">
