@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Globe, Mail } from 'lucide-react';
+import { ArrowLeft, Mail } from 'lucide-react';
 import { useState } from 'react';
+import { AppLogo } from '@/components/site/app-logo';
 import { SiteNotice } from '@/components/site/site-notice';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -42,12 +43,7 @@ export default function Login({ status, canResetPassword }: Props) {
                     aria-label="OPAP Jobs Abroad home"
                     data-testid="link-signin-brand-home"
                 >
-                    <Globe
-                        className="brand-globe"
-                        size={25}
-                        strokeWidth={1.8}
-                        aria-hidden="true"
-                    />
+                    <AppLogo className="brand-logo" />
                     <span className="brand-name">OPAP Jobs Abroad</span>
                 </Link>
                 <div className="relative z-10 ml-auto hidden max-w-[410px] pb-1 lg:block">

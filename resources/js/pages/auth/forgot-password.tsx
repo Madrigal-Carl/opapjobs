@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Globe, Mail } from 'lucide-react';
+import { ArrowLeft, Mail } from 'lucide-react';
+import { AppLogo } from '@/components/site/app-logo';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { home, login } from '@/routes';
@@ -24,12 +25,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                     aria-label="OPAP Jobs Abroad home"
                     data-testid="link-forgot-brand-home"
                 >
-                    <Globe
-                        className="brand-globe"
-                        size={25}
-                        strokeWidth={1.8}
-                        aria-hidden="true"
-                    />
+                    <AppLogo className="brand-logo" />
                     <span className="brand-name">OPAP Jobs Abroad</span>
                 </Link>
                 <div className="relative z-10 ml-auto hidden max-w-[410px] pb-1 lg:block">

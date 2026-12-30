@@ -322,7 +322,7 @@ export default function SystemAgencies({
                     <AgencyLogo
                         logoUrl={agency.logoUrl}
                         name={agency.name}
-                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#102A43] [&_svg]:size-5"
+                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg"
                     />
                     <Link
                         href={agencyShow(agency.id)}

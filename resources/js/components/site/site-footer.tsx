@@ -71,13 +71,13 @@ export function SiteFooter() {
                             Work abroad for Filipino jobseekers.
                         </p>
                         <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-sm text-white">
-                            <li className="flex items-center gap-2.5">
+                            <li className="flex items-start gap-2.5">
                                 <MapPin
                                     size={18}
                                     className={contactIconClass}
                                     aria-hidden="true"
                                 />
-                                Manila, Philippines
+                                {CONTACT_DETAILS.address}
                             </li>
                             <li className="flex items-center gap-2.5">
                                 <Phone

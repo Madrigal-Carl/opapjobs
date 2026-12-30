@@ -17,10 +17,7 @@ export default function AuthLayout({
             <section className="flex min-h-svh items-center justify-center px-5 pt-28 pb-16">
                 <div className="w-full max-w-md">
                     <div className="mb-7 flex flex-col items-center gap-3 text-center">
-                        <AppLogo
-                            className="h-12 w-12 rounded-md bg-[hsl(var(--navy-deep))]"
-                            tone="amber"
-                        />
+                        <AppLogo className="h-12 w-12 rounded-md" />
                         <h1 className="font-serif text-2xl font-extrabold text-[hsl(var(--navy))]">
                             {title}
                         </h1>

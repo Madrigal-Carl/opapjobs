@@ -7,18 +7,12 @@ type AgencyLogoProps = {
     name: string;
     /** Avatar container classes from the call site, so each keeps its own sizing. */
     className?: string;
-    tone?: 'amber' | 'navy';
 };
 
 /** An agency's uploaded logo on a white tile, or the app mark when it has none. */
-export function AgencyLogo({
-    logoUrl,
-    name,
-    className,
-    tone,
-}: AgencyLogoProps) {
+export function AgencyLogo({ logoUrl, name, className }: AgencyLogoProps) {
     if (!logoUrl) {
-        return <AppLogo className={className} tone={tone} />;
+        return <AppLogo className={className} />;
     }
 
     return (

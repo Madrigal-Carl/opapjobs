@@ -6,12 +6,12 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="robots" content="noindex">
         <title>@yield('title') | OPAP Jobs Abroad</title>
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        <link rel="icon" href="/favicon.ico">
         <style>
             body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #F3F7F5; color: #17334B; font: 18px/1.6 'DM Sans', system-ui, sans-serif; }
             main { box-sizing: border-box; width: min(560px, calc(100vw - 32px)); padding: 40px 32px; background: #fff; border: 1px solid #DBE3E5; border-radius: 16px; }
             p { margin: 0 0 24px; }
-            .brand { margin: 0 0 24px; font-weight: 700; color: #1F6F66; }
+            .brand { display: flex; align-items: center; gap: 10px; margin: 0 0 24px; font-weight: 700; color: #1F6F66; }
             h1 { margin: 0 0 12px; font-size: 32px; line-height: 1.15; color: #102A43; }
             .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
             a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; border-radius: 8px; border: 2px solid #183B56; color: #183B56; font-weight: 700; text-decoration: none; }
@@ -21,7 +21,7 @@
     </head>
     <body>
         <main>
-            <p class="brand">OPAP Jobs Abroad</p>
+            <p class="brand"><img src="/images/opap-icon.png" alt="" width="36" height="36">OPAP Jobs Abroad</p>
             <h1>@yield('title')</h1>
             <p>@yield('message')</p>
             <p class="actions">

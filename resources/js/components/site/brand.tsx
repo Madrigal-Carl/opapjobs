@@ -1,5 +1,5 @@
-import { Globe } from 'lucide-react';
 import type { MouseEventHandler } from 'react';
+import { AppLogo } from '@/components/site/app-logo';
 
 type BrandProps = {
     /** Extra classes on the anchor (e.g. `brand-footer` in the footer). */
@@ -23,12 +23,7 @@ export function Brand({
             data-testid={testId}
             onClick={onClick}
         >
-            <Globe
-                className="brand-globe"
-                size={25}
-                strokeWidth={1.8}
-                aria-hidden="true"
-            />
+            <AppLogo className="brand-logo" />
             <span className="brand-name">OPAP Jobs Abroad</span>
         </a>
     );
