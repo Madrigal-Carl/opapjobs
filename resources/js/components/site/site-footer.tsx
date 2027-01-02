@@ -1,10 +1,21 @@
 import { Clock3, Mail, MapPin, Phone } from 'lucide-react';
 import { Brand } from '@/components/site/brand';
 import { CONTACT_DETAILS } from '@/data/contact';
+import { useIsStaff } from '@/hooks/use-is-staff';
 import { accessibility, applications, contact, privacy, terms } from '@/routes';
 import { index as guidesIndex, show as guide } from '@/routes/guides';
 import { index as agenciesIndex } from '@/routes/agencies';
 import { index as jobsIndex } from '@/routes/jobs';
+
+const WHY_OPAP = '/#trust';
+
+/** These pages send staff to the dashboard, so staff do not see the links. */
+const staffHiddenLinks = [
+    jobsIndex.url(),
+    agenciesIndex.url(),
+    applications.url(),
+    WHY_OPAP,
+];
 
 const linkColumns = [
     {
@@ -32,8 +43,7 @@ const linkColumns = [
     {
         heading: 'About OPAP',
         links: [
-            { label: 'Why OPAP', href: '/#trust' },
-
+            { label: 'Why OPAP', href: WHY_OPAP },
             { label: 'Contact us', href: contact.url() },
         ],
     },
@@ -55,6 +65,8 @@ const trustChips = [
 const contactIconClass = 'shrink-0 text-[#7FD0C9]';
 
 export function SiteFooter() {
+    const isStaff = useIsStaff();
+
     return (
         <footer
             className="border-t border-[#2C4A66] bg-[#102A43] pt-14 pb-6 text-[15px] leading-normal text-[#E3EBF1]"
@@ -123,15 +135,21 @@ export function SiteFooter() {
                                 <div className="mb-1.5 font-mono text-[11px] font-bold tracking-[.14em] text-[#7FD0C9] uppercase">
                                     {heading}
                                 </div>
-                                {links.map(({ label, href }) => (
-                                    <a
-                                        key={label}
-                                        href={href}
-                                        className="flex min-h-10 items-center text-white hover:text-[#F3B344]"
-                                    >
-                                        {label}
-                                    </a>
-                                ))}
+                                {links
+                                    .filter(
+                                        ({ href }) =>
+                                            !isStaff ||
+                                            !staffHiddenLinks.includes(href),
+                                    )
+                                    .map(({ label, href }) => (
+                                        <a
+                                            key={label}
+                                            href={href}
+                                            className="flex min-h-10 items-center text-white hover:text-[#F3B344]"
+                                        >
+                                            {label}
+                                        </a>
+                                    ))}
                             </div>
                         ))}
                     </nav>

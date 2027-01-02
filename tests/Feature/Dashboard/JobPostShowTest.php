@@ -44,3 +44,19 @@ test('the applicant preview is loaded only when asked for, with the saved job va
             ->has('preview.categories')
             ->has('preview.employers')));
 });
+
+test('the list and the job page say when the closing date has passed in local time', function (?string $closingDate, bool $passed) {
+    // Already December 21 in Manila.
+    $this->travelTo('2026-12-20 17:00:00');
+    $poster = User::factory()->agency()->forAgency(Agency::factory()->create())->create();
+    $post = JobPost::factory()->forPoster($poster)->create(['status' => 'closed', 'closing_date' => $closingDate]);
+
+    $this->actingAs($poster)->get(route('dashboard.jobs.show', $post))
+        ->assertInertia(fn (Assert $page) => $page->where('jobPost.closing_date_passed', $passed));
+    $this->get(route('dashboard.jobs'))
+        ->assertInertia(fn (Assert $page) => $page->where('jobPosts.data.0.closing_date_passed', $passed));
+})->with([
+    'yesterday' => ['2026-12-20', true],
+    'today' => ['2026-12-21', false],
+    'no closing date' => [null, false],
+]);

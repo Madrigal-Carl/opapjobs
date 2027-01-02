@@ -1,8 +1,9 @@
-import { router, setLayoutProps } from '@inertiajs/react';
+import { router, setLayoutProps, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import {
     ArchiveJobPostDialog,
     JobPostActionsMenu,
+    toggleJobPostStatus,
 } from '@/components/dashboard/job-post-actions';
 import {
     headerMenuClasses,
@@ -11,10 +12,11 @@ import {
     type JobPostDetailProps,
 } from '@/components/dashboard/job-post-detail';
 import { applications, jobs } from '@/routes/dashboard';
-import { edit, show as jobShow, status } from '@/routes/dashboard/jobs';
+import { edit, show as jobShow } from '@/routes/dashboard/jobs';
 
 export default function DashboardJobShow(props: JobPostDetailProps) {
     const { jobPost } = props;
+    const { agencyUnavailable } = usePage().props;
     const [archiveOpen, setArchiveOpen] = useState(false);
 
     setLayoutProps({
@@ -31,6 +33,7 @@ export default function DashboardJobShow(props: JobPostDetailProps) {
         <>
             <JobPostDetail
                 {...props}
+                canManage={props.canManage && !agencyUnavailable}
                 editUrl={edit(jobPost.id).url}
                 applicationsUrl={(q) => applications({ query: { q } }).url}
                 menu={
@@ -47,11 +50,7 @@ export default function DashboardJobShow(props: JobPostDetailProps) {
                         // Reposting an expired job needs a new closing date, set on the edit page.
                         router.get(edit(jobPost.id).url);
                     } else {
-                        router.patch(
-                            status(jobPost.id).url,
-                            {},
-                            { preserveScroll: true },
-                        );
+                        toggleJobPostStatus(jobPost);
                     }
                 }}
             />

@@ -90,11 +90,14 @@ class JobPost extends Model
         return Attribute::make(get: fn (): JobPostDisplayStatus => match ($this->status) {
             JobPostStatus::Archived => JobPostDisplayStatus::Archived,
             JobPostStatus::Closed => JobPostDisplayStatus::Closed,
-            JobPostStatus::Pending => $this->closing_date !== null
-                && $this->closing_date->toDateString() < now(config('app.local_timezone'))->toDateString()
-                    ? JobPostDisplayStatus::Expired
-                    : JobPostDisplayStatus::Active,
+            JobPostStatus::Pending => $this->closingDatePassed() ? JobPostDisplayStatus::Expired : JobPostDisplayStatus::Active,
         })->withoutObjectCaching();
+    }
+
+    public function closingDatePassed(): bool
+    {
+        return $this->closing_date !== null
+            && $this->closing_date->toDateString() < now(config('app.local_timezone'))->toDateString();
     }
 
     /** @param Builder<static> $query */

@@ -13,6 +13,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { CONTACT_DESKS, CONTACT_DETAILS, CONTACT_FAQS } from '@/data/contact';
+import { useIsStaff } from '@/hooks/use-is-staff';
 import { store as contactStore } from '@/routes/contact';
 import { index as jobsIndex } from '@/routes/jobs';
 
@@ -28,6 +29,7 @@ import { index as jobsIndex } from '@/routes/jobs';
 export default function Contact({ subjects }: { subjects: ContactSubject[] }) {
     const { props } = usePage();
     const user = props.auth.user;
+    const isStaff = useIsStaff();
 
     return (
         <>
@@ -142,24 +144,26 @@ export default function Contact({ subjects }: { subjects: ContactSubject[] }) {
                                 )}
                             </ul>
 
-                            <div className="contact-cta">
-                                <p className="contact-cta-title">
-                                    Ready to look at real openings?
-                                </p>
-                                <p className="contact-cta-body">
-                                    Every listing here names the agency handling
-                                    it.
-                                </p>
-                                <Button asChild size="sm">
-                                    <a href={jobsIndex.url()}>
-                                        Browse jobs{' '}
-                                        <ChevronRight
-                                            size={14}
-                                            aria-hidden="true"
-                                        />
-                                    </a>
-                                </Button>
-                            </div>
+                            {!isStaff && (
+                                <div className="contact-cta">
+                                    <p className="contact-cta-title">
+                                        Ready to look at real openings?
+                                    </p>
+                                    <p className="contact-cta-body">
+                                        Every listing here names the agency
+                                        handling it.
+                                    </p>
+                                    <Button asChild size="sm">
+                                        <a href={jobsIndex.url()}>
+                                            Browse jobs{' '}
+                                            <ChevronRight
+                                                size={14}
+                                                aria-hidden="true"
+                                            />
+                                        </a>
+                                    </Button>
+                                </div>
+                            )}
                         </aside>
                     </div>
                 </div>

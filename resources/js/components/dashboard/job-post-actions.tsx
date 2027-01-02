@@ -1,10 +1,33 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { SystemRowMenu } from '@/components/system/system-row-menu';
 import { Archive, CircleX, Eye, Pencil, RotateCcw } from 'lucide-react';
 import { type RefObject, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/system/confirm-dialog';
 import { archive, edit, show, status } from '@/routes/dashboard/jobs';
 import type { JobPostRow } from '@/types/job-post';
+
+/** Closes or reopens a job post. Reopening after the closing date needs a new date first, set on the edit page. */
+export function toggleJobPostStatus(
+    post: Pick<JobPostRow, 'id' | 'display_status' | 'closing_date_passed'>,
+) {
+    if (post.display_status === 'closed' && post.closing_date_passed) {
+        router.get(
+            edit(post.id).url,
+            {},
+            {
+                onSuccess: () =>
+                    toast.info(
+                        'Set a new closing date, then reopen the job post.',
+                    ),
+            },
+        );
+
+        return;
+    }
+
+    router.patch(status(post.id).url, {}, { preserveScroll: true });
+}
 
 /** View / Edit / Close or Reopen / Archive for one job post, with the archive confirmation. */
 export function JobPostActionsMenu({
@@ -12,11 +35,15 @@ export function JobPostActionsMenu({
     triggerClassName,
     showView = true,
 }: {
-    post: Pick<JobPostRow, 'id' | 'job_title' | 'display_status'>;
+    post: Pick<
+        JobPostRow,
+        'id' | 'job_title' | 'display_status' | 'closing_date_passed'
+    >;
     triggerClassName?: string;
     /** Off on the job's own detail page. */
     showView?: boolean;
 }) {
+    const { agencyUnavailable } = usePage().props;
     const [archiveOpen, setArchiveOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
     const isClosed = post.display_status === 'closed';
@@ -40,7 +67,7 @@ export function JobPostActionsMenu({
                               },
                           ]
                         : []),
-                    ...(isArchived
+                    ...(isArchived || agencyUnavailable
                         ? []
                         : [
                               {
@@ -55,12 +82,7 @@ export function JobPostActionsMenu({
                                       : 'Close job post',
                                   icon: isClosed ? RotateCcw : CircleX,
                                   testId: `button-toggle-status-${post.id}`,
-                                  onSelect: () =>
-                                      router.patch(
-                                          status(post.id).url,
-                                          {},
-                                          { preserveScroll: true },
-                                      ),
+                                  onSelect: () => toggleJobPostStatus(post),
                               },
                               {
                                   label: 'Archive job post',

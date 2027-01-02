@@ -97,6 +97,13 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->can(Permission::ViewAgencyProfile->value) || $this->agency?->slug === $slug;
     }
 
+    /** Staff whose agency is missing, archived or suspended can look but not change anything. */
+    public function agencyUnavailable(): bool
+    {
+        return $this->agency_id !== null
+            && ($this->agency === null || $this->agency->trashed() || $this->agency->suspended_at !== null);
+    }
+
     /** @return BelongsTo<Agency, $this> */
     public function agency(): BelongsTo
     {

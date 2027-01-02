@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     CalendarClock,
     CalendarX,
@@ -50,6 +50,7 @@ const HEAT = ['#F4F7F8', '#D3EDEA', '#8ED1CB', '#1A9A93'];
 
 export function HiringOverview({ data }: { data: HiringOverviewData }) {
     const initials = useInitials();
+    const { agencyUnavailable } = usePage().props;
     const { kpis, funnel, interviews } = data;
     const now = new Date();
     const hour = now.getHours();
@@ -186,7 +187,11 @@ export function HiringOverview({ data }: { data: HiringOverviewData }) {
                         ))}
                     </div>
                 }
-                action={{ label: 'Post a job', href: postJob() }}
+                action={
+                    agencyUnavailable
+                        ? undefined
+                        : { label: 'Post a job', href: postJob() }
+                }
             />
 
             <KpiGrid>

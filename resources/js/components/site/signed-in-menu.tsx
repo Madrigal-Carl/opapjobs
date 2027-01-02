@@ -7,6 +7,7 @@ import {
     UserRound,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useIsStaff } from '@/hooks/use-is-staff';
 import { getNameInitials } from '@/lib/name-initials';
 import { applications, contact, profile } from '@/routes';
 import { edit as profileEdit } from '@/routes/profile';
@@ -32,6 +33,7 @@ export function SignedInMenu({
     onToggle: () => void;
 }) {
     const { user } = usePage().props.auth;
+    const isStaff = useIsStaff();
 
     if (!user) {
         return null;
@@ -82,20 +84,27 @@ export function SignedInMenu({
                         <span>{user.name}</span>
                         <small>{user.email}</small>
                     </div>
-                    {accountLinks.map(({ label, icon: Icon, href }) => (
-                        <Link
-                            className="account-menu-item"
-                            href={href}
-                            key={label}
-                            role="menuitem"
-                            onClick={onToggle}
-                            data-testid={`link-account-${label.toLowerCase().replaceAll(' ', '-')}`}
-                        >
-                            <Icon aria-hidden="true" />
-                            {label}
-                        </Link>
-                    ))}
-                    <div className="account-menu-divider" role="separator" />
+                    {!isStaff && (
+                        <>
+                            {accountLinks.map(({ label, icon: Icon, href }) => (
+                                <Link
+                                    className="account-menu-item"
+                                    href={href}
+                                    key={label}
+                                    role="menuitem"
+                                    onClick={onToggle}
+                                    data-testid={`link-account-${label.toLowerCase().replaceAll(' ', '-')}`}
+                                >
+                                    <Icon aria-hidden="true" />
+                                    {label}
+                                </Link>
+                            ))}
+                            <div
+                                className="account-menu-divider"
+                                role="separator"
+                            />
+                        </>
+                    )}
                     {accountSupportLinks.map(({ label, icon: Icon, href }) => (
                         <a
                             className="account-menu-item"

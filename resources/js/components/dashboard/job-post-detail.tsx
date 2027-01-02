@@ -77,6 +77,7 @@ type JobDetail = {
     category: string | null;
     subcategory: string | null;
     closing_date: string | null;
+    closing_date_passed: boolean;
     created_at: string;
     poster: { name: string; email: string } | null;
     languages: { language: string; proficiency: LanguageProficiency }[];
@@ -917,10 +918,9 @@ export function JobPostDetail({
                                             <span className="text-[13px] text-[#5D7180]">
                                                 {isOpen
                                                     ? 'Stops new applications now.'
-                                                    : jobPost.display_status ===
-                                                        'closed'
-                                                      ? 'Opens it again for applications.'
-                                                      : 'Opens it again with a new closing date.'}
+                                                    : jobPost.closing_date_passed
+                                                      ? 'Opens it again with a new closing date.'
+                                                      : 'Opens it again for applications.'}
                                             </span>
                                         </span>
                                         <Button
