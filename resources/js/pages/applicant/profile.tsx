@@ -447,8 +447,9 @@ function ProfileHero({
                                         ? 'Visible to agencies.'
                                         : 'Hidden from agencies.'}
                                 </b>{' '}
-                                Agencies you apply to can read this profile.
-                                Employers who are not a posting agency cannot.
+                                {profile.visibleToEmployers
+                                    ? 'Any agency on OPAP Jobs can find and read this profile.'
+                                    : 'Only agencies you apply to can see the details you send.'}
                             </span>
                             <input
                                 type="checkbox"

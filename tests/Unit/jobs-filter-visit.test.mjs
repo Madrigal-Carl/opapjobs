@@ -6,7 +6,7 @@ import ts from 'typescript';
 import * as publicCatalog from '../../resources/js/lib/public-catalog.ts';
 
 /** Renders the jobs page once with stand-in hooks and records router calls. */
-function renderJobsPage(filters) {
+function renderJobsPage(filters, jobPosts = []) {
     const visits = [];
     const jsx = (type, props) => ({ type, props });
     const imports = {
@@ -67,32 +67,37 @@ function renderJobsPage(filters) {
     )((name) => imports[name] ?? {}, exports);
 
     const props = {
-        jobPosts: [],
+        jobPosts,
         jobPostsMeta: { page: 1, hasMore: false, nextPage: null, total: 0 },
         filters,
     };
     const browser = exports.default(props).props.children;
     const tree = browser.type(browser.props);
 
-    const find = (node, testId) => {
+    const find = (node, prop, value) => {
         if (!node || typeof node !== 'object') {
             return null;
         }
 
         if (Array.isArray(node)) {
             return (
-                node.map((child) => find(child, testId)).find(Boolean) ?? null
+                node.map((child) => find(child, prop, value)).find(Boolean) ??
+                null
             );
         }
 
-        if (node.props?.['data-testid'] === testId) {
+        if (node.props?.[prop] === value) {
             return node;
         }
 
-        return find(node.props?.children, testId);
+        return find(node.props?.children, prop, value);
     };
 
-    return { visits, pill: (filter) => find(tree, `filter-${filter}`) };
+    return {
+        visits,
+        pill: (filter) => find(tree, 'data-testid', `filter-${filter}`),
+        detailPanel: (job) => find(tree, 'viewAllHref', `/job/${job.id}`),
+    };
 }
 
 await test('a filter click is a full visit, so the filters and totals come back with the results', () => {
@@ -158,4 +163,11 @@ await test('the pills show the page filters as active', () => {
     );
     assert.equal(page.pill('seabased').props.className, 'active');
     assert.equal(page.pill('landbased').props.className, '');
+});
+
+await test('a guest applies through the apply page, which remembers it while they sign in', () => {
+    const job = { id: '7' };
+    const page = renderJobsPage({ q: '', country: '', filters: [] }, [job]);
+
+    assert.equal(page.detailPanel(job).props.applyHref, '/job/7/apply');
 });

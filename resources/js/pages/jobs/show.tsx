@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { Check, ChevronLeft, Info, ShieldCheck } from 'lucide-react';
 import { JobDetailPanel } from '@/components/applicant/job-detail-panel';
 import { JobListingCard } from '@/components/site/job-listing-card';
@@ -7,7 +7,7 @@ import { ReportJobButton } from '@/components/applicant/report-job-button';
 import { JobNotFound } from '@/components/applicant/job-not-found';
 import { ListedBy } from '@/components/applicant/listed-by';
 import { useApplications } from '@/contexts/applications-context';
-import { applications, login } from '@/routes';
+import { applications } from '@/routes';
 import { apply as jobApply, index as jobsIndex } from '@/routes/jobs';
 import type {
     PublicAgencyListedBy,
@@ -54,13 +54,9 @@ function JobShowContent({
     otherJobsFromAgency,
     relatedJobs,
 }: Exclude<JobShowProps, { jobPost: null }>) {
-    const { props } = usePage();
-    const user = props.auth.user;
     const { isApplied, isSaved, toggleSaved } = useApplications();
 
     const isClosed = !job.isAcceptingApplications;
-    // Guests are sent to sign in and returned to this job post afterwards.
-    const applyHref = user ? jobApply.url(job.id) : login.url();
     const applied = isApplied(job.id);
 
     return (
@@ -82,7 +78,8 @@ function JobShowContent({
                         job={job}
                         isSaved={isSaved(job.id)}
                         onToggleSaved={() => toggleSaved(job.id)}
-                        applyHref={applyHref}
+                        // The server sends guests to sign in, then back to the apply page.
+                        applyHref={jobApply.url(job.id)}
                         isApplied={applied}
                         isClosed={isClosed}
                         listedBy={
