@@ -62,14 +62,13 @@ it('lets applicants reach the applicant-only pages', function (string $path): vo
     $this->actingAs($this->applicant)->get($path)->assertOk();
 })->with('protectedPages');
 
-/** Every applicant-facing URL, public or not. */
+/** Every applicant-facing URL, public or not. Contact is for staff too. */
 dataset('allApplicantPages', [
     'jobs index' => ['/jobs'],
     'job detail' => ['/job/land-1'],
     'apply' => ['/job/land-1/apply'],
     'profile' => ['/profile'],
     'my jobs' => ['/applications'],
-    'contact' => ['/contact'],
 ]);
 
 /**

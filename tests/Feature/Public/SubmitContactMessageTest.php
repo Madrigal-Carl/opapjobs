@@ -55,10 +55,12 @@ test('a message needs a known subject, a message and, from a guest, an email', f
     expect(ContactMessage::count())->toBe(0);
 });
 
-test('staff are sent to the dashboard instead of sending a message', function () {
-    $this->actingAs(User::factory()->admin()->create())
-        ->post(route('contact.store'), ['subject' => 'other', 'message' => 'Hello'])
-        ->assertRedirect(route('dashboard.overview', absolute: false));
+test('an agency admin can message OPAP from their own account', function () {
+    $admin = User::factory()->admin()->create();
 
-    expect(ContactMessage::count())->toBe(0);
+    $this->actingAs($admin)->get(route('contact'))->assertOk();
+    $this->post(route('contact.store'), ['subject' => 'other', 'message' => 'Please update our licence number.'])
+        ->assertSessionHasNoErrors();
+
+    expect(ContactMessage::sole())->user_id->toBe($admin->id)->email->toBe($admin->email);
 });

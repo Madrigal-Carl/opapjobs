@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     BadgeCheck,
@@ -153,6 +153,8 @@ function AgencyProfile({
     );
     const [selectedJobId, setSelectedJobId] = useState('');
     const { isSaved, toggleSaved } = useApplications();
+    const isStaff =
+        usePage().props.auth.permissions?.includes('access dashboard') ?? false;
     const [currentPage, setCurrentPage] = useUrlState('page', 1);
 
     const jobsPerPage = 5;
@@ -586,6 +588,9 @@ function AgencyProfile({
                                                                     )
                                                                 }
                                                                 testId={`card-overview-job-${job.id}`}
+                                                                isReadOnly={
+                                                                    isStaff
+                                                                }
                                                             />
                                                         ),
                                                     )
@@ -742,6 +747,7 @@ function AgencyProfile({
                                                                 )
                                                             }
                                                             testId={`card-agency-job-${job.id}`}
+                                                            isReadOnly={isStaff}
                                                         />
                                                     ),
                                                 )
@@ -806,13 +812,15 @@ function AgencyProfile({
                                                 </span>
                                             </div>
                                         </div>
-                                        <AgencyReviewForm
-                                            slug={agency.slug}
-                                            ownReview={ownReview}
-                                            onSeeJobs={() =>
-                                                setActiveTab('jobs')
-                                            }
-                                        />
+                                        {!isStaff && (
+                                            <AgencyReviewForm
+                                                slug={agency.slug}
+                                                ownReview={ownReview}
+                                                onSeeJobs={() =>
+                                                    setActiveTab('jobs')
+                                                }
+                                            />
+                                        )}
                                         <div className="mt-7 space-y-4">
                                             {storedReviews.map((review) =>
                                                 reviewCard(review, 'h3'),

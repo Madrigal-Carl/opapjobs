@@ -37,9 +37,11 @@ Route::middleware('redirect.staff')->group(function () {
     Route::get('/', [ViewController::class, 'home'])->name('home');
     Route::get('agencies', [ViewController::class, 'agencies'])->name('agencies.index');
     Route::get('jobs', [ViewController::class, 'jobs'])->name('jobs.index');
-    Route::get('contact', [ViewController::class, 'contact'])->name('contact');
-    Route::post('contact', [ContactMessageController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 });
+
+// Staff write to OPAP here too, so it stays outside `redirect.staff`.
+Route::get('contact', [ViewController::class, 'contact'])->name('contact');
+Route::post('contact', [ContactMessageController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 
 // Open to everyone, signed in or not: the sign-up form links the first two.
 Route::get('privacy', [ViewController::class, 'privacy'])->name('privacy');
@@ -52,7 +54,7 @@ Route::get('robots.txt', [SitemapController::class, 'robots'])->name('robots');
 
 Route::get('agency/{slug}', [ViewController::class, 'agency'])
     ->where('slug', '[a-z0-9-]+')
-    ->middleware(['redirect.staff', 'auth', 'verified', 'can:'.Permission::ViewAgencyProfile->value])
+    ->middleware(['redirect.staff', 'auth', 'verified'])
     ->name('agencies.show');
 
 // Agency logos are public branding, shown to visitors and staff alike.

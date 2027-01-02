@@ -19,7 +19,9 @@ class RedirectStaffToDashboard
     {
         $user = $request->user();
 
-        if ($user?->can(Permission::AccessDashboard->value)) {
+        $slug = $request->routeIs('agencies.show') ? (string) $request->route('slug') : null;
+
+        if ($user?->can(Permission::AccessDashboard->value) && ($slug === null || ! $user->canOpenAgencyPage($slug))) {
             return redirect()->to(RoleHome::pathFor($user));
         }
 

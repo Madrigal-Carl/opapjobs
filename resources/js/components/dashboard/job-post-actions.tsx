@@ -40,15 +40,15 @@ export function JobPostActionsMenu({
                               },
                           ]
                         : []),
-                    {
-                        label: 'Edit job post',
-                        icon: Pencil,
-                        testId: `menu-edit-job-${post.id}`,
-                        onSelect: () => router.get(edit(post.id).url),
-                    },
                     ...(isArchived
                         ? []
                         : [
+                              {
+                                  label: 'Edit job post',
+                                  icon: Pencil,
+                                  testId: `menu-edit-job-${post.id}`,
+                                  onSelect: () => router.get(edit(post.id).url),
+                              },
                               {
                                   label: isClosed
                                       ? 'Reopen job post'

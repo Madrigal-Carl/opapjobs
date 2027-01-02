@@ -515,7 +515,7 @@ function HomePage({ agencies, topHirers, jobs, stats }: HomeProps) {
                 </div>
             </section>
 
-            <section className="verification-section">
+            <section className="verification-section" id="trust">
                 <div className="map-detail" aria-hidden="true">
                     <span className="map-dot dot-a" />
                     <span className="map-dot dot-b" />

@@ -12,6 +12,8 @@ type JobCardProps = {
     onSelect: () => void;
     onToggleSaved: () => void;
     testId: string;
+    /** Staff cannot open or save a public job, so they get no link or bookmark. */
+    isReadOnly?: boolean;
 };
 
 /**
@@ -24,6 +26,7 @@ export function JobCard({
     onSelect,
     onToggleSaved,
     testId,
+    isReadOnly = false,
 }: JobCardProps) {
     return (
         // The card is a plain container: it is not focusable and carries no
@@ -59,20 +62,28 @@ export function JobCard({
                         )}
                     </div>
                     <h3>
-                        {/* The single tab stop for the card. It stays a real
+                        {isReadOnly ? (
+                            job.title
+                        ) : (
+                            <>
+                                {/* The single tab stop for the card. It stays a real
                             link so the listing can be opened in a new tab,
                             while a normal click runs the page's selection. */}
-                        <a
-                            href={jobShow.url(job.id)}
-                            aria-current={isSelected ? 'true' : undefined}
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                onSelect();
-                            }}
-                            data-testid={`link-card-job-${job.id}`}
-                        >
-                            {job.title}
-                        </a>
+                                <a
+                                    href={jobShow.url(job.id)}
+                                    aria-current={
+                                        isSelected ? 'true' : undefined
+                                    }
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        onSelect();
+                                    }}
+                                    data-testid={`link-card-job-${job.id}`}
+                                >
+                                    {job.title}
+                                </a>
+                            </>
+                        )}
                     </h3>
                     <p className="jobs-card-agency">
                         <BadgeCheck size={13} aria-hidden="true" /> {job.agency}
@@ -103,30 +114,32 @@ export function JobCard({
                     <Clock3 size={14} aria-hidden="true" /> {job.posted}
                 </span>
             </div>
-            <button
-                type="button"
-                className={cn(
-                    'bookmark-button jobs-card-bookmark',
-                    isSaved && 'saved',
-                )}
-                onClick={(event) => {
-                    event.stopPropagation();
-                    onToggleSaved();
-                }}
-                aria-label={
-                    isSaved
-                        ? `Remove ${job.title} from saved jobs`
-                        : `Save ${job.title}`
-                }
-                aria-pressed={isSaved}
-                data-testid={`button-bookmark-${job.id}`}
-            >
-                <Bookmark
-                    size={18}
-                    fill={isSaved ? 'currentColor' : 'none'}
-                    aria-hidden="true"
-                />
-            </button>
+            {!isReadOnly && (
+                <button
+                    type="button"
+                    className={cn(
+                        'bookmark-button jobs-card-bookmark',
+                        isSaved && 'saved',
+                    )}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        onToggleSaved();
+                    }}
+                    aria-label={
+                        isSaved
+                            ? `Remove ${job.title} from saved jobs`
+                            : `Save ${job.title}`
+                    }
+                    aria-pressed={isSaved}
+                    data-testid={`button-bookmark-${job.id}`}
+                >
+                    <Bookmark
+                        size={18}
+                        fill={isSaved ? 'currentColor' : 'none'}
+                        aria-hidden="true"
+                    />
+                </button>
+            )}
         </article>
     );
 }

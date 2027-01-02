@@ -13,7 +13,7 @@ class PublicAgencyShowRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->canOpenAgencyPage((string) $this->route('slug'));
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */
