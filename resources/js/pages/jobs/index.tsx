@@ -1,4 +1,4 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import {
     BriefcaseBusiness,
     Building2,
@@ -28,7 +28,6 @@ import {
     toggleJobFilter,
 } from '@/lib/public-catalog';
 import { cn } from '@/lib/utils';
-import { login } from '@/routes';
 import {
     apply as jobApply,
     index as jobsIndex,
@@ -142,8 +141,6 @@ function JobsBrowser({
     jobPostsMeta: meta,
     filters,
 }: JobsIndexProps) {
-    const { props } = usePage();
-    const user = props.auth.user;
     const { isApplied, isSaved, toggleSaved } = useApplications();
 
     // The inputs stay local so typing never lags behind the cursor; the
@@ -401,10 +398,6 @@ function JobsBrowser({
 
         setSelectedId(jobId);
     };
-
-    /** Guests are sent to sign in and returned to the job post afterwards. */
-    const applyHrefFor = (jobId: string) =>
-        user ? jobApply.url(jobId) : login.url();
 
     return (
         <>
@@ -766,7 +759,8 @@ function JobsBrowser({
                                         job={selectedJob}
                                         isSaved={isSaved(selectedJob.id)}
                                         isApplied={isApplied(selectedJob.id)}
-                                        applyHref={applyHrefFor(selectedJob.id)}
+                                        // The server sends guests to sign in, then back to the apply page.
+                                        applyHref={jobApply.url(selectedJob.id)}
                                         viewAllHref={jobShow.url(
                                             selectedJob.id,
                                         )}

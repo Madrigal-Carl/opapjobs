@@ -2,6 +2,8 @@
 
 use App\Models\Agency;
 use App\Models\User;
+use App\Notifications\QueuedVerifyEmail;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('profile page is displayed', function () {
@@ -15,6 +17,7 @@ test('profile page is displayed', function () {
 });
 
 test('profile information can be updated', function () {
+    Notification::fake();
     $user = User::factory()->admin()->create();
 
     $response = $this
@@ -33,16 +36,18 @@ test('profile information can be updated', function () {
     expect($user->name)->toBe('Test User');
     expect($user->email)->toBe('test@example.com');
     expect($user->email_verified_at)->toBeNull();
+    Notification::assertSentToTimes($user, QueuedVerifyEmail::class, 1);
 });
 
-test('email verification status is unchanged when the email address is unchanged', function () {
-    $user = User::factory()->admin()->create();
+test('email verification status is unchanged when the email address is unchanged', function (string $email) {
+    Notification::fake();
+    $user = User::factory()->admin()->create(['email' => 'juan@example.com']);
 
     $response = $this
         ->actingAs($user)
         ->patch(route('profile.update'), [
             'name' => 'Test User',
-            'email' => $user->email,
+            'email' => $email,
         ]);
 
     $response
@@ -50,6 +55,36 @@ test('email verification status is unchanged when the email address is unchanged
         ->assertRedirect(route('profile.edit'));
 
     expect($user->refresh()->email_verified_at)->not->toBeNull();
+    Notification::assertNothingSent();
+})->with(['same' => 'juan@example.com', 'different capitals' => 'Juan@Example.com']);
+
+test('an email with capitals is saved in lowercase and still signs the user in', function () {
+    $user = User::factory()->applicant()->create();
+
+    $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Juan', 'email' => 'Juan@Mail.com'])
+        ->assertSessionHasNoErrors();
+
+    expect($user->refresh()->email)->toBe('juan@mail.com');
+
+    $this->post(route('logout'));
+    $this->assertGuest();
+
+    $this->post(route('login.store'), ['email' => 'Juan@Mail.com', 'password' => 'password']);
+    $this->assertAuthenticatedAs($user);
+});
+
+test('a capitalised copy of another user\'s email is refused', function () {
+    User::factory()->create(['email' => 'taken@example.com']);
+    $user = User::factory()->admin()->create();
+
+    $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'Taken@Example.com'])
+        ->assertSessionHasErrors('email');
+
+    expect($user->fresh()->email)->toBe($user->email);
 });
 
 test('changing the email address requires verification on verified-only routes', function () {

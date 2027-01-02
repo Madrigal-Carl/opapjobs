@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\PublicCatalog;
 
 beforeEach(function (): void {
     $this->applicant = User::factory()->applicant()->create();
@@ -35,6 +36,27 @@ it('shows the public applicant pages to applicants', function (string $path): vo
 it('sends guests to sign in before an applicant-only page', function (string $path): void {
     $this->get($path)->assertRedirect(route('login'));
 })->with('protectedPages');
+
+it('returns a guest to the apply page after signing in', function (array $headers): void {
+    $applyPage = route('jobs.apply', PublicCatalog::post(PublicCatalog::agency()));
+
+    $this->get($applyPage, $headers)->assertRedirect(route('login'));
+
+    $this->post(route('login.store'), [
+        'email' => $this->applicant->email,
+        'password' => 'password',
+    ])->assertRedirect($applyPage);
+
+    $this->assertAuthenticatedAs($this->applicant);
+    $this->get($applyPage)->assertOk();
+})->with([
+    'full page load' => [[]],
+    'inertia visit' => [[
+        'Accept' => 'text/html, application/xhtml+xml',
+        'X-Requested-With' => 'XMLHttpRequest',
+        'X-Inertia' => 'true',
+    ]],
+]);
 
 it('lets applicants reach the applicant-only pages', function (string $path): void {
     $this->actingAs($this->applicant)->get($path)->assertOk();
