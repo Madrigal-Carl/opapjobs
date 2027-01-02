@@ -1,4 +1,4 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import {
     ArrowRight,
     BadgeCheck,
@@ -36,6 +36,7 @@ import type {
     PublicJobPostCard,
 } from '@/types/public-catalog';
 import { StarRating } from '@/components/site/star-rating';
+import { useIsStaff } from '@/hooks/use-is-staff';
 import { useUrlState } from '@/hooks/use-url-state';
 
 type ProfileTab = 'overview' | 'jobs' | 'reviews';
@@ -153,8 +154,7 @@ function AgencyProfile({
     );
     const [selectedJobId, setSelectedJobId] = useState('');
     const { isSaved, toggleSaved } = useApplications();
-    const isStaff =
-        usePage().props.auth.permissions?.includes('access dashboard') ?? false;
+    const isStaff = useIsStaff();
     const [currentPage, setCurrentPage] = useUrlState('page', 1);
 
     const jobsPerPage = 5;

@@ -50,6 +50,7 @@ class ShowJobPostAction
                 'category' => $post->subcategory?->category?->category_name,
                 'subcategory' => $post->subcategory?->subcategory_name,
                 'closing_date' => $post->closing_date?->toDateString(),
+                'closing_date_passed' => $post->closingDatePassed(),
                 'created_at' => $post->created_at->toIso8601String(),
                 'updated_at' => $post->updated_at->toIso8601String(),
                 'poster' => $post->poster?->only(['name', 'email']),

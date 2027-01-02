@@ -12,6 +12,8 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            /** True for staff whose agency is suspended or archived: they can look but not change anything. */
+            agencyUnavailable: boolean;
             sidebarOpen: boolean;
             /** The signed-in applicant's job post ids per My Jobs tab; `null` for everyone else. */
             applicantActivity?: ApplicationActivity | null;

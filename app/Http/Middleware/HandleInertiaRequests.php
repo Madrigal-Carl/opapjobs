@@ -52,6 +52,8 @@ class HandleInertiaRequests extends Middleware
                 'roles' => $request->user()?->getRoleNames() ?? [],
                 'permissions' => $request->user()?->getAllPermissions()->pluck('name') ?? [],
             ],
+            // Staff of a suspended or archived agency: pages hide what the server would refuse.
+            'agencyUnavailable' => fn (): bool => $request->user()?->agencyUnavailable() ?? false,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // Job post ids per My Jobs tab, so every job card can show "applied" / "saved"
             // from the database. Only applicants get it; it is skipped on partial reloads.

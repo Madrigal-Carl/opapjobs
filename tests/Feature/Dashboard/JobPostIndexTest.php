@@ -113,7 +113,7 @@ test('filters are normalized and only the safe job post row fields are returned'
         ->where('filters.q', 'Welder')->where('filters.per_page', 25)
         ->where('jobPosts.data', [[
             'id' => $post->id, 'job_title' => 'Welder', 'job_order_number' => 'JO-2026-0001', 'work_location' => 'Riyadh',
-            'created_at' => '2026-10-01T09:30:00.000000Z', 'closing_date' => null,
+            'created_at' => '2026-10-01T09:30:00.000000Z', 'closing_date' => null, 'closing_date_passed' => false,
             'salary_currency' => 'SAR', 'monthly_salary_min' => '2500.00', 'monthly_salary_max' => '3200.00',
             'recruitment_type' => 'joborder', 'display_status' => 'active',
             'applicants_count' => 0, 'hired_count' => 0, 'vacant_positions' => 4, 'is_urgent' => true,

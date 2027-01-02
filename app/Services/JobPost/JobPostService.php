@@ -109,8 +109,7 @@ class JobPostService
     {
         $post = $this->editablePost($user, $id);
 
-        if (! $archive && $post->status === JobPostStatus::Closed && $post->closing_date !== null
-            && $post->closing_date->toDateString() < now(config('app.local_timezone'))->toDateString()) {
+        if (! $archive && $post->status === JobPostStatus::Closed && $post->closingDatePassed()) {
             throw new ClosingDatePassedException;
         }
 

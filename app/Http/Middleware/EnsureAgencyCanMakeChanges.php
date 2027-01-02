@@ -16,10 +16,7 @@ class EnsureAgencyCanMakeChanges
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $user = $request->user();
-
-        if (! $request->isMethodSafe() && $user?->agency_id !== null
-            && ($user->agency === null || $user->agency->trashed() || $user->agency->suspended_at !== null)) {
+        if (! $request->isMethodSafe() && $request->user()?->agencyUnavailable()) {
             throw new AgencyUnavailableException;
         }
 

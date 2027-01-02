@@ -6,6 +6,7 @@ use App\Models\Application;
 use App\Models\ApplicationInterview;
 use App\Models\JobPost;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->admin = User::factory()->admin()->forAgency(Agency::factory()->create())->create();
@@ -56,4 +57,23 @@ test('a superadmin can still manage a suspended agency’s accounts', function (
     $this->actingAs(User::factory()->superadmin()->create())->patch(route('dashboard.accounts.archive', $staff));
 
     $this->assertSoftDeleted($staff);
+});
+
+test('every page tells staff whether their agency is unavailable', function (?string $column, bool $unavailable) {
+    if ($column !== null) {
+        $this->admin->agency->forceFill([$column => now()])->save();
+    }
+
+    $this->actingAs($this->admin->fresh())->get(route('profile.edit'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('agencyUnavailable', $unavailable)->missing('auth.user.agency'));
+})->with(['active' => [null, false], 'suspended' => ['suspended_at', true], 'archived' => ['deleted_at', true]]);
+
+test('people without an agency never have an unavailable one', function (string $role) {
+    $this->actingAs(User::factory()->{$role}()->create())->get(route('profile.edit'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('agencyUnavailable', false));
+})->with(['superadmin', 'applicant']);
+
+test('guests never have an unavailable agency', function () {
+    $this->get(route('home'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('agencyUnavailable', false));
 });

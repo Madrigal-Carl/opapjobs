@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -141,6 +141,7 @@ export default function AgencyProfilePage({
     agency: AgencyProfile;
     seatsUsed: number;
 }) {
+    const { agencyUnavailable } = usePage().props;
     const form = useFormChanges<Draft>(draftFrom(agency));
     const { values } = form;
     const [logo, setLogo] = useState<File | null>(null);
@@ -233,7 +234,11 @@ export default function AgencyProfilePage({
             <DashboardPage>
                 <PageHeader
                     title="Agency profile"
-                    subtitle="What applicants see on your agency page."
+                    subtitle={
+                        agencyUnavailable
+                            ? 'What applicants see when your agency page is public.'
+                            : 'What applicants see on your agency page.'
+                    }
                     data-testid="header-agency-profile"
                 />
 
@@ -586,14 +591,22 @@ export default function AgencyProfilePage({
                                     </p>
                                 )}
                                 <p className={cn(hintClass, 'm-0')}>
-                                    Updates show on your{' '}
-                                    <Link
-                                        href={agencyPublicPage(agency.slug)}
-                                        className="font-semibold text-[#1F6F66] underline-offset-4 hover:underline"
-                                    >
-                                        public page
-                                    </Link>{' '}
-                                    as soon as you save.
+                                    {agencyUnavailable ? (
+                                        'Your public page is hidden while your agency is suspended or archived. You cannot save changes until it is active again.'
+                                    ) : (
+                                        <>
+                                            Updates show on your{' '}
+                                            <Link
+                                                href={agencyPublicPage(
+                                                    agency.slug,
+                                                )}
+                                                className="font-semibold text-[#1F6F66] underline-offset-4 hover:underline"
+                                            >
+                                                public page
+                                            </Link>{' '}
+                                            as soon as you save.
+                                        </>
+                                    )}
                                 </p>
                             </div>
                         </Card>

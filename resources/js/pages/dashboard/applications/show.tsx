@@ -36,6 +36,7 @@ import { applications as systemApplications } from '@/routes/dashboard/system';
 import { show as applicantShow } from '@/routes/dashboard/applicants';
 import { show as applicationPage } from '@/routes/dashboard/applications';
 import { show as jobPage } from '@/routes/dashboard/jobs';
+import { show as systemJobPage } from '@/routes/dashboard/system/job-posts';
 import type { Auth } from '@/types/auth';
 import {
     APPLICATION_STAGE_LABELS,
@@ -639,10 +640,9 @@ export default function DashboardApplicationShow({
     const [scheduleOpen, setScheduleOpen] = useState(false);
     const [note, setNote] = useState('');
     const { auth } = usePage().props;
+    const isSuperadmin = auth.permissions.includes('view system overview');
     // A superadmin came from the console's list, not the Agency one.
-    const listRoute = auth.permissions.includes('view system overview')
-        ? systemApplications()
-        : applications();
+    const listRoute = isSuperadmin ? systemApplications() : applications();
     useAutoReviewOnOpen(
         application?.id ?? 0,
         application !== undefined && canAutoReview(application, auth),
@@ -1149,7 +1149,9 @@ export default function DashboardApplicationShow({
                             aside={
                                 canViewJob && (
                                     <Link
-                                        href={jobPage(job.id)}
+                                        href={(isSuperadmin
+                                            ? systemJobPage
+                                            : jobPage)(job.id)}
                                         className="inline-flex items-center gap-1 text-sm font-semibold text-[#1F6F66]! hover:text-[#102A43]!"
                                     >
                                         View job

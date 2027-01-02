@@ -60,6 +60,12 @@ const imports = {
     '@/routes/dashboard/jobs': {
         show: (id) => ({ url: `/dashboard/jobs/${id}` }),
     },
+    '@/routes/dashboard/system': {
+        applications: () => ({ url: '/dashboard/system/applications' }),
+    },
+    '@/routes/dashboard/system/job-posts': {
+        show: (id) => ({ url: `/dashboard/system/job-posts/${id}` }),
+    },
     '@/types/dashboard-interview': {
         INTERVIEW_MODE_LABELS: {},
         formatInterviewTime: () => '',
@@ -290,6 +296,19 @@ await test('the job applied for is summarised without the candidate profile or c
     }
     assert.match(html, /href="\/dashboard\/jobs\/3"/);
     assert.doesNotMatch(html, /Candidate profile|View candidate/);
+});
+
+await test('a superadmin opens the job in the console', () => {
+    const staffAuth = pageAuth;
+    pageAuth = {
+        user: { id: 1, agency_id: null },
+        roles: ['superadmin'],
+        permissions: ['view jobs', 'view system overview'],
+    };
+    const html = render();
+    pageAuth = staffAuth;
+    assert.match(html, /href="\/dashboard\/system\/job-posts\/3"/);
+    assert.doesNotMatch(html, /href="\/dashboard\/jobs\/3"/);
 });
 
 await test('terminal applications have no decision buttons and unavailable files have no dead links', () => {

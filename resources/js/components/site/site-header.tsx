@@ -17,8 +17,10 @@ import { useEffect, useState } from 'react';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Brand } from '@/components/site/brand';
 import { SignedInMenu } from '@/components/site/signed-in-menu';
+import { useIsStaff } from '@/hooks/use-is-staff';
 import { contact, home, profile } from '@/routes';
 import { index as agenciesIndex } from '@/routes/agencies';
+import { overview } from '@/routes/dashboard';
 import { index as jobsIndex } from '@/routes/jobs';
 
 const HOME_ANCHOR = `${home.url()}#top`;
@@ -67,8 +69,7 @@ const jobLinks = [
 export function SiteHeader() {
     const { url, props } = usePage();
     const user = props.auth.user;
-    const canAccessDashboard =
-        props.auth.permissions?.includes('access dashboard') ?? false;
+    const isStaff = useIsStaff();
     const [isScrolled, setIsScrolled] = useState(false);
     const [openMenu, setOpenMenu] = useState<
         'jobs' | 'resources' | 'avatar' | null
@@ -132,111 +133,147 @@ export function SiteHeader() {
                 <div className="shell nav-inner">
                     <Brand />
                     <nav className="desktop-nav" aria-label="Main navigation">
-                        <a
-                            href={HOME_ANCHOR}
-                            className={isHome ? 'nav-active' : undefined}
-                            aria-current={isHome ? 'page' : undefined}
-                            data-testid="link-nav-home"
-                        >
-                            Home
-                        </a>
-                        <div className="nav-dropdown-wrap">
-                            <button
-                                type="button"
-                                className={`nav-link-button ${
-                                    openMenu === 'jobs' ? 'is-open' : ''
-                                } ${isJobs ? 'nav-active' : ''}`}
-                                onClick={() => toggleNavMenu('jobs')}
-                                aria-expanded={openMenu === 'jobs'}
-                                data-testid="button-dropdown-jobs"
-                            >
-                                Jobs{' '}
-                                <ChevronDown size={15} aria-hidden="true" />
-                            </button>
-                            {openMenu === 'jobs' && (
-                                <div
-                                    className="nav-dropdown"
-                                    role="menu"
-                                    data-testid="menu-jobs"
+                        {!isStaff && (
+                            <>
+                                <a
+                                    href={HOME_ANCHOR}
+                                    className={
+                                        isHome ? 'nav-active' : undefined
+                                    }
+                                    aria-current={isHome ? 'page' : undefined}
+                                    data-testid="link-nav-home"
                                 >
-                                    {jobLinks.map(
-                                        ({ label, icon: Icon, href }) => (
-                                            <Link
-                                                key={label}
-                                                href={href}
-                                                role="menuitem"
-                                                onClick={closeMenu}
-                                                data-testid={`link-nav-${label
-                                                    .toLowerCase()
-                                                    .replaceAll(' ', '-')}`}
-                                            >
-                                                <Icon
-                                                    size={16}
-                                                    aria-hidden="true"
-                                                />
-                                                {label} <span>→</span>
-                                            </Link>
-                                        ),
+                                    Home
+                                </a>
+                                <div className="nav-dropdown-wrap">
+                                    <button
+                                        type="button"
+                                        className={`nav-link-button ${
+                                            openMenu === 'jobs' ? 'is-open' : ''
+                                        } ${isJobs ? 'nav-active' : ''}`}
+                                        onClick={() => toggleNavMenu('jobs')}
+                                        aria-expanded={openMenu === 'jobs'}
+                                        data-testid="button-dropdown-jobs"
+                                    >
+                                        Jobs{' '}
+                                        <ChevronDown
+                                            size={15}
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                    {openMenu === 'jobs' && (
+                                        <div
+                                            className="nav-dropdown"
+                                            role="menu"
+                                            data-testid="menu-jobs"
+                                        >
+                                            {jobLinks.map(
+                                                ({
+                                                    label,
+                                                    icon: Icon,
+                                                    href,
+                                                }) => (
+                                                    <Link
+                                                        key={label}
+                                                        href={href}
+                                                        role="menuitem"
+                                                        onClick={closeMenu}
+                                                        data-testid={`link-nav-${label
+                                                            .toLowerCase()
+                                                            .replaceAll(
+                                                                ' ',
+                                                                '-',
+                                                            )}`}
+                                                    >
+                                                        <Icon
+                                                            size={16}
+                                                            aria-hidden="true"
+                                                        />
+                                                        {label} <span>→</span>
+                                                    </Link>
+                                                ),
+                                            )}
+                                        </div>
                                     )}
                                 </div>
-                            )}
-                        </div>
-                        <a
-                            href={agenciesIndex.url()}
-                            className={isAgencies ? 'nav-active' : undefined}
-                            aria-current={isAgencies ? 'page' : undefined}
-                            data-testid="link-nav-agencies"
-                        >
-                            Agencies
-                        </a>
-                        <div className="nav-dropdown-wrap">
-                            <button
-                                type="button"
-                                className={`nav-link-button ${
-                                    openMenu === 'resources' ? 'is-open' : ''
-                                }`}
-                                onClick={() => toggleNavMenu('resources')}
-                                aria-expanded={openMenu === 'resources'}
-                                data-testid="button-dropdown-resources"
-                            >
-                                Resources{' '}
-                                <ChevronDown size={15} aria-hidden="true" />
-                            </button>
-                            {openMenu === 'resources' && (
-                                <div
-                                    className="nav-dropdown nav-dropdown-resources"
-                                    role="menu"
-                                    data-testid="menu-resources"
+                                <a
+                                    href={agenciesIndex.url()}
+                                    className={
+                                        isAgencies ? 'nav-active' : undefined
+                                    }
+                                    aria-current={
+                                        isAgencies ? 'page' : undefined
+                                    }
+                                    data-testid="link-nav-agencies"
                                 >
-                                    <div className="dropdown-heading">
-                                        THE OPAP FIELD GUIDE
-                                    </div>
-                                    {resourceLinks.map(
-                                        ({ label, icon: Icon, href }) => {
-                                            const Tag = resourceLinkTag(href);
+                                    Agencies
+                                </a>
+                                <div className="nav-dropdown-wrap">
+                                    <button
+                                        type="button"
+                                        className={`nav-link-button ${
+                                            openMenu === 'resources'
+                                                ? 'is-open'
+                                                : ''
+                                        }`}
+                                        onClick={() =>
+                                            toggleNavMenu('resources')
+                                        }
+                                        aria-expanded={openMenu === 'resources'}
+                                        data-testid="button-dropdown-resources"
+                                    >
+                                        Resources{' '}
+                                        <ChevronDown
+                                            size={15}
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                    {openMenu === 'resources' && (
+                                        <div
+                                            className="nav-dropdown nav-dropdown-resources"
+                                            role="menu"
+                                            data-testid="menu-resources"
+                                        >
+                                            <div className="dropdown-heading">
+                                                THE OPAP FIELD GUIDE
+                                            </div>
+                                            {resourceLinks.map(
+                                                ({
+                                                    label,
+                                                    icon: Icon,
+                                                    href,
+                                                }) => {
+                                                    const Tag =
+                                                        resourceLinkTag(href);
 
-                                            return (
-                                                <Tag
-                                                    key={label}
-                                                    href={href}
-                                                    role="menuitem"
-                                                    onClick={closeMenu}
-                                                    data-testid={`link-nav-${label
-                                                        .toLowerCase()
-                                                        .replaceAll(' ', '-')}`}
-                                                >
-                                                    <Icon
-                                                        size={16}
-                                                        aria-hidden="true"
-                                                    />
-                                                    {label} <span>→</span>
-                                                </Tag>
-                                            );
-                                        },
+                                                    return (
+                                                        <Tag
+                                                            key={label}
+                                                            href={href}
+                                                            role="menuitem"
+                                                            onClick={closeMenu}
+                                                            data-testid={`link-nav-${label
+                                                                .toLowerCase()
+                                                                .replaceAll(
+                                                                    ' ',
+                                                                    '-',
+                                                                )}`}
+                                                        >
+                                                            <Icon
+                                                                size={16}
+                                                                aria-hidden="true"
+                                                            />
+                                                            {label}{' '}
+                                                            <span>→</span>
+                                                        </Tag>
+                                                    );
+                                                },
+                                            )}
+                                        </div>
                                     )}
                                 </div>
-                            )}
-                        </div>
+                            </>
+                        )}
                         <a
                             href={contact.url()}
                             className={isContact ? 'nav-active' : undefined}
@@ -249,10 +286,10 @@ export function SiteHeader() {
                     <div className="nav-actions">
                         {user ? (
                             <>
-                                {canAccessDashboard && (
+                                {isStaff && (
                                     <a
                                         className="nav-signin"
-                                        href="/dashboard/overview"
+                                        href={overview.url()}
                                         data-testid="link-dashboard"
                                     >
                                         Overview
@@ -332,7 +369,6 @@ export function SiteHeader() {
                 >
                     <div className="mobile-drawer-top">
                         <Brand
-                            href={HOME_ANCHOR}
                             testId="link-mobile-brand"
                             onClick={closeMobile}
                         />
@@ -347,75 +383,92 @@ export function SiteHeader() {
                         </button>
                     </div>
                     <div className="mobile-nav-groups">
-                        <a
-                            href={HOME_ANCHOR}
-                            onClick={closeMobile}
-                            data-testid="link-mobile-home"
-                        >
-                            Home
-                        </a>
-                        <button
-                            type="button"
-                            onClick={() =>
-                                setMobileGroup(
-                                    mobileGroup === 'jobs' ? null : 'jobs',
-                                )
-                            }
-                            aria-expanded={mobileGroup === 'jobs'}
-                            data-testid="button-mobile-jobs"
-                        >
-                            Jobs <ChevronDown size={18} />
-                        </button>
-                        {mobileGroup === 'jobs' && (
-                            <div className="mobile-subgroup">
-                                {jobLinks.map(({ label, href }) => (
-                                    <Link
-                                        key={label}
-                                        href={href}
-                                        onClick={closeMobile}
-                                    >
-                                        {label}
-                                    </Link>
-                                ))}
-                            </div>
-                        )}
-                        <a
-                            href={agenciesIndex.url()}
-                            onClick={closeMobile}
-                            data-testid="link-mobile-agencies"
-                        >
-                            Agencies
-                        </a>
-                        <button
-                            type="button"
-                            onClick={() =>
-                                setMobileGroup(
-                                    mobileGroup === 'resources'
-                                        ? null
-                                        : 'resources',
-                                )
-                            }
-                            aria-expanded={mobileGroup === 'resources'}
-                            data-testid="button-mobile-resources"
-                        >
-                            Resources <ChevronDown size={18} />
-                        </button>
-                        {mobileGroup === 'resources' && (
-                            <div className="mobile-subgroup">
-                                {resourceLinks.map(({ label, href }) => {
-                                    const Tag = resourceLinkTag(href);
+                        {isStaff ? (
+                            <a
+                                href={overview.url()}
+                                onClick={closeMobile}
+                                data-testid="link-mobile-dashboard"
+                            >
+                                Overview
+                            </a>
+                        ) : (
+                            <>
+                                <a
+                                    href={HOME_ANCHOR}
+                                    onClick={closeMobile}
+                                    data-testid="link-mobile-home"
+                                >
+                                    Home
+                                </a>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setMobileGroup(
+                                            mobileGroup === 'jobs'
+                                                ? null
+                                                : 'jobs',
+                                        )
+                                    }
+                                    aria-expanded={mobileGroup === 'jobs'}
+                                    data-testid="button-mobile-jobs"
+                                >
+                                    Jobs <ChevronDown size={18} />
+                                </button>
+                                {mobileGroup === 'jobs' && (
+                                    <div className="mobile-subgroup">
+                                        {jobLinks.map(({ label, href }) => (
+                                            <Link
+                                                key={label}
+                                                href={href}
+                                                onClick={closeMobile}
+                                            >
+                                                {label}
+                                            </Link>
+                                        ))}
+                                    </div>
+                                )}
+                                <a
+                                    href={agenciesIndex.url()}
+                                    onClick={closeMobile}
+                                    data-testid="link-mobile-agencies"
+                                >
+                                    Agencies
+                                </a>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setMobileGroup(
+                                            mobileGroup === 'resources'
+                                                ? null
+                                                : 'resources',
+                                        )
+                                    }
+                                    aria-expanded={mobileGroup === 'resources'}
+                                    data-testid="button-mobile-resources"
+                                >
+                                    Resources <ChevronDown size={18} />
+                                </button>
+                                {mobileGroup === 'resources' && (
+                                    <div className="mobile-subgroup">
+                                        {resourceLinks.map(
+                                            ({ label, href }) => {
+                                                const Tag =
+                                                    resourceLinkTag(href);
 
-                                    return (
-                                        <Tag
-                                            key={label}
-                                            href={href}
-                                            onClick={closeMobile}
-                                        >
-                                            {label}
-                                        </Tag>
-                                    );
-                                })}
-                            </div>
+                                                return (
+                                                    <Tag
+                                                        key={label}
+                                                        href={href}
+                                                        onClick={closeMobile}
+                                                    >
+                                                        {label}
+                                                    </Tag>
+                                                );
+                                            },
+                                        )}
+                                    </div>
+                                )}
+                            </>
                         )}
                         <a
                             href={contact.url()}

@@ -615,19 +615,21 @@ export default function SystemAgencyShow({
                     }
                     actions={
                         <>
-                            <a
-                                href={publicAgency(record.slug).url}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label="Open public page"
-                                className="flex size-12 items-center justify-center rounded-lg border border-[#DBE3E5] bg-white text-[#3E5466]! hover:text-[#102A43]!"
-                            >
-                                <ExternalLink
-                                    className="size-[18px]"
-                                    strokeWidth={1.8}
-                                    aria-hidden="true"
-                                />
-                            </a>
+                            {displayStatus === 'active' && (
+                                <a
+                                    href={publicAgency(record.slug).url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    aria-label="Open public page"
+                                    className="flex size-12 items-center justify-center rounded-lg border border-[#DBE3E5] bg-white text-[#3E5466]! hover:text-[#102A43]!"
+                                >
+                                    <ExternalLink
+                                        className="size-[18px]"
+                                        strokeWidth={1.8}
+                                        aria-hidden="true"
+                                    />
+                                </a>
+                            )}
                             <Button asChild variant="secondary" size="md">
                                 <Link
                                     href={editRoute(record.id)}

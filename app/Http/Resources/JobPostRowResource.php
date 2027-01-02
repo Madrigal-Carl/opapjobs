@@ -23,6 +23,7 @@ class JobPostRowResource extends JsonResource
             'work_location' => $this->work_location,
             'created_at' => $this->created_at?->toISOString(),
             'closing_date' => $this->closing_date?->toDateString(),
+            'closing_date_passed' => $this->closingDatePassed(),
             'salary_currency' => $this->salary_currency?->value,
             'monthly_salary_min' => $this->monthly_salary_min,
             'monthly_salary_max' => $this->monthly_salary_max,

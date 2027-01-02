@@ -207,7 +207,7 @@ export function JobPostsList<Row extends JobPostRow>({
     rowActions: (post: Row) => ReactNode;
     searchPlaceholder?: string;
 }) {
-    const { errors } = usePage().props;
+    const { errors, agencyUnavailable } = usePage().props;
     const table = useServerTable({
         url,
         filters,
@@ -227,7 +227,7 @@ export function JobPostsList<Row extends JobPostRow>({
                     title="Jobs"
                     subtitle="Track every job post and the applicants it attracts."
                     action={
-                        canManageJobs
+                        canManageJobs && !agencyUnavailable
                             ? {
                                   label: 'Post a job',
                                   icon: Plus,

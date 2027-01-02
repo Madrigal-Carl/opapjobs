@@ -15,6 +15,8 @@ export type JobPostRow = {
     work_location: string;
     created_at: string;
     closing_date: string | null;
+    /** By the server's local date, so it agrees with what reopening accepts. */
+    closing_date_passed: boolean;
     salary_currency: string | null;
     monthly_salary_min: string | null;
     monthly_salary_max: string | null;
