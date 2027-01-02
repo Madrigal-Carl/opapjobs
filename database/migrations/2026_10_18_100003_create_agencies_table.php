@@ -31,6 +31,7 @@ return new class extends Migration
             $table->string('x_url')->nullable();
             $table->string('website_url')->nullable();
             $table->timestamp('verified_at')->nullable();
+            $table->date('licence_expires_on')->nullable()->index();
             $table->unsignedInteger('agency_user_limit');
             $table->foreignId('admin_user_id')->nullable()->unique()->constrained('users')->restrictOnDelete();
             $table->timestamp('suspended_at')->nullable();

@@ -37,7 +37,6 @@ test('the application detail page exposes the applicant, job, answers and ordere
     ]);
     $application = Application::factory()->for($post)->for($applicant, 'applicant')->reviewed()->create([
         'submitted_at' => '2026-10-01 09:30:00', 'cover_letter' => 'Please consider my application.',
-        'expected_monthly_salary' => '50000.00', 'availability' => Availability::Immediately,
     ]);
     $application->answers()->create(['job_post_question_id' => $first->id, 'answer_text' => 'Yes']);
     $application->answers()->create(['job_post_question_id' => $second->id, 'answer_text' => '10 years']);
@@ -57,8 +56,6 @@ test('the application detail page exposes the applicant, job, answers and ordere
         ->where('application.id', $application->id)
         ->where('application.stage', 'reviewed')
         ->where('application.cover_letter', 'Please consider my application.')
-        ->where('application.expected_monthly_salary', '50000.00')
-        ->where('application.availability', 'immediately')
         ->where('application.applicant.name', 'Maria Santos')
         ->where('application.applicant.initials', 'MS')
         ->where('application.applicant.email', 'maria@example.com')
@@ -131,13 +128,10 @@ test('application details include stored job requirements and document context w
     ]);
     $application = Application::factory()->for($post)->for($applicant, 'applicant')->create([
         'submitted_at' => '2026-10-01 09:30:00', 'resume_document_id' => $resume->id,
-        'expected_monthly_salary' => '0.00',
     ]);
 
     $this->actingAs($poster)->get(route('dashboard.applications.show', $application))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('application.expected_monthly_salary', '0.00')
-        ->where('application.job.salary_currency', 'SAR')
         ->where('application.job.job_order_number', 'JO-2026-0100')
         ->where('application.job.gender_requirement', 'any')
         ->where('application.job.required_documents', ['Valid passport', 'Trade certificate'])

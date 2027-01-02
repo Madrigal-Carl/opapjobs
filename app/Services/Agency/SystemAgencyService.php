@@ -104,6 +104,12 @@ class SystemAgencyService
         }
 
         $agency->fill($attributes);
+
+        // Posting locks the same agency row, so no job post can slip in between this check and the save.
+        if ($agency->isDirty('pathway') && $this->agencies->hasJobPosts($agency->id)) {
+            throw ValidationException::withMessages(['pathway' => __('This agency already has job posts, so its pathway can no longer change.')]);
+        }
+
         $changed = array_keys($agency->getDirty());
         $oldLogo = $agency->logo_path;
 
@@ -259,6 +265,7 @@ class SystemAgencyService
                 'id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'suspendedAt' => $iso($user->suspended_at),
             ])->values()->all(),
             'seatsUsed' => $this->agencies->seatCount($agency->id),
+            'pathwayLocked' => $this->agencies->hasJobPosts($agency->id),
             'posts' => $details['posts']->map(fn (JobPost $post): array => [
                 'id' => $post->id, 'jobTitle' => $post->job_title,
                 'closingDate' => $post->closing_date?->toDateString(), 'status' => (string) $post->getAttribute('listed_status'),

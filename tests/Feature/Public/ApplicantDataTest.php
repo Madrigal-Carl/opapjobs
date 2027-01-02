@@ -22,15 +22,13 @@ function savePost(User $applicant, int $jobPostId, string $savedAt = 'now'): voi
 test('applicant activity comes from the database and is shared only with applicants', function () {
     $agency = PublicCatalog::agency();
     $applied = PublicCatalog::post($agency);
-    $archived = PublicCatalog::post($agency);
     $saved = PublicCatalog::post($agency);
     Application::factory()->for($applied, 'jobPost')->create(['applicant_user_id' => $this->applicant->id]);
-    Application::factory()->for($archived, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'applicant_archived_at' => now()]);
     savePost($this->applicant, $saved->id);
 
     $this->actingAs($this->applicant)->get(route('jobs.index'))
         ->assertInertia(fn (Assert $page) => $page->where('applicantActivity', [
-            'applied' => [(string) $applied->id], 'saved' => [(string) $saved->id], 'archived' => [(string) $archived->id],
+            'applied' => [(string) $applied->id], 'saved' => [(string) $saved->id],
         ]));
 
     app('auth')->forgetGuards();
@@ -49,15 +47,14 @@ test('my jobs lists every application and the saved job posts from the database'
     $agency = PublicCatalog::agency(Pathway::Landbased, ['agency_name' => 'Kalinaw Overseas Staffing']);
     $older = PublicCatalog::post($agency, ['job_title' => 'Older Application']);
     $newer = PublicCatalog::post($agency, ['job_title' => 'Newer Application', 'status' => 'closed']);
-    $archived = PublicCatalog::post($agency, ['job_title' => 'Archived Application']);
+    $oldest = PublicCatalog::post($agency, ['job_title' => 'Oldest Application']);
     $saved = PublicCatalog::post($agency, ['job_title' => 'Saved Job']);
     $hiddenJob = PublicCatalog::post($agency, ['job_title' => 'Archived Job Post', 'status' => 'archived']);
     $suspendedJob = PublicCatalog::post(PublicCatalog::agency(attributes: ['suspended_at' => now()]), ['job_title' => 'Suspended Agency Job']);
 
     Application::factory()->for($older, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'stage' => 'shortlisted', 'submitted_at' => now()->subDays(3)]);
     Application::factory()->for($newer, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'submitted_at' => now()->subDay()]);
-    // There is no Archived tab yet, so an archived application stays under Applied.
-    Application::factory()->for($archived, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'applicant_archived_at' => now(), 'submitted_at' => now()->subDays(5)]);
+    Application::factory()->for($oldest, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'submitted_at' => now()->subDays(5)]);
     Application::factory()->for($hiddenJob, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'submitted_at' => now()->subDays(6)]);
     Application::factory()->for($suspendedJob, 'jobPost')->create(['applicant_user_id' => $this->applicant->id, 'submitted_at' => now()->subDays(7)]);
     Application::factory()->for($saved, 'jobPost')->create();
@@ -68,7 +65,7 @@ test('my jobs lists every application and the saved job posts from the database'
         ->assertInertia(fn (Assert $page) => $page
             ->component('applicant/applications')
             ->where('applied', fn ($rows) => collect($rows)->pluck('title')->all() === [
-                'Newer Application', 'Older Application', 'Archived Application', 'Archived Job Post', 'Suspended Agency Job',
+                'Newer Application', 'Older Application', 'Oldest Application', 'Archived Job Post', 'Suspended Agency Job',
             ])
             ->where('applied.0.isAcceptingApplications', false)
             ->where('applied.0.displayStatus', 'closed')

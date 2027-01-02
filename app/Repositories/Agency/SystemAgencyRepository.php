@@ -98,6 +98,12 @@ class SystemAgencyRepository
         return User::query()->where('agency_id', $agencyId)->role(Role::seatHolders())->count();
     }
 
+    /** Any stored job post counts, archived ones included. */
+    public function hasJobPosts(int $agencyId): bool
+    {
+        return JobPost::query()->where('agency_id', $agencyId)->exists();
+    }
+
     /** @param array<string, mixed> $attributes */
     public function create(array $attributes): Agency
     {

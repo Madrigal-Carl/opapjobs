@@ -19,7 +19,6 @@ export type { ApplicationActivity, ApplicationTab };
 type ApplicationsContextValue = ApplicationActivity & {
     isApplied: (jobId: string) => boolean;
     isSaved: (jobId: string) => boolean;
-    isArchived: (jobId: string) => boolean;
     toggleSaved: (jobId: string) => void;
     markApplied: (jobId: string) => void;
 };
@@ -37,11 +36,10 @@ const withoutId = (ids: string[], jobId: string) =>
 const emptyActivity = (): ApplicationActivity => ({
     applied: [],
     saved: [],
-    archived: [],
 });
 
 /**
- * The applicant's applied / saved / archived job post ids, read from the
+ * The applicant's applied / saved job post ids, read from the
  * database through the shared `applicantActivity` prop.
  *
  * `markApplied` reflects a confirmed server submission. `toggleSaved` shows
@@ -60,7 +58,6 @@ export function ApplicationsProvider({ children }: { children: ReactNode }) {
                 ? {
                       applied: [...stored.applied],
                       saved: [...stored.saved],
-                      archived: [...stored.archived],
                   }
                 : emptyActivity(),
         [stored],
@@ -100,18 +97,14 @@ export function ApplicationsProvider({ children }: { children: ReactNode }) {
         setActivity((current) => ({
             ...current,
             applied: withId(current.applied, jobId),
-            archived: withoutId(current.archived, jobId),
         }));
     }, []);
 
     const value = useMemo<ApplicationsContextValue>(
         () => ({
             ...activity,
-            isApplied: (jobId) =>
-                activity.applied.includes(jobId) ||
-                activity.archived.includes(jobId),
+            isApplied: (jobId) => activity.applied.includes(jobId),
             isSaved: (jobId) => activity.saved.includes(jobId),
-            isArchived: (jobId) => activity.archived.includes(jobId),
             toggleSaved,
             markApplied,
         }),

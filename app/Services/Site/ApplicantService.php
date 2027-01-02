@@ -36,7 +36,7 @@ class ApplicantService
         private PublicJobPostRepository $posts,
     ) {}
 
-    /** @return array{applied: list<int>, saved: list<int>, archived: list<int>} */
+    /** @return array{applied: list<int>, saved: list<int>} */
     public function activity(int $userId): array
     {
         return $this->applicant->activityIds($userId);

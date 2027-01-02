@@ -23,6 +23,8 @@ return new class extends Migration
             $table->boolean('is_visible_to_agencies')->default(true);
             $table->string('availability')->nullable();
             $table->string('preferred_pathway')->nullable();
+            $table->unsignedInteger('experience_months')->default(0);
+            $table->unsignedInteger('experience_open_from')->nullable();
             $table->timestamps();
         });
 

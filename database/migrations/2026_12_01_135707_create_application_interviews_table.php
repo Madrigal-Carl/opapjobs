@@ -25,10 +25,14 @@ return new class extends Migration
             $table->string('contact_person_name')->nullable();
             $table->string('contact_phone', 32)->nullable();
             $table->text('notes')->nullable();
+            $table->string('cancellation_reason', 500)->nullable();
             $table->string('status')->default('scheduled');
             $table->foreignId('scheduled_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('status_changed_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('status_changed_at')->nullable();
+            $table->string('applicant_reply', 30)->nullable();
+            $table->string('applicant_reply_note', 500)->nullable();
+            $table->timestamp('applicant_replied_at')->nullable();
             $table->timestamps();
 
             $table->index(['status', 'scheduled_at']);

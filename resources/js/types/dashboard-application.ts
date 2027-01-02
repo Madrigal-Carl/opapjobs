@@ -62,13 +62,6 @@ export type DashboardApplicationDetail = {
     stage: ApplicationStageValue;
     submitted_at: string;
     cover_letter: string | null;
-    expected_monthly_salary: string | null;
-    availability:
-        | 'immediately'
-        | 'within_2_weeks'
-        | 'within_1_month'
-        | 'more_than_1_month'
-        | null;
     applicant: {
         id: number;
         name: string;
@@ -89,7 +82,6 @@ export type DashboardApplicationDetail = {
         pathway: Pathway | null;
         location: string | null;
         salary: string;
-        salary_currency: string | null;
         salary_min: string | null;
         salary_max: string | null;
         category: string | null;

@@ -14,7 +14,7 @@ return new class extends Migration
     {
         Schema::create('applicant_experiences', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('applicant_user_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('applicant_user_id')->index()->constrained('users')->cascadeOnDelete();
             $table->string('job_role');
             $table->string('company_name');
             $table->date('started_on');

@@ -29,15 +29,13 @@ import {
 import type { ApplicantJobPost } from '@/types/public-catalog';
 import { useUrlState } from '@/hooks/use-url-state';
 
-type MyJobsTab = Exclude<ApplicationTab, 'archived'>;
-
-type MyJobsProps = Record<MyJobsTab, ApplicantJobPost[]>;
+type MyJobsProps = Record<ApplicationTab, ApplicantJobPost[]>;
 
 /**
  * The two tabs, in the database's terms: Applied is every application the
  * applicant sent, Saved is `saved_job_posts`.
  */
-const TABS: { id: MyJobsTab; label: string; empty: string }[] = [
+const TABS: { id: ApplicationTab; label: string; empty: string }[] = [
     {
         id: 'applied',
         label: 'Applied',
@@ -96,9 +94,9 @@ export default function MyJobs(props: MyJobsProps) {
 }
 
 function MyJobsBody(rows: MyJobsProps) {
-    const [tab, setTab] = useUrlState<MyJobsTab>('tab', 'applied');
+    const [tab, setTab] = useUrlState<ApplicationTab>('tab', 'applied');
 
-    const counts: Record<MyJobsTab, number> = {
+    const counts: Record<ApplicationTab, number> = {
         applied: rows.applied.length,
         saved: rows.saved.length,
     };
@@ -282,7 +280,7 @@ function stageLabel(stage: string | null): string {
         : 'Sent';
 }
 
-function JobCard({ job, tab }: { job: ApplicantJobPost; tab: MyJobsTab }) {
+function JobCard({ job, tab }: { job: ApplicantJobPost; tab: ApplicationTab }) {
     const { isApplied, toggleSaved } = useApplications();
     const isClosed = !job.isAcceptingApplications;
     const urgency = isClosed

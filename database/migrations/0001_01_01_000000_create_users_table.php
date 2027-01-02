@@ -21,11 +21,14 @@ return new class extends Migration
             $table->text('two_factor_recovery_codes')->nullable();
             $table->timestamp('two_factor_confirmed_at')->nullable();
             $table->rememberToken();
+            $table->boolean('jobs_for_you_email')->default(false);
             $table->timestamp('last_login_at')->nullable();
             // Constrained in the agencies migration: agencies and users reference each other.
             $table->unsignedBigInteger('agency_id')->nullable()->index();
             $table->foreignId('created_by_user_id')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamp('suspended_at')->nullable();
+            $table->timestamp('terms_accepted_at')->nullable();
+            $table->string('terms_version', 20)->nullable();
             $table->timestamps();
             $table->softDeletes();
         });

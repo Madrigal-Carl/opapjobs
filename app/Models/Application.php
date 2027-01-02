@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\ApplicationStage;
-use App\Enums\Availability;
 use Database\Factories\ApplicationFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,7 +16,6 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property ApplicationStage $stage
- * @property Availability|null $availability
  * @property Carbon $submitted_at
  */
 class Application extends Model
@@ -27,17 +25,14 @@ class Application extends Model
 
     protected $fillable = [
         'job_post_id', 'applicant_user_id', 'resume_document_id', 'cover_letter',
-        'expected_monthly_salary', 'availability', 'stage', 'submitted_at', 'applicant_archived_at',
+        'stage', 'submitted_at',
     ];
 
     protected function casts(): array
     {
         return [
-            'expected_monthly_salary' => 'decimal:2',
-            'availability' => Availability::class,
             'stage' => ApplicationStage::class,
             'submitted_at' => 'datetime',
-            'applicant_archived_at' => 'datetime',
         ];
     }
 

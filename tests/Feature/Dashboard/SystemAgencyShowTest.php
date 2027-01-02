@@ -97,6 +97,20 @@ test('rejects a seat limit below the seats in use', function () {
     ]))->assertSessionHasErrors(['agency_user_limit' => '4 seats are already in use, including the admin.']);
 });
 
+test('the pathway can change only while the agency has no job posts', function (?string $postStatus) {
+    [$agency] = agencyWithAdmin(['pathway' => 'landbased']);
+    if ($postStatus !== null) {
+        JobPost::factory()->forPoster(User::factory()->agency()->forAgency($agency)->create())->create(['status' => $postStatus]);
+    }
+
+    $this->actingAs($this->superadmin)->get(route('dashboard.system.agencies.edit', $agency->id))
+        ->assertInertia(fn (Assert $page) => $page->where('pathwayLocked', $postStatus !== null));
+    $response = $this->post(route('dashboard.system.agencies.update', $agency->id), agencyEditPayload($agency, ['pathway' => 'seabased']));
+
+    $postStatus === null ? $response->assertSessionHasNoErrors() : $response->assertSessionHasErrors('pathway');
+    expect($agency->fresh()->pathway->value)->toBe($postStatus === null ? 'seabased' : 'landbased');
+})->with(['no posts' => null, 'an open post' => 'pending', 'only an archived post' => 'archived']);
+
 test('keeps its own slug and licence without a uniqueness error', function () {
     [$agency] = agencyWithAdmin();
 

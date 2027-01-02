@@ -118,17 +118,16 @@ class ApplicantRepository
     }
 
     /**
-     * Job post ids by My Jobs tab. An archived application (the applicant's
-     * own `applicant_archived_at`) leaves the Applied tab for Archived.
+     * Job post ids by My Jobs tab.
      *
-     * @return array{applied: list<int>, saved: list<int>, archived: list<int>}
+     * @return array{applied: list<int>, saved: list<int>}
      */
     public function activityIds(int $userId): array
     {
-        $applications = Application::query()->toBase()
+        $applied = Application::query()->toBase()
             ->where('applicant_user_id', $userId)
             ->orderByDesc('submitted_at')->orderByDesc('id')
-            ->get(['job_post_id', 'applicant_archived_at']);
+            ->pluck('job_post_id');
         $saved = SavedJobPost::query()->toBase()
             ->where('applicant_user_id', $userId)
             ->orderByDesc('created_at')->orderByDesc('job_post_id')
@@ -137,9 +136,8 @@ class ApplicantRepository
         $ids = fn (iterable $values): array => array_values(array_map(fn (mixed $id): int => (int) $id, [...$values]));
 
         return [
-            'applied' => $ids($applications->whereNull('applicant_archived_at')->pluck('job_post_id')),
+            'applied' => $ids($applied),
             'saved' => $ids($saved),
-            'archived' => $ids($applications->whereNotNull('applicant_archived_at')->pluck('job_post_id')),
         ];
     }
 

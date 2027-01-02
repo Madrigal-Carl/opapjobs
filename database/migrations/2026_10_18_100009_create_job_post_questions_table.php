@@ -20,7 +20,6 @@ return new class extends Migration
             $table->text('expected_answer')->nullable();
             $table->boolean('is_required')->default(false);
             $table->unsignedInteger('sort_order');
-            $table->json('options')->nullable();
             $table->softDeletes();
             $table->timestamps();
         });

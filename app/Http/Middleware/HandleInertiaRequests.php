@@ -68,7 +68,7 @@ class HandleInertiaRequests extends Middleware
         ];
     }
 
-    /** @return null|array{applied: list<string>, saved: list<string>, archived: list<string>} */
+    /** @return null|array{applied: list<string>, saved: list<string>} */
     private function applicantActivity(Request $request): ?array
     {
         $user = $request->user();

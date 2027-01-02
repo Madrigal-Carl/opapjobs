@@ -267,8 +267,6 @@ await test('application detail uses the server application prop and keeps hooks 
         stage: 'shortlisted',
         submitted_at: '2026-10-01T09:00:00.000Z',
         cover_letter: null,
-        expected_monthly_salary: null,
-        availability: null,
         applicant: {
             id: 1,
             name: 'Maria Santos',

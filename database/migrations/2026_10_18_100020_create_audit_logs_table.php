@@ -14,13 +14,17 @@ return new class extends Migration
     {
         Schema::create('audit_logs', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('actor_user_id')->constrained('users')->restrictOnDelete();
+            // A failed sign-in has no known person behind it, only the account that was tried.
+            $table->foreignId('actor_user_id')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->string('action');
             $table->string('subject_type');
             $table->unsignedBigInteger('subject_id');
             $table->jsonb('changes');
             $table->ipAddress('ip_address');
             $table->timestamp('created_at');
+
+            $table->index('created_at');
+            $table->index(['subject_type', 'subject_id']);
         });
 
         if (DB::getDriverName() === 'pgsql') {

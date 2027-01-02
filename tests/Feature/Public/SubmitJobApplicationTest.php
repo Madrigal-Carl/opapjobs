@@ -31,7 +31,6 @@ test('applicants submit their own resume and job answers and see the application
 
     $this->actingAs($user)->post("/job/{$post->id}/apply", [
         'resume_document_id' => $resume->id, 'cover_letter' => 'Please consider my application.',
-        'expected_monthly_salary' => '2500.50', 'availability' => 'within_2_weeks',
         'answers' => [$yesno->id => 'No', $short->id => 'Three years.'],
         'applicant_user_id' => User::factory()->applicant()->create()->id, 'stage' => 'endorsed',
     ])->assertRedirect(route('jobs.apply', $post->id))->assertSessionHasNoErrors();
@@ -42,8 +41,6 @@ test('applicants submit their own resume and job answers and see the application
     expect($application->resume_document_id)->toBe($resume->id);
     expect($application->stage->value)->toBe('pending');
     expect($application->cover_letter)->toBe('Please consider my application.');
-    expect($application->expected_monthly_salary)->toBeNull();
-    expect($application->availability)->toBeNull();
     expect($application->answers->pluck('answer_text', 'job_post_question_id')->all())->toBe([$yesno->id => 'No', $short->id => 'Three years.']);
     expect($application->stageHistory->sole()->to_stage->value)->toBe('pending');
     $this->get(route('applications'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('applied.0.id', (string) $post->id));
@@ -194,8 +191,6 @@ test('applicants answer saved numeric and single selection questions', function 
     ])->assertSessionHasNoErrors()->assertRedirect(route('jobs.apply', $post->id));
 
     expect(Application::sole()->answers->pluck('answer_text', 'job_post_question_id')->all())->toBe([$number->id => '2500.50', $selection->id => 'Next month']);
-    expect(Application::sole()->expected_monthly_salary)->toBeNull();
-    expect(Application::sole()->availability)->toBeNull();
 });
 
 test('numeric and selection answers enforce the saved question type', function (string $type, mixed $answer) {

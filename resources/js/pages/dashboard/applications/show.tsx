@@ -55,15 +55,6 @@ import {
 } from '@/components/dashboard/page-header';
 import { DashboardEmptyState } from '@/components/dashboard/empty-state';
 
-const AVAILABILITY_LABELS: Record<
-    NonNullable<DashboardApplicationDetail['availability']>,
-    string
-> = {
-    immediately: 'Immediately',
-    within_2_weeks: 'Within 2 weeks',
-    within_1_month: 'Within 1 month',
-    more_than_1_month: 'More than 1 month',
-};
 const DOCUMENT_LABELS = {
     resume: 'Resume',
     certificate: 'Certificate',
@@ -122,10 +113,6 @@ function formatDate(value: string | null): string | undefined {
               new Date(value.includes('T') ? value : `${value}T12:00:00`),
           )
         : undefined;
-}
-
-function money(value: number): string {
-    return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
 function Section({
@@ -733,24 +720,6 @@ export default function DashboardApplicationShow({
     const advance = () =>
         needsInterview ? setScheduleOpen(true) : proceed(note);
 
-    const expected =
-        application.expected_monthly_salary !== null
-            ? Number(application.expected_monthly_salary)
-            : null;
-    const min = job.salary_min != null ? Number(job.salary_min) : null;
-    const max = job.salary_max != null ? Number(job.salary_max) : null;
-    const salaryFit =
-        expected === null || min === null || max === null
-            ? null
-            : expected < min
-              ? 'below'
-              : expected > max
-                ? 'above'
-                : 'within';
-    const markerPercent =
-        expected !== null && min !== null && max !== null && max > min
-            ? Math.min(100, Math.max(0, ((expected - min) / (max - min)) * 100))
-            : 50;
     const checks = [
         {
             ok: requiredUnanswered === 0,
@@ -759,22 +728,6 @@ export default function DashboardApplicationShow({
                     ? 'Required questions answered'
                     : `${requiredUnanswered} required question${requiredUnanswered === 1 ? '' : 's'} unanswered`,
         },
-        ...(salaryFit
-            ? [
-                  {
-                      ok: salaryFit === 'within',
-                      label: `Salary ${salaryFit === 'within' ? 'inside' : salaryFit} the job’s range`,
-                  },
-              ]
-            : []),
-        ...(application.availability
-            ? [
-                  {
-                      ok: application.availability === 'immediately',
-                      label: `Can start ${AVAILABILITY_LABELS[application.availability].toLowerCase()}`,
-                  },
-              ]
-            : []),
     ];
     const [pillBg, pillInk, pillDot] = STAGE_PILL[application.stage];
     const history = [...application.history].reverse();
@@ -950,88 +903,20 @@ export default function DashboardApplicationShow({
 
                     <StageTrack application={application} />
 
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] border-t border-[#DBE3E5] bg-[#FAFBFB]">
-                        <div className="flex flex-col gap-2 border-r border-[#EEF2F4] px-6 py-4">
-                            <span className={label}>Expected salary</span>
-                            <b className={bigValue}>
-                                {expected !== null ? (
-                                    <>
-                                        {[job.salary_currency, money(expected)]
-                                            .filter(Boolean)
-                                            .join(' ')}{' '}
-                                        <span className="text-[13px] font-semibold text-[#5D7180]">
-                                            / month
-                                        </span>
-                                    </>
-                                ) : (
-                                    'Not specified'
-                                )}
-                            </b>
-                            {salaryFit && min !== null && max !== null ? (
-                                <>
-                                    <div
-                                        role="img"
-                                        aria-label={`Expected salary is ${salaryFit === 'within' ? 'inside' : salaryFit} the job’s ${money(min)} to ${money(max)} range`}
-                                        className="relative h-2 rounded bg-[#D9EEEB]"
-                                    >
-                                        <span
-                                            className="absolute top-1/2 -mt-[7px] -ml-[7px] size-3.5 rounded-full bg-[#1F6F66] shadow-[0_0_0_2px_#FFFFFF]"
-                                            style={{
-                                                left: `${markerPercent}%`,
-                                            }}
-                                        />
-                                    </div>
-                                    <span className="flex justify-between text-xs text-[#5D7180]">
-                                        <span>{money(min)}</span>
-                                        <span
-                                            className={cn(
-                                                'font-semibold',
-                                                salaryFit === 'within'
-                                                    ? 'text-[#1F7A4D]'
-                                                    : 'text-[#A86A0C]',
-                                            )}
-                                        >
-                                            {salaryFit === 'within'
-                                                ? 'Within the offer'
-                                                : salaryFit === 'above'
-                                                  ? 'Above the offer'
-                                                  : 'Below the offer'}
-                                        </span>
-                                        <span>{money(max)}</span>
-                                    </span>
-                                </>
-                            ) : (
-                                <span className="text-[13px] text-[#5D7180]">
-                                    Job offer: {job.salary}
-                                </span>
-                            )}
-                        </div>
-                        <div className="flex flex-col gap-1.5 border-r border-[#EEF2F4] px-6 py-4">
-                            <span className={label}>Can start</span>
-                            <b className={bigValue}>
-                                {application.availability
-                                    ? AVAILABILITY_LABELS[
-                                          application.availability
-                                      ]
-                                    : 'Not specified'}
-                            </b>
-                        </div>
-                        <div className="flex flex-col gap-1.5 px-6 py-4">
-                            <span className={label}>Applied</span>
-                            <b className={bigValue}>
-                                {formatDate(application.submitted_at)}
-                            </b>
-                            <span className="inline-flex items-center gap-1.5 self-start rounded-[5px] bg-[#FDF1DE] px-2 py-0.5 text-xs font-bold text-[#8A5308]">
-                                <Clock
-                                    className="size-3.5"
-                                    strokeWidth={2}
-                                    aria-hidden="true"
-                                />
-                                {daysInPipeline} day
-                                {daysInPipeline === 1 ? '' : 's'} in the
-                                pipeline
-                            </span>
-                        </div>
+                    <div className="flex flex-col gap-1.5 border-t border-[#DBE3E5] bg-[#FAFBFB] px-6 py-4">
+                        <span className={label}>Applied</span>
+                        <b className={bigValue}>
+                            {formatDate(application.submitted_at)}
+                        </b>
+                        <span className="inline-flex items-center gap-1.5 self-start rounded-[5px] bg-[#FDF1DE] px-2 py-0.5 text-xs font-bold text-[#8A5308]">
+                            <Clock
+                                className="size-3.5"
+                                strokeWidth={2}
+                                aria-hidden="true"
+                            />
+                            {daysInPipeline} day
+                            {daysInPipeline === 1 ? '' : 's'} in the pipeline
+                        </span>
                     </div>
                 </section>
 
@@ -1287,7 +1172,8 @@ export default function DashboardApplicationShow({
                                         ['Location', job.location],
                                         [
                                             'Salary',
-                                            min !== null || max !== null
+                                            job.salary_min != null ||
+                                            job.salary_max != null
                                                 ? `${job.salary} / month`
                                                 : job.salary,
                                         ],
