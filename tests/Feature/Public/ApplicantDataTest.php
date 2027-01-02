@@ -38,7 +38,7 @@ test('applicant activity comes from the database and is shared only with applica
 test('staff and users without a role never get applicant activity', function (string $state) {
     $user = $state === 'no role' ? User::factory()->create() : User::factory()->{$state}()->create();
 
-    // Staff are sent away from the public pages, so they are checked on their settings page.
+    // Staff are sent away from most public pages, so they are checked on their settings page.
     $this->actingAs($user)->get(route($state === 'no role' ? 'agencies.index' : 'profile.edit'))
         ->assertInertia(fn (Assert $page) => $page->where('applicantActivity', null));
 })->with(['agency', 'admin', 'superadmin', 'no role']);

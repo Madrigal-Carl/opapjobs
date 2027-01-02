@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Notifications\QueuedResetPassword;
 use App\Notifications\QueuedVerifyEmail;
@@ -88,6 +89,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public static function activeSuperadmins(): Collection
     {
         return User::query()->role(Role::Superadmin->value)->whereNull('suspended_at')->get();
+    }
+
+    /** Applicants and superadmins open any agency's public page; agency staff only their own. */
+    public function canOpenAgencyPage(string $slug): bool
+    {
+        return $this->can(Permission::ViewAgencyProfile->value) || $this->agency?->slug === $slug;
     }
 
     /** @return BelongsTo<Agency, $this> */

@@ -53,15 +53,26 @@ test('staff are redirected from the agencies directory to their own home', funct
     'superadmin' => ['superadmin', 'dashboard.overview'],
 ]);
 
-test('staff are redirected from an agency profile to their own home', function (string $state, string $home) {
+test('staff are redirected from another agency\'s profile to their own home', function (string $state, string $home) {
     $this->actingAs(User::factory()->{$state}()->create())
-        ->get(route('agencies.show', 'some-slug'))
+        ->get(route('agencies.show', Agency::factory()->create()->slug))
         ->assertRedirect(route($home, absolute: false));
 })->with([
     'agency' => ['agency', 'dashboard.overview'],
     'admin' => ['admin', 'dashboard.overview'],
-    'superadmin' => ['superadmin', 'dashboard.overview'],
 ]);
+
+test('staff can open the public page of their own agency, and superadmins any of them', function (string $state) {
+    $agency = Agency::factory()->create();
+    $user = $state === 'superadmin'
+        ? User::factory()->superadmin()->create()
+        : User::factory()->{$state}()->forAgency($agency)->create();
+
+    $this->actingAs($user)
+        ->get(route('agencies.show', $agency->slug))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('agencies/show')->where('agency.slug', $agency->slug));
+})->with(['agency', 'admin', 'superadmin']);
 
 test('authenticated users without a role can visit the agencies directory but not an agency profile', function () {
     $user = User::factory()->create();
