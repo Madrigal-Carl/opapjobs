@@ -33,8 +33,6 @@ class ApplicationDetailResource extends JsonResource
             'stage' => $this->stage->value,
             'submitted_at' => $this->submitted_at->toISOString(),
             'cover_letter' => $this->cover_letter,
-            'expected_monthly_salary' => $this->expected_monthly_salary,
-            'availability' => $this->availability?->value,
             'applicant' => [
                 'id' => $this->applicant->id,
                 'name' => $this->applicant->name,
@@ -56,7 +54,6 @@ class ApplicationDetailResource extends JsonResource
                 'pathway' => $post->agency?->pathway?->value,
                 'location' => $post->work_location,
                 'salary' => $this->salary(),
-                'salary_currency' => $post->salary_currency?->value,
                 'salary_min' => $post->monthly_salary_min,
                 'salary_max' => $post->monthly_salary_max,
                 'category' => $post->subcategory?->category?->category_name,

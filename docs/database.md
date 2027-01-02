@@ -142,10 +142,10 @@ A job post's **category** (and the **pathway** check) are derived through `job_s
 
 ## 4. Normalisation and deliberate exceptions
 
-The schema is in **3NF**: no column depends on anything other than its table's key, and nothing derivable is stored. Concretely:
+The schema is in **3NF**: no column depends on anything other than its table's key, and nothing derivable is stored, apart from the exceptions listed below. Concretely:
 
 - Derived values are **not** stored: a job post's `active` / `expired` display state (§8.2), an Agency's average rating / review count / number of job posts / "top hirer", years in operation, a job post's category and pathway, display strings such as "SAR 2,500–3,200 / mo".
-- Enums are stored as single string values (atomic), not lists. Multi-valued facts use child rows (`job_post_languages`, `application_answers`), not arrays or JSON.
+- Enums are stored as single string values (atomic), not lists. Multi-valued facts use child rows (`job_post_languages`, `job_post_required_documents`, `job_post_question_options`, `application_answers`), not arrays or JSON.
 - Social links are separate columns, not JSON.
 
 **Deliberate exceptions** (documented so nobody "fixes" them):
@@ -153,6 +153,9 @@ The schema is in **3NF**: no column depends on anything other than its table's k
 1. **Rich text columns** — `job_posts.job_description`, `other_requirements` and `application_instructions` hold plain text with lightweight markup (bold, italic, underline, bullets, numbered lists, headings, links), never HTML. Each is one atomic formatted string, capped at 20,000 characters. HTML/tag-like input is rejected on both client and server. Duties and benefits go in `job_description`; additional qualifications stay in the separate nullable `other_requirements` column. This product decision overrides the earlier single-box design.
 2. **`applications.stage`** holds the _current_ stage although it equals the latest row of `application_stage_history`. Kept for fast filtering/board views; the history table is the audit trail. The Action that changes a stage updates both in one transaction.
 3. **`job_posts.agency_id`** is stored even though the poster also belongs to an Agency (`users.agency_id`): the job post belongs to the **Agency organisation** as a first-class relationship (it must survive the poster being archived). The posting Action must verify `posted_by_user_id`'s `agency_id` equals the job post's `agency_id`, and a test must cover it.
+4. **`applicant_profiles.experience_months`** and **`experience_open_from`** are derived from `applicant_experiences`. Stored so the applicant directory can sort by experience; `ApplicantProfile::syncExperience()` recounts them whenever a role changes.
+5. **`agencies.admin_user_id`** repeats what `users.agency_id` plus the `admin` role say. Its unique index is what enforces one admin per Agency.
+6. **`audit_logs.changes`** is JSON because its shape differs per action. It is history and is never joined on.
 
 ---
 
@@ -165,7 +168,7 @@ The schema is in **3NF**: no column depends on anything other than its table's k
 - **Archived users** (including applicants who "delete" their account) keep their data and cannot sign in. Email stays unique — restore instead of re-registering.
 - **Archived `agency_reviews`** (moderation or the applicant removing their review) free the one-review-per-Agency slot (partial unique index, §7.4).
 - **Hard delete is allowed only for pure child/pivot rows with no history value:** `job_post_languages` (replaced on edit), `saved_job_posts` (unsave), and the applicant resume-section rows (`applicant_experiences`, `applicant_education`, `applicant_certifications`, `applicant_skills`) that nothing else references.
-- `application_stage_history`, `applications` and `application_answers` are never deleted by agencies; an applicant hides an application from their own view with `applicant_archived_at`.
+- `application_stage_history`, `applications` and `application_answers` are never deleted by agencies.
 
 ---
 
@@ -306,7 +309,6 @@ A job post exists only once posted (no draft status; no featured flag; the home 
 | `employer_id`                                           | FK → `employers.id` null, restrict    | **optional**; must belong to the same `agency_id`                                                                                                                                                  |
 | `recruitment_type`                                      | string                                | `RecruitmentType`. `manpooling` ⇒ the employer must be redacted in every applicant-facing response (API/resource layer, not only the UI).                                                          |
 | `job_order_number`                                      | string null, indexed                  | Required for `joborder`; always null for `manpooling`.                                                                                                                                             |
-| `required_documents`                                    | jsonb null                            | Ordered list of required document names, such as `COC` or `NBI`.                                                                                                                                   |
 | `job_title`                                             | string                                |                                                                                                                                                                                                    |
 | `job_subcategory_id`                                    | FK → `job_subcategories.id`, restrict | the job post's category **and** subcategory, in one column: the category is the subcategory's parent (see "Category and subcategory" below). The category's pathway must equal `agencies.pathway`. |
 | `work_location`                                         | string                                | e.g. "Riyadh, Saudi Arabia"                                                                                                                                                                        |
@@ -477,19 +479,16 @@ A job post form may submit **0 to 20** questions. Text is trimmed, required per 
 
 ### 10.1 `applications`
 
-| Column                    | Type                                         | Notes                                                  |
-| ------------------------- | -------------------------------------------- | ------------------------------------------------------ |
-| `id`                      | bigint PK                                    |                                                        |
-| `job_post_id`             | FK → `job_posts.id`, restrict                |                                                        |
-| `applicant_user_id`       | FK → `users.id`, restrict                    |                                                        |
-| `resume_document_id`      | FK → `applicant_documents.id` null, restrict | resume chosen at apply time                            |
-| `cover_letter`            | text null                                    |                                                        |
-| `expected_monthly_salary` | numeric(12,2) null                           | in the job post's currency                             |
-| `availability`            | string null                                  | `Availability`                                         |
-| `stage`                   | string                                       | `ApplicationStage`, default `applied` (§4 exception 2) |
-| `submitted_at`            | timestamp                                    |                                                        |
-| `applicant_archived_at`   | timestamp null                               | applicant's own "Archived" tab; not a soft delete      |
-| timestamps                |                                              |                                                        |
+| Column               | Type                                         | Notes                                                  |
+| -------------------- | -------------------------------------------- | ------------------------------------------------------ |
+| `id`                 | bigint PK                                    |                                                        |
+| `job_post_id`        | FK → `job_posts.id`, restrict                |                                                        |
+| `applicant_user_id`  | FK → `users.id`, restrict                    |                                                        |
+| `resume_document_id` | FK → `applicant_documents.id` null, restrict | resume chosen at apply time                            |
+| `cover_letter`       | text null                                    |                                                        |
+| `stage`              | string                                       | `ApplicationStage`, default `applied` (§4 exception 2) |
+| `submitted_at`       | timestamp                                    |                                                        |
+| timestamps           |                                              |                                                        |
 
 `UNIQUE (job_post_id, applicant_user_id)`. Indexes `(job_post_id, stage)`, `(applicant_user_id, stage)`, `submitted_at`.
 
@@ -617,15 +616,17 @@ Pest architecture tests guard Dashboard controllers against Model/Service/Reposi
 
 ---
 
-## 14. Migration order (when implementing)
+## 14. Migration order
+
+Migrations are **create-only**, one per table. Until launch, change a table by editing its create migration and rebuilding the database; do not add alter migrations. The one later step is the `users.agency_id` foreign key, because `users` and `agencies` reference each other.
 
 1. `job_categories`, `job_subcategories` (+ seed from `data/job-categories.ts`).
-2. `agencies` (without the `admin_user_id` FK) → alter `users` (`agency_id`, `created_by_user_id`, `suspended_at`, `deleted_at`) → add `agencies.admin_user_id` FK (circular, last).
+2. `users` (every column; `agency_id` without its FK), then `agencies`, whose migration also adds the `users.agency_id` FK.
 3. `employers`, `agency_reviews`.
-4. `job_posts` (with `status` default `pending` and its `CHECK`), `job_post_languages`, `job_post_questions`.
-5. `applicant_profiles`, resume sections, `applicant_documents`, `saved_job_posts`.
-6. `applications`, `application_answers`, `application_stage_history`.
-7. `audit_logs` (optional).
+4. `job_posts` (with `status` default `pending` and its `CHECK`), `job_post_languages`, `job_post_questions`, `job_post_required_documents`, `job_post_question_options`.
+5. `applicant_profiles`, resume sections, `applicant_documents`, `saved_job_posts`, `saved_applicants`.
+6. `applications`, `application_answers`, `application_stage_history`, `application_documents`, `application_interviews`.
+7. `audit_logs`, `staff_profiles`, `contact_messages`, `contact_message_replies`, `notifications`.
 8. Seed-data adjustments from §12.1, then a local-only seeder with one Agency (with its pathway), its admin, and two agency users.
 
 ## 15. Change log

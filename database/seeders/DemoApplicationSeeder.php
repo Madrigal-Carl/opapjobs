@@ -98,14 +98,12 @@ class DemoApplicationSeeder extends Seeder
                         'withdrawn' => ['pending', 'reviewed', 'withdrawn'],
                     };
                     $resume = $applicant->documents->firstOrFail(fn ($document): bool => $document->getRawOriginal('document_type') === 'resume' && $document->is_primary);
-                    $salary = ((int) $post->getRawOriginal('monthly_salary_min') + (int) $post->getRawOriginal('monthly_salary_max')) / 2;
                     $application = Application::firstOrNew(['job_post_id' => $post->id, 'applicant_user_id' => $applicant->id]);
                     $application->forceFill([
                         'resume_document_id' => $resume->id,
                         'cover_letter' => 'I would like to apply for the '.$post->job_title.' position. My experience as a '.$occupation.' has developed the practical skills and safe working habits described in my resume. I am available to discuss the assignment, provide verified credentials and explain how I can contribute to the team. Thank you for considering my application.',
-                        'expected_monthly_salary' => number_format($salary, 2, '.', ''),
-                        'availability' => $applicant->applicantProfile->getRawOriginal('availability'), 'stage' => $stage,
-                        'submitted_at' => $submitted, 'applicant_archived_at' => $ordinal % 17 === 0 ? $today->subDay()->setHour(17) : null,
+                        'stage' => $stage,
+                        'submitted_at' => $submitted,
                         'created_at' => $submitted, 'updated_at' => $submitted->addDays(count($path) - 1),
                     ])->save();
 

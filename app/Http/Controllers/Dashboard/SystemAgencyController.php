@@ -82,7 +82,7 @@ class SystemAgencyController extends Controller
         return Inertia::render('dashboard/system/agencies/create', [
             'agency' => $details['agency'],
             'seatsUsed' => $details['seatsUsed'],
-            'pathwayLocked' => $details['posts'] !== [],
+            'pathwayLocked' => $details['pathwayLocked'],
         ]);
     }
 

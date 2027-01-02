@@ -281,7 +281,7 @@ test('deferred kpis use the same visibility scope regardless of table filters', 
     $colleaguePost = JobPost::factory()->forPoster($admin)->closed()->create();
     $foreign = JobPost::factory()->create();
     Application::factory()->for($active)->create();
-    Application::factory()->for($archived)->endorsed()->create(['applicant_archived_at' => now()]);
+    Application::factory()->for($archived)->endorsed()->create();
     Application::factory()->for($colleaguePost)->endorsed()->create();
     Application::factory()->for($foreign)->count(2)->endorsed()->create();
 

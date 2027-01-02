@@ -6,7 +6,6 @@ import type {
     ResumeSkill,
 } from '@/types/applicant-profile';
 import type { ApplicationAnswer } from '@/types/application-draft';
-import type { Availability } from '@/types/applicant';
 
 export type ApplicationStage =
     | 'Pending'
@@ -37,7 +36,5 @@ export type ApplicationDetail = {
     documents: ResumeDocument[];
     resumeId: string;
     coverLetter: string;
-    expectedSalary: string;
-    availability: Availability;
     answers: Record<string, ApplicationAnswer>;
 };

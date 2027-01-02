@@ -10,7 +10,7 @@ class GetApplicantActivityAction
 {
     public function __construct(private ApplicantService $applicant) {}
 
-    /** @return array{applied: list<int>, saved: list<int>, archived: list<int>} */
+    /** @return array{applied: list<int>, saved: list<int>} */
     public function execute(User $applicant): array
     {
         return DB::transaction(fn (): array => $this->applicant->activity($applicant->id));

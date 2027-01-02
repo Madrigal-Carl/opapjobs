@@ -64,7 +64,7 @@ test('application rows include archived applications and inactive posts but expo
     $post = JobPost::factory()->forPoster($user)->archived()->create(['job_title' => 'Welder', 'job_order_number' => 'JO-2026-0001', 'employer_id' => $employer->id]);
     $application = Application::factory()->for($post)->for($applicant, 'applicant')->create([
         'stage' => ApplicationStage::Reviewed, 'submitted_at' => '2026-10-01 09:30:00',
-        'applicant_archived_at' => now(), 'cover_letter' => 'Private letter',
+        'cover_letter' => 'Private letter',
     ]);
 
     $this->actingAs($user)->get(route('dashboard.applications', ['q' => '  Maria  ', 'per_page' => '25']))
@@ -175,7 +175,7 @@ test('application kpis ignore filters and include all post statuses within the s
         ['neverExpires', ApplicationStage::Endorsed, '2026-10-19 00:00:00'],
     ] as [$state, $stage, $submittedAt]) {
         Application::factory()->for(JobPost::factory()->forPoster($poster)->{$state}())->create([
-            'stage' => $stage, 'submitted_at' => $submittedAt, 'applicant_archived_at' => now(),
+            'stage' => $stage, 'submitted_at' => $submittedAt,
         ]);
     }
     Application::factory()->for(JobPost::factory()->forPoster($admin))->create(['stage' => ApplicationStage::Reviewed]);

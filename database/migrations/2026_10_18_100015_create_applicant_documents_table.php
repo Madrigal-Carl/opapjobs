@@ -14,7 +14,7 @@ return new class extends Migration
     {
         Schema::create('applicant_documents', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('applicant_user_id')->constrained('users')->restrictOnDelete();
+            $table->foreignId('applicant_user_id')->index()->constrained('users')->restrictOnDelete();
             $table->string('document_type')->default('resume');
             $table->string('original_file_name');
             $table->string('storage_path');

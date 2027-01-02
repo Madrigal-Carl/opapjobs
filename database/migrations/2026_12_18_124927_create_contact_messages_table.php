@@ -19,6 +19,11 @@ return new class extends Migration
             $table->string('name')->nullable();
             $table->string('email');
             $table->text('message');
+            $table->string('status')->default('new')->index();
+            $table->timestamp('resolved_at')->nullable();
+            $table->foreignId('resolved_by_user_id')->nullable()->constrained('users')->nullOnDelete();
+            // The job post a "Report this job" message is about.
+            $table->foreignId('job_post_id')->nullable()->index()->constrained()->nullOnDelete();
             $table->timestamps();
             $table->index('created_at');
         });

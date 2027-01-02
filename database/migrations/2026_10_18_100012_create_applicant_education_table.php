@@ -14,7 +14,7 @@ return new class extends Migration
     {
         Schema::create('applicant_education', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('applicant_user_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('applicant_user_id')->index()->constrained('users')->cascadeOnDelete();
             $table->string('school_name');
             $table->string('degree');
             $table->string('field_of_study');

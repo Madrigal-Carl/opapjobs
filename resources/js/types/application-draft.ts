@@ -25,7 +25,7 @@ export type ApplicationDraft = {
 };
 
 /** The tabs on My Jobs, and the activity list behind each one. */
-export type ApplicationTab = 'applied' | 'saved' | 'archived';
+export type ApplicationTab = 'applied' | 'saved';
 
 export type ApplicationActivity = Record<ApplicationTab, string[]>;
 

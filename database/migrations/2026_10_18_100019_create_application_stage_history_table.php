@@ -20,11 +20,14 @@ return new class extends Migration
             $table->foreignId('changed_by_user_id')->nullable()->constrained('users')->restrictOnDelete();
             $table->text('note')->nullable();
             $table->timestamp('created_at');
+
+            $table->index(['application_id', 'created_at']);
+            $table->index(['changed_by_user_id', 'created_at']);
         });
 
         if (DB::getDriverName() === 'pgsql') {
-            DB::statement("ALTER TABLE application_stage_history ADD CONSTRAINT application_stage_history_from_stage_check CHECK (from_stage IN ('pending', 'reviewed', 'shortlisted', 'for_interview', 'endorsed', 'not_selected'))");
-            DB::statement("ALTER TABLE application_stage_history ADD CONSTRAINT application_stage_history_to_stage_check CHECK (to_stage IN ('pending', 'reviewed', 'shortlisted', 'for_interview', 'endorsed', 'not_selected'))");
+            DB::statement("ALTER TABLE application_stage_history ADD CONSTRAINT application_stage_history_from_stage_check CHECK (from_stage IN ('pending', 'reviewed', 'shortlisted', 'for_interview', 'endorsed', 'not_selected', 'withdrawn'))");
+            DB::statement("ALTER TABLE application_stage_history ADD CONSTRAINT application_stage_history_to_stage_check CHECK (to_stage IN ('pending', 'reviewed', 'shortlisted', 'for_interview', 'endorsed', 'not_selected', 'withdrawn'))");
         }
     }
 

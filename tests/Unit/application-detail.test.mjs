@@ -176,8 +176,6 @@ function detail(overrides = {}) {
         stage: 'reviewed',
         submitted_at: '2026-10-01T09:00:00.000Z',
         cover_letter: 'My cover letter.',
-        expected_monthly_salary: '0.00',
-        availability: 'immediately',
         applicant: {
             id: 1,
             name: 'Maria Santos',
@@ -196,7 +194,6 @@ function detail(overrides = {}) {
             pathway: null,
             location: 'Riyadh',
             salary: 'SAR 3,000',
-            salary_currency: 'SAR',
             category: null,
             sub_category: null,
             posting_type: 'joborder',
@@ -266,15 +263,13 @@ function detail(overrides = {}) {
 const render = (application = detail()) =>
     renderToStaticMarkup(createElement(exports.default, { application }));
 
-await test('application identity, salary and availability appear before screening details', () => {
+await test('application identity and applied date appear before screening details', () => {
     const html = render();
     assert.ok(html.indexOf('Maria Santos') < html.indexOf('Screening answers'));
     assert.ok(
-        html.indexOf('Expected monthly salary') <
-            html.indexOf('Screening answers'),
+        html.indexOf('in the pipeline') < html.indexOf('Screening answers'),
     );
-    assert.ok(html.indexOf('Immediately') < html.indexOf('Screening answers'));
-    assert.match(html, /SAR 0/);
+    assert.doesNotMatch(html, /Expected salary|Can start/);
 });
 
 await test('the resume chosen for this application is shown before other documents', () => {
